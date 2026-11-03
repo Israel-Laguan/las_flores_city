@@ -230,6 +230,11 @@ and the runtime travel/location model is untouched.
 **Importer contract for F2 (SC-315)** - rewritten from "import scenes" to "import locations,
 seed ambient scene defs":
 
+> **Amended 2026-11-03** by the approved SC-315 design (`../sprint-04.md` §SC-315): fresh database
+> (locations carry their district), folder-derived districts, dialogue refs mapped to slugs via a
+> thin `planning.dialogues` index, dangling refs fail the run, npcs not imported, and recounted
+> inputs (97 locations, 9 seed defs). The text below is the original 2026-10-06 contract.
+
 - **Input:** every `content/scenes/*/*.yaml` (glob `*.yaml`, **not** `scene_*.yaml`, so
   `the_apartment` and `welcome_center` are included) **and** `content/districts/*/locations/*/*.yaml`
   (75 `type: location`). Parse with the existing `YAMLSceneSchema`/`YAMLLocationSchema`; a folder
