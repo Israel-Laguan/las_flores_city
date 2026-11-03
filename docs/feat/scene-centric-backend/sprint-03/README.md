@@ -31,7 +31,7 @@ actual-vs-points per group so Sprint 4 is sized from data.
 | C · District weather ✅ | [group-c-district-weather.md](group-c-district-weather.md) | SC-309a · SC-309b · SC-309c (all merged) | 5 |
 | D · Scene contracts & storage | [group-d-scene-contracts.md](group-d-scene-contracts.md) | SC-301a · SC-302 · SC-301b · SC-310 · SC-311 | 10 |
 | E · Composition | [group-e-composition.md](group-e-composition.md) | SC-303a · SC-303b · SC-304 · SC-305 · SC-312 · SC-313 | 12 |
-| F · Integration, fixtures & close-out | [group-f-integration-closeout.md](group-f-integration-closeout.md) | SC-314 · ~~SC-315~~ (deferred) · SC-316 · SC-317 · SC-318 · SC-319 · SC-320 | 10 |
+| F · Integration, fixtures & close-out | [group-f-integration-closeout.md](group-f-integration-closeout.md) | SC-314 · ~~SC-315~~ (moved to Sprint 4) · SC-316 · SC-317 · SC-318 · SC-319 · SC-320 | 10 |
 
 ## Priority
 
@@ -118,7 +118,7 @@ flowchart LR
 | 2 | BF-304, SC-309b, SC-301a, SC-S10 | After S12 + 309a |
 | 3 | SC-302, SC-310, SC-311, SC-309c, SC-303a (after 301b), SC-301b | Contracts fan out |
 | 4 | SC-303b, SC-305, SC-314, SC-316 | Needs S13 and the overlay contract |
-| 5 | SC-304, SC-312, SC-313, BF-305, SC-S11 | Composition hardening (SC-315 importer deferred to the `db` package work) |
+| 5 | SC-304, SC-312, SC-313, BF-305, SC-S11 | Composition hardening (SC-315 importer moved to Sprint 4) |
 | 6 | SC-317, SC-318, SC-319 → SC-320 | Evidence and close-out |
 
 Groups A, B and C are independent of each other, so three people (or sessions) can start in parallel.

@@ -23,9 +23,10 @@ pools**. The `planning`/`runtime` roles are exercised by permission tests, not a
 >   override still changes the weather relative to the district value.
 > - **SC-317** m-82: 098 was already covered by `districts-weather.test.ts`; 097 is new. m-83
 >   (FK + never-delete) lives in `sceneOverlayRepository.pg.test.ts`, next to the overlay adapter.
-> - **SC-318** m-86 (clean-checkout dry run) is **not run**. Its `git clean -xfd` also removes
->   ignored files such as `.env`, so it needs an explicit go-ahead.
-> - **SC-315** stays deferred, which is why m-73 is unused: the m-numbers have a gap.
+> - **SC-318** m-86 (clean-checkout dry run) passed, but not with `git clean -xfd`, which also removes
+>   ignored files such as `.env`. It ran in a fresh detached `git worktree` with no `dist`,
+>   `node_modules` or `.env` (see `EVIDENCE.md`).
+> - **SC-315** moved to Sprint 4 ([sprint-04.md](../sprint-04.md)), which is why m-73 is unused: the m-numbers have a gap.
 > - **SC-M2 exit criteria** are broader than this sprint. Artifact compile (SC-402), the revision
 >   pointer (SC-404) and the shared personality pool (SC-306) are not built.
 >
@@ -47,9 +48,9 @@ pools**. The `planning`/`runtime` roles are exercised by permission tests, not a
 
 ---
 
-## SC-315 · Importer: `content/` → `planning.*` · **Deferred** (was M · P1)
+## SC-315 · Importer: `content/` → `planning.*` · **Moved to Sprint 4** (was M · P1)
 
-Not built this sprint. The importer is the deepest `server/` integration in the group
+Not built this sprint; scheduled in [sprint-04.md](../sprint-04.md). The importer is the deepest `server/` integration in the group
 (file→DB for 95 locations + 7 seed scene defs per SC-S12, CLI, idempotency report, integration
 test) and would be thrown away or rewritten when `server/` is removed.
 
@@ -57,7 +58,7 @@ test) and would be thrown away or rewritten when `server/` is removed.
   sprint needs imported data.
 - Re-home it under the `db` package / `api` migration work (see the issue above), with the
   SC-S12 contract (locations → `planning.locations`, `<folder>__ambient` seed defs) as its input.
-- Backlog row stays open, status **Deferred**; SC-317 and SC-319 must not depend on it.
+- Backlog row stays open, status **Planned (S4)**; SC-317 and SC-319 must not depend on it.
 
 ---
 
@@ -114,10 +115,10 @@ A single runnable script/test (`server/tests/integration/scene-composition.e2e.t
 3. Unchanged scene re-upserted via `PgSceneDefRepository.upsertIfChanged` → `unchanged` (the contract's status name), row `updated_at` untouched (no importer this sprint — SC-315 is deferred).
 4. `retire` on a flag/scene keeps the row.
 
-Output is a short markdown transcript saved into `sprint-03/EVIDENCE.md`.
+Output is a short markdown transcript saved into `sprint-03/EVIDENCE-sc319-transcript.md` (linked from `EVIDENCE.md`).
 
 - m-87 Write the demo test.
-- m-88 Save the transcript into `EVIDENCE.md`.
+- m-88 Save the transcript (`EVIDENCE-sc319-transcript.md`) and link it from `EVIDENCE.md`.
 
 ---
 

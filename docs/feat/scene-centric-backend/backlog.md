@@ -45,7 +45,7 @@
 | SC-303 | Base + overlay composition with priority ordering | M | **Done** (S3 Group E; `api/planning/src/scene/compose-scene.ts`) |
 | SC-304 | Exclusive vs. additive property resolution; equal-priority conflict fails compile | M | **Done** (S3 Group E; equal-priority exclusive fails compile, A3) |
 | SC-305 | Weather: compile resolves `scene.weather` over `district.weather` and persists the resolved value on the artifact; runtime only reads that artifact field before `buildBackgroundHints` (A6 — `spikes/SC-S5-weather-source.md`) | S | **Done** (S3 Group E; `api/planning/src/scene/resolve-weather.ts`) |
-| SC-306 | Personality dialogue pools, shared many-to-many across characters | M | **Done** at planning level (S4 T3; `api/contracts/src/dialogue/personality-pool.ts`, `PgPersonalityPoolRepository`, migration 106; pools are validated, shared many-to-many through `planning.character_pools`). Not compiled into artifacts: that is SC-M3's first task |
+| SC-306 | Personality dialogue pools, shared many-to-many across characters | M | **Done** at planning level (S4 T3; `api/contracts/src/dialogue/personality-pool.ts`, `PgPersonalityPoolRepository`, migration 106; pools are validated, shared many-to-many through `planning.character_pools`). Pools are compiled into artifacts and published with the revision (SC-M3 T1; migration 107, `pool-publish.e2e.test.ts`); serving them over HTTP is not built |
 | SC-307 | Scene dialogue attached to role slots rather than characters | M | **Done** at planning level (S4 T1 schema + T3: `slot_lines` v2, `add_slot_lines` overlay op, lines follow the slot through recasting; `resolveSlotLine`). Not served from artifacts yet (SC-M3) |
 | SC-308 | Specificity ladder resolution — scene > relationship > personality | M | **Done** at planning level (S4 T3; `resolveLine` in `api/contracts/src/dialogue/resolve-line.ts`, `resolveCharacterLine` in planning; tie-break rule in `docs/PERSONALITY_POOL_AUTHORING.md`). Relationship rung takes caller-supplied lines: no relationship line model exists yet |
 | SC-309 | *(split in sprint 3 → SC-309a vocabulary, 309b migration 098, 309c tooling)* `districts.weather` column + seed defaults + admin/content tooling to set it (SC-S5 follow-up gap) | S | Done (merged: vocab in `api/contracts/src/weather/`, migration 098, `district` content type + admin editor) |
@@ -64,11 +64,11 @@
 | SC-312 | Flag-gated composition (`selectActiveOverlays`) | M | **Done** (S3 Group E; `api/contracts/src/scene/select.ts`) |
 | SC-313 | Composition property + golden tests | M | **Done** (S3 Group E; golden fixtures + property tests) |
 | SC-314 | `PgSceneDefRepository` (oltpPool, single upsert, passes contract suite; batch → SC-406) | S | **Done** (S3 Group F; `server/src/planning/PgSceneDefRepository.ts`, `PgSceneOverlayRepository.ts`) |
-| SC-315 | One-way importer `content/scenes` → `planning.scene_defs` | M | **Deferred** — moves to the `db` package work (docs/issues/DB-PACKAGE-and-api-migration.md) |
+| SC-315 | One-way importer `content/` → `planning.*`: 95 locations + 7 seed scene defs per SC-S12 | M | Planned (S4; moved from S3). Built in the new `db` package, not `server/` (decided 2026-10-12, docs/issues/DB-PACKAGE-and-api-migration.md); compile then reads `planning.*` instead of the legacy tables |
 | SC-316 | Authored overlay fixtures + authoring guide | M | **Done** (S3 Group F; fixtures in `api/planning/test-fixtures/scene-composition/`, guide `docs/SCENE_OVERLAY_AUTHORING.md`) |
 | SC-317 | Integration tests + permission extension | M | **Done** (S3 Group F; `runtime-planning-permissions.test.ts`, `flag-registry-retire-migration.test.ts`, `sceneOverlayRepository.pg.test.ts`) |
-| SC-318 | Boundary, CI and parity gates | M | **Done**, except m-86 clean-checkout dry run (not run; `git clean -xfd` needs go-ahead) |
-| SC-319 | Sprint-exit demo | S | **Done** (`server/tests/integration/scene-composition.e2e.test.ts`; transcript in `sprint-03/EVIDENCE.md`) |
+| SC-318 | Boundary, CI and parity gates | M | **Done** (m-86 clean-checkout dry run passed 2026-10-12 in a fresh `git worktree`; see `sprint-03/EVIDENCE.md`) |
+| SC-319 | Sprint-exit demo | S | **Done** (`server/tests/integration/scene-composition.e2e.test.ts`; transcript in `sprint-03/EVIDENCE-sc319-transcript.md`) |
 | SC-320 | Docs/backlog sync + retro prep | S | In progress (this sync; `sprint-03/retro-notes.md`; retro is the last step) |
 
 ## SC-E4 — Compile & publish · F4 · SC-M2
