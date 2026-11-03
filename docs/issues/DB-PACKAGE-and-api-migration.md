@@ -15,6 +15,7 @@
 | 2 | Player identity | A **thin identity layer on the server**: player name, an internal id, and the decisions the player made on the platform. **Never PII**, and never the player's AI prompts, AI keys or AI modifications; those stay in the player's browser (IndexedDB). |
 | 3 | OLAP | **In scope.** Event analysis needs it. |
 | 4 | The legacy databases and `server/` | **Decommissioned** when `api/` and the scene-centric backend are finished. |
+| 5 | Authentication (decided 2026-11-03) | **Passkeys (WebAuthn)**, registered at first run with no anonymous phase. The existing JWT cookie session is reused after login. Patreon stays a linked entitlement, not a login. The device-bound id is the dev path only. Operator login is out of scope. Recovery codes are still open. See "Authentication without PII". |
 
 Decision 4 changes what "decouple" means. `api/` already imports nothing from `server/`, so it is
 ready for `server/` to be deleted. There is no reason to engineer the two apart for the long term,
@@ -77,6 +78,79 @@ plus **new databases created from zero**.
 - **Operator-side AI** (the authoring and intake pipeline, LiteLLM) is not player data and is
   unaffected.
 
+## Authentication without PII (decided 2026-11-03: passkeys)
+
+> **Status:** decided 2026-11-03 (decision 5): options 1, 2 and 4 below as recommended.
+> Recovery codes (3) are still open. This decides the identity table in `db/`.
+
+### What the code does today
+
+| Fact | Where | What it means here |
+|---|---|---|
+| `runtime.games.player_id` is `UUID NOT NULL` with no foreign key and no other identity column | migration 108 | Any scheme that yields a UUID plugs in. Nothing in `runtime.*` changes |
+| Player login is email + bcrypt password. `users.email` is `NOT NULL UNIQUE` | `server/src/routes/auth.ts`, `\d users` | The legacy identity is PII by design. Nothing in it carries over |
+| After login, a 24 h JWT `{ userId }` goes in the `jwt_session` HttpOnly cookie. `authMiddleware` sets `req.userId` | `server/src/middleware/auth.ts`, `server/src/utils/cookies.ts` | The session layer holds no PII and can be reused as is. Only the "prove who you are" step changes |
+| `dev-login` takes a client-supplied `userId` and has to invent `dev-player-<id>@example.com` to satisfy `email NOT NULL` | `server/src/routes/auth.dev-handlers.ts` | Dev already works like a device-bound id, with no proof of possession |
+| The server stores the player's AI key encrypted (`users.ai_key_ciphertext`, `ai_key_iv`). The client keeps the AES key in **localStorage** (`ai_local_key`) | `server/src/routes/settings.ts`, `client/src/utils/crypto.ts` | **Conflicts with decision 2** (never AI keys on the server). The client uses no IndexedDB anywhere today. The new backend must not port `/settings/ai-key`; the key moves wholly to the browser |
+| Patreon OAuth is hand-rolled with `fetch` and asks for `email,full_name`, but persists only `patreon_id` and the access/refresh tokens | `server/src/routes/patreon.ts`, `user_entitlements` | Precedent for "keep only the subject id". It also shows the risk: the provider sends PII on every login, and keeping it out relies on code review |
+| The Patreon `/callback` has no auth check and takes `state` as the user id | `patreon.ts:62-67` | Anyone can bind their Patreon to another user's id. Legacy and never deployed, but an OAuth option in `db/` must use an unguessable `state` bound to the session |
+| No WebAuthn or OAuth library is installed | `node_modules` | Every option except device-bound adds dependencies |
+
+### The three options
+
+| | Device-bound id | Passkeys (WebAuthn) | OAuth, subject id only |
+|---|---|---|---|
+| What the server stores | a random player id | player id, credential id, public key, sign counter | player id, provider, provider `sub` (plus tokens only if an API is called later) |
+| PII stored | none | none (the WebAuthn user handle is our random id) | none, **if** the code drops what the provider sends. A discipline, not a structure |
+| Survives a lost device or cleared site data | **no** | yes for synced passkeys (platform keychains, password managers) or a second registered passkey; no for a single unsynced hardware key | yes, while the provider account exists |
+| Cross-device | no (an export code would be a password by another name) | yes (sync, or cross-device QR sign-in) | yes |
+| Third party in the login path | none | none (the browser and OS only) | yes: one app registration, secret and redirect URI per provider |
+| New dependencies | none | WebAuthn verification (for example `@simplewebauthn/server` + `/browser`) | none if hand-rolled like Patreon, or an OIDC client |
+| Constraints | none | secure context (HTTPS, or `localhost` in dev); relying-party id bound to the domain | provider availability; players need an account there |
+| Recovery | none | a second passkey; optionally one-time recovery codes stored hashed | the provider's |
+| Testing | trivial | Chromium virtual authenticator in Playwright; library-level unit tests | provider mocks |
+
+### Recommendation: passkeys
+
+- It is the only option where "no PII" holds **structurally and across devices**. Device-bound
+  ids hold no PII but lose the account with the device. OAuth is recoverable, but the provider
+  hands us email and name at every login, so "no PII" becomes a code-review rule. The Patreon
+  code already asks for both.
+- Losing an account is costly here. Flags are permanent and old games are kept as history
+  (migration 108), so a scheme that loses the account when site data is cleared throws away
+  exactly what the platform promises to keep.
+- It changes the least code. Login becomes WebAuthn registration and assertion. After that,
+  the existing JWT cookie and `authMiddleware` issue and check the session unchanged, so
+  SC-S14's `/runtime` handlers do not change.
+- Patreon stays what it is today: a **linked entitlement**, not a login method.
+- The device-bound id stays only as the dev path (`dev-login`), so tests and local play need no
+  authenticator.
+
+Sketch for the `db/` baseline (shape only, settled when B is built):
+
+```sql
+identity.players  (player_id UUID PK DEFAULT gen_random_uuid(),
+                   display_name TEXT NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 30),
+                   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())
+identity.passkeys (credential_id BYTEA PK, player_id UUID NOT NULL REFERENCES identity.players,
+                   public_key BYTEA NOT NULL, sign_count BIGINT NOT NULL, transports TEXT[],
+                   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_used_at TIMESTAMPTZ)
+```
+
+Platform decisions (entitlements, the Patreon link, purchases) go in separate tables keyed by
+`player_id`, never as columns on `identity.players`. The guard test from "Identity and privacy
+constraints" covers `identity.*` (no `email`, `phone`, `address`, `real_name`, `full_name`,
+`birth*` and the like) and the whole new database (no `ai_key*` or `*prompt*` column).
+
+### Decisions
+
+1. **Decided:** passkeys.
+2. **Decided:** a passkey at first run (one prompt, no anonymous phase), not guest-first.
+3. **Open:** recovery codes, yes or no. Without them, a player who loses every passkey loses the
+   account.
+4. **Decided:** operator login (admin, intake) is out of scope: operators are not players and keep the
+   legacy admin login until item E decides otherwise.
+
 ## Work items
 
 ### A. Narrowed audit (do first, small)
@@ -115,6 +189,7 @@ new OLAP only. This means no dashboard shows both until cutover.
 - **Authentication without PII.** An internal id plus a player name still needs a way to log in and
   recover. Options: a device-bound id (simple, lost with the device), passkeys / WebAuthn (no PII),
   or OAuth storing only the subject id. This decides the identity table and is the next thing to settle.
+  **Decided 2026-11-03:** passkeys at first run (decision 5). Still open: recovery codes.
 - **Package location:** root `db/` (recommended: `api/` must not own infrastructure) or `api/db`?
 - **Does `infra` get absorbed?** The database parts move to `db`; Redis and MinIO may stay in `infra`.
 - **Cutover trigger:** what exactly marks "`api/` and the scene-centric backend are finished"?

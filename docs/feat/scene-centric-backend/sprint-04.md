@@ -46,4 +46,5 @@ prerequisite of the `db` work, not an add-on.
 
 The `db` package (fresh databases, role model, adapters out of `server/`) is decided but not yet
 scheduled; Sprint 4's contents are chosen at the retro. The next question to settle first is
-authentication without PII (see the issue's open questions).
+authentication without PII: decided 2026-11-03, passkeys at first run (issue doc, decision 5).
+Recovery codes are still open.
