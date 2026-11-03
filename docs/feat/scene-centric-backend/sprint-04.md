@@ -12,8 +12,12 @@ pools, and the first SC-M3 runtime slice) is recorded in [backlog.md](backlog.md
 
 ### Opening spike: review the merged SC-M3 runtime slice (#150)
 
-**Scope: to be confirmed.** The spike's question was not written down when it was committed. The
-open points from the post-merge check of #150 are listed here as candidates, not as a decision:
+**Question (confirmed 2026-11-03): SC-S14.** What is the smallest runtime HTTP surface that lets
+the existing client start a session, keep the pin, and play one hand-authored scene, and which
+process hosts it while `server/` is being retired? Write-up:
+[spikes/SC-S14-runtime-http-surface.md](spikes/SC-S14-runtime-http-surface.md) (awaiting
+approval; its proposed backlog changes, new SC-510 and SC-407, are not applied yet). The four
+candidates below were checked against the code and are answered inside SC-S14:
 
 - The session pin is **client-owned** (`architecture.md` §4), so the server can never garbage-collect
   an old revision while a client may hold its id, and a rolled-back publish keeps serving to

@@ -209,6 +209,7 @@ in `spikes/` and the affected story is re-planned rather than quietly re-attempt
 | SC-S10 | Time-vs-prose cheap-model check — given a dialogue prose sample + TB sum, can `LLM_MODEL` extract claimed elapsed time with usable precision/recall? Measure vs. hand-labeled fixture | 0.5 day | SC-1007, S16 |
 | SC-S12 | Existing `content/scenes` + `scenes` table are location backdrops — map them to the new Scene model or rename (name collision) | 0.5–1 day | SC-301, SC-315 | — **done** (mapping b, `SceneDef`; see spikes/SC-S12)
 | SC-S13 | When are flag-gated overlays applied — compile-time variants vs ordered conditional layers? (SC-303 "resolved at compile" vs per-player flags) | 0.5 day | SC-303b, SC-312, SC-402 | — **done** (hybrid: fold constants, flag-gated overlays as layers; see spikes/SC-S13)
+| SC-S14 | Smallest runtime HTTP surface for the existing client (session, pin, one scene), and which process hosts it while `server/` is retired (Sprint 4 opening spike, review of #150) | 0.5 day | SC-503..508, SC-M3 exit | — **done**, write-up awaiting approval (three endpoints, handlers in `api/runtime/src/serve`, mount in `server/`; SC-M3 criteria 1 and 3 also need a dialogue-artifact story; see spikes/SC-S14)
 
 ### Spike follow-ups
 
