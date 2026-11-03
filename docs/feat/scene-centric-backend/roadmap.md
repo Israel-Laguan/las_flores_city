@@ -84,6 +84,10 @@ All four criteria now have a passing test. Criterion 4 was first met at planning
 - An unreachable choice submission is rejected with no effect applied.
 - p50/p95 recorded for scene resolution and artifact fetch.
 
+*Reachability (spikes/SC-S14, 2026-11-03):* criteria 2 and 4 are reachable with SC-510 plus the
+client half of SC-504. Criteria 1 and 3 additionally need SC-407 (dialogue artifacts with
+choices): until then there is no choice to play or to reject.
+
 ### SC-M4 — Scene-shaped intake
 
 *Sprints 7–8. Writers can author the slice instead of hand-writing it.*

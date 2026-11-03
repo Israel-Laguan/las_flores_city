@@ -175,7 +175,8 @@ Move the ten adapters. Land SC-315 in `db`. Then point `PgContentLookup` at `pla
 
 ### E. Decommission plan
 Inventory every `server/` route and service as **migrate to `api/*`**, **keep until removal**, or
-**drop**. For each "migrate", name the target (`planning`, `runtime`, `contracts`). Output: an ordered
+**drop**. It must also name the process that takes over the `/runtime` HTTP mount (SC-510) from `server/`
+(SC-S14: the handlers live in `api/runtime/src/serve/`, only the mount moves). For each "migrate", name the target (`planning`, `runtime`, `contracts`). Output: an ordered
 migration plan and the deletion criteria for `server/` and the legacy databases.
 
 ## During the overlap (assumption, confirm before building)

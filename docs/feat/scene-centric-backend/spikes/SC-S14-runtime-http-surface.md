@@ -164,7 +164,8 @@ slot. A separate line endpoint is only worth adding if the client asks for lines
 
 ## What it changes
 
-Proposed, not yet applied to `backlog.md` (apply after approval):
+Approved 2026-11-03 and applied to `backlog.md`, `architecture.md` §1/§4, `roadmap.md` SC-M3,
+the db-package issue (item E) and `pin.ts`:
 
 - **New SC-510 (S/M): runtime HTTP surface.** The three endpoints above: handlers in
   `api/runtime/src/serve/` with in-memory and Postgres contract tests, the Express mount in
