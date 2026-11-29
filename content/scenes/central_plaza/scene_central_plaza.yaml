@@ -9,9 +9,15 @@ available_dialogues:
   - "a0000001-0002-4000-8000-000000000011"
   - "a0000001-0003-4000-8000-000000000012"
   - "a0000001-0003-4000-8000-000000000013"
+  - "f973fb1f-becd-413f-bae3-912035dfc650"
+  - "2ccc75e1-dabd-4eaf-9a9a-6972a863f654"
+  - "4a5c340d-5989-4ab1-a084-d5eff2aa7729"
+  - "c00f5a76-7b4c-410a-ae33-d63726fe6706"
+  - "5d9b213f-16e7-438d-93cc-cbe1e531eb43"
 metadata:
   npcs:
     - a0000001-0000-4000-8000-000000000003
+    - "c1000014-e29b-41d4-a716-446655440014"
   idle_thoughts:
     - Pedestrians flow through the plaza in rhythmic patterns. The crowd density is moderate.
     - Holographic advertisements flicker above the fountain. Consumer optimism is high.

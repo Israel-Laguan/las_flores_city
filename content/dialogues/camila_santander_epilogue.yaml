@@ -36,9 +36,6 @@ nodes:
         required_flags:
           camila_santander_ending_enemy: true
 
-      - id: "check_default"
-        text: "[Continue]"
-        next_node_id: "epilogue_friend"
 
   epilogue_lover:
     id: "epilogue_lover"

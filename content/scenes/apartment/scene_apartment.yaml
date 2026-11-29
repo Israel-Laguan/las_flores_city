@@ -9,7 +9,6 @@ mood: cozy
 available_dialogues:
   - "c9a646d3-9c61-4cd8-bc11-657ab255b1bf"
   - "e0f3b4c5-d6e7-4890-8901-234567890222"
-  - "f1e2d3c4-b5a6-7890-abcd-ef0123456789"
 metadata:
   type: starting_location
   accessible: true

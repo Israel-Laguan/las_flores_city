@@ -26,8 +26,6 @@ nodes:
         next_node_id: "friend_ending_node_1"
         required_flags:
           camila_upload_success: true
-        hidden_if:
-          camila_lover_path_unlocked: true
       - id: "trigger_ex"
         text: "[Ex Ending: The Cynical Betrayal]"
         next_node_id: "ex_ending_node_1"

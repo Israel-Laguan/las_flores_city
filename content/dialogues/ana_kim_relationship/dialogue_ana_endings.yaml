@@ -26,6 +26,8 @@ nodes:
       - id: "trigger_ex"
         text: "[Trigger Ex/Tragic Ending: You used her cover for a quick win.]"
         next_node_id: "c1110000-0000-0000-0000-000000000034"
+        required_state:
+          ana_tacos_outcome: "ex"
       - id: "trigger_enemy"
         text: "[Trigger Enemy Ending: You blocked her investigation to protect a faction.]"
         next_node_id: "c1110000-0000-0000-0000-000000000035"

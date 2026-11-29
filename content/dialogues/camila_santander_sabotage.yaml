@@ -78,5 +78,6 @@ metadata:
     - "camera"
   required_flags:
     camila_santander_intro_done: true
+    camila_quest_sabotage_active: true
   hidden_if:
     camila_santander_sabotage_done: true

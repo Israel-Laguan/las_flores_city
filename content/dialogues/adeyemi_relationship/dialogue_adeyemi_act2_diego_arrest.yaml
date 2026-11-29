@@ -179,10 +179,10 @@ nodes:
     effects:
       state_set:
         last_adeyemi_encounter_at: NOW
-
-  # Optional Secondary Number call logic - this would likely be a separate trigger in-game, but added here for the sequence
       flag_set:
         adeyemi_act2_done: true
+
+  # Optional Secondary Number call logic - this would likely be a separate trigger in-game, but added here for the sequence
   adeyemi_act2_secondary_call:
     id: adeyemi_act2_secondary_call
     type: character

@@ -5,10 +5,7 @@ district: Southeast
 district_lore: southeast
 district_subzone: Southeast
 mood: resilient
-available_dialogues:
-  - "c1110000-0000-0000-0000-000000000001"
-  - "c1110000-0000-0000-0000-000000000020"
-  - "c1110000-0000-0000-0000-000000000030"
+available_dialogues: []
 metadata:
   idle_thoughts:
     - Murals depict scenes of struggle and triumph. Art is a form of collective memory.

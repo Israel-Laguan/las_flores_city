@@ -316,10 +316,13 @@ export async function findDialogueTreeForCharacter(
     await ensureRelState(characterId);
 
     for (const candidate of candidates) {
-      const metaTarget =
-        candidate.metadata?.required_relationship?.target_character_id ??
-        candidate.metadata?.hidden_if_relationship?.target_character_id;
-      if (metaTarget) await ensureRelState(metaTarget);
+      const metaTargets = [
+        candidate.metadata?.required_relationship?.target_character_id,
+        candidate.metadata?.hidden_if_relationship?.target_character_id,
+      ];
+      for (const metaTarget of metaTargets) {
+        if (metaTarget) await ensureRelState(metaTarget);
+      }
 
       if (
         isStoryBeatAllowed(candidate.metadata?.required_story_beat, storyBeat) &&
@@ -335,8 +338,9 @@ export async function findDialogueTreeForCharacter(
     }
   }
 
-  // Rule 3: Fallback to the first speaker-matching tree for legacy/test callers.
-  return candidates[0];
+  // Rule 3: Fallback to the first speaker-matching tree for legacy/test callers only;
+  // an authenticated caller whose candidates all failed their gates gets nothing.
+  return userId ? null : candidates[0];
 }
 
 export async function applyChoiceFilters(

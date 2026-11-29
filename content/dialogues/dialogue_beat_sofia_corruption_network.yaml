@@ -28,7 +28,7 @@ metadata:
   hidden_if:
     sofia_beat4_done: true
   required_flags:
-    sofia_beat2_done: true
+    sofia_beat3_done: true
 nodes:
   node_sofia_discovery:
     id: "node_sofia_discovery"

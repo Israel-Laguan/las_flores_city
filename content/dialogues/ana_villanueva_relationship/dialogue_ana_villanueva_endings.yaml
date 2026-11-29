@@ -33,9 +33,6 @@ nodes:
         next_node_id: "c1120000-0000-0000-0000-000000000045"
         required_state:
           ana_date_outcome: "enemy_path"
-      - id: "trigger_default"
-        text: "[Continue]"
-        next_node_id: "c1120000-0000-0000-0000-000000000043"
 
   c1120000-0000-0000-0000-000000000042:
     id: "c1120000-0000-0000-0000-000000000042"

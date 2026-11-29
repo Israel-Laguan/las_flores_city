@@ -1,7 +1,7 @@
 id: "b8f5a111-e29b-41d4-a716-446655440011"
 name: "Sofia Garcia - Encounter & Endings"
 description: "The player encounters Sofia in Old Las Flores. Responses determine relationship and ending."
-scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567002"
+scene_id: "123e4567-e89b-12d3-a456-426614174001"
 character_id: "c2000005-e29b-41d4-a716-446655440005"
 dialogue_scope: "character"
 start_node_id: "b8f5a111-e29b-41d4-a716-446655440012"
