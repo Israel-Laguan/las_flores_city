@@ -228,9 +228,10 @@ Roughly 30 server files plus 6 inbound FKs and a trigger depend on the name `sce
   owner sign-off before the scene_defs migration is written (now 101) (cheap now, expensive after).
 
 **SC-301 `location` field:** a **hard reference by UUID `id`** to a location row (`planning.locations.id`
-on a fresh database without legacy rows, matching the approved SC-315 contract below; `public.scenes.id`
-during legacy coexistence). Compiled artifacts carry `location_id` and the runtime travel/location
-model is untouched.
+on a fresh database once `PgContentLookup` is repointed to `planning.*` in DB-PACKAGE item D;
+`public.scenes.id` during legacy coexistence, where both stores share the same YAML-derived UUIDs).
+Compiled artifacts carry `location_id`, and the legacy runtime travel/location model remains untouched
+until retirement.
 
 **Importer contract for F2 (SC-315)** - rewritten from "import scenes" to "import locations,
 seed ambient scene defs":

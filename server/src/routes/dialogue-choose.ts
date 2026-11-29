@@ -302,14 +302,14 @@ async function emitIntraChunkSideEffects(
   }
 }
 
-async function resolveBoundaryTargetChunk(
+async function resolveBoundaryTargetSpeaker(
   userId: string,
   treeId: string,
   treeRevision: number,
   targetChunkKey: string,
   leaf: any,
   res: any
-): Promise<{ targetSpeakerId?: string; preResolvedChunk?: any; responded: boolean }> {
+): Promise<{ targetSpeakerId?: string; responded: boolean }> {
   const needsTargetSpeaker =
     leaf.type === 'GUARDED' &&
     (
@@ -325,7 +325,7 @@ async function resolveBoundaryTargetChunk(
     );
     const effectiveSpeakerId =
       resolved.mergedNodes?.[resolved.currentNodeId]?.speaker_id ?? leaf.target_speaker_id;
-    return { targetSpeakerId: effectiveSpeakerId, preResolvedChunk: resolved, responded: false };
+    return { targetSpeakerId: effectiveSpeakerId, responded: false };
   } catch (err: any) {
     if (err.message && err.message.includes('not found')) {
       res.status(404).json({
@@ -376,7 +376,7 @@ async function handleChunkBoundaryChoice(
     ? cursor.pinned_tree_revision
     : currentChunk.revision ?? 0;
 
-  const { targetSpeakerId, preResolvedChunk, responded } = await resolveBoundaryTargetChunk(
+  const { targetSpeakerId, responded } = await resolveBoundaryTargetSpeaker(
     userId, treeId, treeRevision, targetChunkKey, leaf, res
   );
   if (responded) return;
@@ -391,22 +391,20 @@ async function handleChunkBoundaryChoice(
 
   const tbDeducted = validationResult.tbDeducted ?? 0;
 
-  let resolvedNextChunk = preResolvedChunk;
-  if (!resolvedNextChunk) {
-    try {
-      resolvedNextChunk = await DialogueResolver.resolveNextChunk(
-        userId, targetChunkKey, treeId, treeRevision
-      );
-    } catch (err: any) {
-      if (err.message && err.message.includes('not found')) {
-        return res.status(404).json({
-          success: false,
-          error: 'chunk_not_found',
-          timestamp: new Date().toISOString(),
-        });
-      }
-      throw err;
+  let resolvedNextChunk;
+  try {
+    resolvedNextChunk = await DialogueResolver.resolveNextChunk(
+      userId, targetChunkKey, treeId, treeRevision
+    );
+  } catch (err: any) {
+    if (err.message && err.message.includes('not found')) {
+      return res.status(404).json({
+        success: false,
+        error: 'chunk_not_found',
+        timestamp: new Date().toISOString(),
+      });
     }
+    throw err;
   }
 
   const nextChunkId = resolvedNextChunk.chunk.id;
