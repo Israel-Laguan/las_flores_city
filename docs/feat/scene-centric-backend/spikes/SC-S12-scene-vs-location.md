@@ -1,11 +1,13 @@
 # SC-S12 — Are existing `content/scenes` + the `scenes` table the new Scene model, a location it references, or something to rename around?
 
-**Box:** 0.5-1 day · **Actual:** ~0.5 day · **Date:** 2026-10-06
+**Box:** 0.5-1 day · **Actual:** ~0.5 day · **Date:** 2026-10-06 *(amended 2026-11-03 for the fresh-DB SC-315 contract)*
 **Feeds:** SC-301, SC-311, SC-314, SC-315, SC-401, SC-601; gates sprint-03 Groups D1, D4, F2
 
 ## Question
 
-`content/scenes/*` (21 folders) and the `scenes` table are location backdrops (`district`,
+`content/scenes/*` (20 YAML-bearing folders at original measurement on 2026-10-06; 22 committed
+YAML-bearing folders after `van_der_meer_atrium` and `van_der_meer_yacht` were added) and the
+`scenes` table are location backdrops (`district`,
 `background_url`, `mood`, `available_dialogues`, `idle_thoughts`), not situations with role
 slots, items and activities. Do they (a) become base scenes of the new model, (b) become
 `location`s that new scenes *reference*, or (c) stay as-is while the new entity gets a different
@@ -39,7 +41,10 @@ Extra checks read by hand: `server/src/content/migrate.ts:23-24`, `server/src/co
 
 ## Raw results
 
-Projection output (unedited):
+Projection output (unedited snapshot from 2026-10-06, when the local working tree had 20 scene YAMLs
+plus an empty untracked `rooftop_vigil/` directory; by the 2026-11-03 amendment below, the committed
+corpus has 22 YAML-bearing scene folders — adding `van_der_meer_atrium` and `van_der_meer_yacht` —
+and no committed `rooftop_vigil` folder):
 
 ```
 # SC-S12 projection: 21 folders, 20 with a YAML
@@ -276,9 +281,10 @@ seed ambient scene defs":
 - **D1/D4/F2 unblocked**; sprint-03 Group F's "imports scenes" wording and the backlog SC-S12 row
   should say "locations".
 - **Reference docs now wrong/imprecise**: proposal and sprint text that treats `content/scenes`
-  as "the base scenes" (and "21 folders" - 22 have a YAML, 1 `rooftop_vigil` has none); `planning.scenes` in
+  as "the base scenes" (and "21 folders" - the committed corpus has 22 YAML-bearing scene folders and
+  no committed `rooftop_vigil` folder); `planning.scenes` in
   `architecture.md` §3 and `backlog.md`.
-- **Follow-up hygiene (not blocking, new tickets):** add the missing `rooftop_vigil` YAML or delete the
-  folder; rename `the_apartment.yaml`/`welcome_center.yaml` to `scene_*.yaml` (or fix
+- **Follow-up hygiene (not blocking, new tickets):** remove any leftover local empty `rooftop_vigil`
+  directory (not tracked in git); rename `the_apartment.yaml`/`welcome_center.yaml` to `scene_*.yaml` (or fix
   `AssetPublishService` prefix check) so asset publish covers them; consider a lint ban on bare
   `FROM scenes` in new `planning/`/`runtime/` code.

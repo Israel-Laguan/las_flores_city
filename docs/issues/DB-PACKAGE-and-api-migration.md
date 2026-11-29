@@ -59,7 +59,11 @@ plus **new databases created from zero**.
    replaces the legacy `ALTER`s in 098/102/103 with fresh `CREATE TABLE` definitions for
    `planning.districts`, `planning.locations`, `planning.characters`, and `planning.dialogues`
    (populated by SC-315), alongside the pure `planning.*`, `publish.*`, and `runtime.*` DDL from
-   095–097, 101, and 104–108. The 94 legacy migrations do not come along.
+   096–097, 101, and 104–108. Migration 095 (`095_planning_runtime_schemas.sql`) also cannot be
+   replayed verbatim because it hard-codes `GRANT CONNECT ON DATABASE las_flores`; the fresh-DB
+   provisioning/baseline step must adapt database-level `CONNECT` grants to each newly named
+   OLTP/OLAP database (e.g. via `current_database()` or parameterized provisioning) rather than
+   granting connectivity on the legacy `las_flores` database. The 94 legacy migrations do not come along.
 3. **A proper role model**: owner, migrator, `planning`, `runtime`. This retires the "production
    runs as the privileged `las_flores` role" debt noted in `architecture.md` §3.
 4. **Pool and transaction primitives** (`oltpPool`, `withOLTPTransaction`, `queryOLAP`) exported

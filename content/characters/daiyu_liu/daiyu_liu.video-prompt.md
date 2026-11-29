@@ -41,3 +41,39 @@ Create a seamless looping video. The woman on the reference image shows her guar
 **Input**: `assets/daiyu_liu__determined.png`
 
 Create a seamless looping video. The woman on the reference image shows a set jaw and a steady, firm gaze with squared shoulders. Subtle idle animation only: one slow deep breath that lifts the shoulders, the hand on the tote strap tightening its grip, a single deliberate blink. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__tender` loop
+
+**Input**: `assets/daiyu_liu__tender.png`
+
+Create a seamless looping video. The woman on the reference image shows soft warm eyes and a quiet unguarded half-smile. Subtle idle animation only: slow easy breathing, a gentle softening of the shoulders, a slow warm blink behind her glasses. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__afraid` loop
+
+**Input**: `assets/daiyu_liu__afraid.png`
+
+Create a seamless looping video. The woman on the reference image shows wide watchful eyes and tight lips, clutching her cardigan collar. Subtle idle animation only: quick shallow breathing, a slight tremor in the shoulders, a rapid tense blink behind her glasses. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__sad` loop
+
+**Input**: `assets/daiyu_liu__sad.png`
+
+Create a seamless looping video. The woman on the reference image shows lowered glistening eyes and slumped shoulders in quiet sadness. Subtle idle animation only: slow heavy breathing, a slight sigh in the chest, a long downcast blink behind her glasses. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__shocked` loop
+
+**Input**: `assets/daiyu_liu__shocked.png`
+
+Create a seamless looping video. The woman on the reference image shows eyes blown wide behind her glasses and mouth slightly open in shock. Subtle idle animation only: a sharp held breath with subtle chest tension, fingers tightening on her notebook, a stunned blink. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__angry` loop
+
+**Input**: `assets/daiyu_liu__angry.png`
+
+Create a seamless looping video. The woman on the reference image shows sharply drawn brows, cool steady eyes, and tightly folded arms. Subtle idle animation only: tight controlled breathing, a subtle clench of the jaw, a curt unwavering blink behind her glasses. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__surprised` loop
+
+**Input**: `assets/daiyu_liu__surprised.png`
+
+Create a seamless looping video. The woman on the reference image shows widened eyes, raised brows, and parted lips in brief surprise. Subtle idle animation only: a light quick inhale, a micro-shift of the hand near her glasses, a brisk blink. Chinese woman of about 25, slender build, dark brown almond eyes behind thin rectangular dark-framed glasses, small mole on the cheek, neat chin-length black bob, pale-blue collared shirt under an oatmeal knit cardigan. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.

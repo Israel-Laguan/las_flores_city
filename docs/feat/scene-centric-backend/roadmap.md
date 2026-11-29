@@ -86,9 +86,10 @@ All four criteria now have a passing test. Criterion 4 was first met at planning
 
 *Reachability (spikes/SC-S14, 2026-11-03):* criterion 2 is reachable with SC-510 plus the
 client half of SC-504; criterion 4 (the p50/p95 benchmark) depends on SC-510, SC-503 (scene
-resolution against player state), and SC-508 (the benchmark harness). Criteria 1 and 3
-additionally need SC-407 (dialogue artifacts with choices): until then there is no choice to
-play or to reject.
+resolution against player state), and SC-508 (the benchmark harness). Criterion 1 additionally
+needs SC-407 (dialogue artifacts with choices); criterion 3 needs SC-407 plus SC-503, SC-505,
+and SC-506 (scene resolution, reachability validation, and effects): until then there is no
+choice to play or to reject.
 
 ### SC-M4 — Scene-shaped intake
 

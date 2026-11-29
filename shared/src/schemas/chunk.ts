@@ -46,8 +46,8 @@ export const GuardedLeafSchema = z.object({
   choice_effects: EffectsSchema.optional(),
   // Speaking character on the target node, carried so chunk-boundary
   // choice_effects / effects can apply relationship_effect without
-  // re-reading the target chunk first.
-  target_speaker_id: zodUuid().optional(),
+  // re-reading the target chunk first. Matches DialogueNodeSchema.speaker_id.
+  target_speaker_id: z.string().optional(),
 }).strict();
 
 export type GuardedLeaf = z.infer<typeof GuardedLeafSchema>;

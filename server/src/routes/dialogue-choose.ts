@@ -302,6 +302,31 @@ async function emitIntraChunkSideEffects(
   }
 }
 
+async function resolveBoundaryTargetSpeakerId(
+  userId: string,
+  treeId: string,
+  treeRevision: number,
+  targetChunkKey: string,
+  leaf: any
+): Promise<string | undefined> {
+  if (leaf.target_speaker_id) return leaf.target_speaker_id;
+  const needsTargetSpeaker =
+    leaf.type === 'GUARDED' &&
+    (
+      (leaf.choice_effects?.relationship_effect && !leaf.choice_effects.relationship_effect.target_character_id) ||
+      (leaf.effects?.relationship_effect && !leaf.effects.relationship_effect.target_character_id)
+    );
+  if (!needsTargetSpeaker) return undefined;
+  try {
+    const targetPreview = await DialogueResolver.resolveNextChunk(
+      userId, targetChunkKey, treeId, treeRevision
+    );
+    return targetPreview.mergedNodes?.[targetPreview.currentNodeId]?.speaker_id;
+  } catch {
+    return undefined;
+  }
+}
+
 // ── chunk-boundary crossing ────────────────────────────────
 async function handleChunkBoundaryChoice(
   dialogueId: string,
@@ -326,21 +351,6 @@ async function handleChunkBoundaryChoice(
     });
   }
 
-  const sourceNodes = effectiveSourceNodes || currentChunk.nodes;
-  const fallbackSpeakerId =
-    leaf.target_speaker_id ??
-    sourceNodes?.[leaf.target_chunk]?.speaker_id ??
-    (cursor?.current_node_id ? sourceNodes?.[cursor.current_node_id]?.speaker_id : undefined);
-
-  const validationResult = await IronGateValidator.validateChoice(
-    userId, currentChunkId, choiceId, leaf, fallbackSpeakerId
-  );
-
-  if (!validationResult.success) {
-    return sendValidationError(res, validationResult.error);
-  }
-
-  const tbDeducted = validationResult.tbDeducted ?? 0;
   const targetChunkKey = leaf.target_chunk as string;
 
   // Early validation already enforced tree/rev/current_chunk match. Prefer the
@@ -353,6 +363,20 @@ async function handleChunkBoundaryChoice(
   const treeRevision = (cursor?.pinned_tree_revision != null && cursor.pinned_tree_revision !== 0)
     ? cursor.pinned_tree_revision
     : currentChunk.revision ?? 0;
+
+  const targetSpeakerId = await resolveBoundaryTargetSpeakerId(
+    userId, treeId, treeRevision, targetChunkKey, leaf
+  );
+
+  const validationResult = await IronGateValidator.validateChoice(
+    userId, currentChunkId, choiceId, leaf, targetSpeakerId
+  );
+
+  if (!validationResult.success) {
+    return sendValidationError(res, validationResult.error);
+  }
+
+  const tbDeducted = validationResult.tbDeducted ?? 0;
 
   let resolvedNextChunk;
   try {

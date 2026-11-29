@@ -43,3 +43,39 @@ Create a seamless looping video. The woman on the reference image shows a quietl
 **Input**: `assets/evelyn_ruthenberg__angry.png`
 
 Create a seamless looping video. The woman on the reference image shows sharp anger with narrowed eyes, low brows and tight lips. Subtle idle animation only: tight breathing with visible rise and fall in the chest, a micro-clench in the jaw, a curt blink cycle. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes with a fixed hypervigilant haunted stare, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__happy` loop
+
+**Input**: `assets/evelyn_ruthenberg__happy.png`
+
+Create a seamless looping video. The woman on the reference image shows a rare, guarded half-smile softening her mouth and eyes. Subtle idle animation only: easy measured breathing, a subtle easing of the shoulders, a slow blink. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__tender` loop
+
+**Input**: `assets/evelyn_ruthenberg__tender.png`
+
+Create a seamless looping video. The woman on the reference image shows softened dark brown eyes and a faint gentle closed-lip smile. Subtle idle animation only: slow gentle breathing, a slight softening of the brow, a slow warm blink. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__afraid` loop
+
+**Input**: `assets/evelyn_ruthenberg__afraid.png`
+
+Create a seamless looping video. The woman on the reference image shows wide hypervigilant eyes and a coiled defensive posture. Subtle idle animation only: quick controlled shallow breathing, subtle tension across the shoulders, a sharp watchful blink. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__sad` loop
+
+**Input**: `assets/evelyn_ruthenberg__sad.png`
+
+Create a seamless looping video. The woman on the reference image shows shadowed glistening eyes and quiet grief. Subtle idle animation only: slow heavy breathing, a subtle droop in the shoulders, a long downcast blink. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__shocked` loop
+
+**Input**: `assets/evelyn_ruthenberg__shocked.png`
+
+Create a seamless looping video. The woman on the reference image shows wide eyes in sudden recognition and parted lips. Subtle idle animation only: a sharp held breath with rigid chest tension, a micro-shift in her raised hand, a startled blink. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
+
+### `__surprised` loop
+
+**Input**: `assets/evelyn_ruthenberg__surprised.png`
+
+Create a seamless looping video. The woman on the reference image shows widened eyes, raised brows, and slightly parted lips in brief surprise. Subtle idle animation only: a quick light inhale, a slight shift in posture, a brisk blink. hard-living working-class woman of 48 of mixed Latina and Irish-American heritage, lean wiry hard-bitten build, angular gaunt face with a high broad forehead, prominent brow and hollow cheeks, weathered sun-worn light-olive skin deeply lined with dark circles, dark brown hair gone grey pulled back carelessly, deep-set hooded dark brown eyes, thin white scar on the left jawline, sleeveless sage-grey tank top. The background remains a static plain flat neutral background. The motion must loop perfectly — the last frame blends seamlessly into the first. No camera movement, no zoom, no pan.
