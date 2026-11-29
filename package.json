@@ -11,7 +11,8 @@
     "infra",
     "api/contracts",
     "api/planning",
-    "api/runtime"
+    "api/runtime",
+    "db"
   ],
   "scripts": {
     "dev:client": "npm run dev --workspace=client",

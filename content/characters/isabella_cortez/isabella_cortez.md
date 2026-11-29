@@ -4,7 +4,7 @@
 
 **Description (full):**
 
-Isabella Cortez is a petite woman standing at 5'3", with a slender yet curvy figure. Her long, wavy, chestnut hair often falls freely down her back, flowing with a hypnotic grace. Her sparkling green eyes radiate warmth and mischief, while her skin retains a golden sun-kissed glow. She takes great care in her appearance, opting for fashionable yet provocative clothing that highlights her flirtatious nature.
+Isabella Cortez is a petite woman standing at 5'3", with a slender yet curvy figure. Her long, wavy, chestnut hair often falls freely down her back, flowing with a hypnotic grace. Her sparkling brown eyes radiate warmth and mischief, while her skin retains a golden sun-kissed glow. She takes great care in her appearance, opting for fashionable yet provocative clothing that highlights her flirtatious nature.
 
 ## Personality
 

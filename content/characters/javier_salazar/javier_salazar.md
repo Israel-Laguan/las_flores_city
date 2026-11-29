@@ -12,7 +12,7 @@
 ## Physical Description
 - Hair: Dark brown, styled in a trendy fade with volume on top
 - Eyes: Dark brown, confident and flirtatious
-- Build: Athletic and toned, broad shoulders from flight training
+- Build: Soft and out of shape from years in the cockpit seat — rounded shoulders, small paunch, fleshy jaw; still vain about his hair
 - Skin: Medium brown, sun-kissed from outdoor patrols
 - Distinguishing features: Flashy knock-off designer watch, aviator sunglasses perpetually on head, strong jawline, perfect white teeth, always smelling of cologne
 

@@ -1,0 +1,334 @@
+id: 4a5c340d-5989-4ab1-a084-d5eff2aa7729
+name: "Zara - The Broken Lamp"
+description: |
+  Night walk in Parque de las Montañas, three weeks into dating. Under a dead
+  lamp she giggles at the player's "strategy" and loves the kiss, but closer in
+  she starts keeping up instead of enjoying. Given room, she takes the
+  initiative herself: a quick stolen kiss, a giggle, and "I am enjoying it".
+  She leaves the lamp dark if she found that, and reports it if guilt wins.
+character_id: c1000014-e29b-41d4-a716-446655440014
+dialogue_scope: character
+start_node_id: zara_bl_start
+metadata:
+  version: "1.2"
+  author: "Las Flores Team"
+  location: parque_de_las_montanas
+  required_relationship:
+    status: ROMANTIC
+  tags:
+    - zara
+    - romance
+    - date
+  notes: "Writing rule from Zara's lore: her keeping up is not the same as wanting to. Her enjoyment is real, so never write her as cold. Show it, don't explain it. Keeping going past her pace is never rewarded with trust."
+
+nodes:
+
+  # ============================================
+  # THE WALK
+  # ============================================
+  zara_bl_start:
+    id: zara_bl_start
+    type: narrator
+    text: "Parque de las Montañas, 21:40. Three weeks of dating, and nobody at UILF knows. She picked this park because it is on the other side of the district from anyone in the Chinese Student Association."
+    thought: "Joggers pass under the trees, headlamps bobbing. The path lights glow every thirty metres."
+    visual:
+      mood: night
+      transition: fade
+    choices:
+      - id: bl_walk
+        text: "[Walk with her]"
+        next_node_id: zara_bl_walk
+        time_block_cost:
+          amount: 2
+          description: "Night walk with Zara in Parque de las Montañas"
+        effects:
+          flag_set:
+            zara_broken_lamp_started: true
+
+  zara_bl_walk:
+    id: zara_bl_walk
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "They called today. Jade Dragon Ports. Second round."
+    thought: "Third time she has said it since the gate. She holds your sleeve, not your hand."
+    visual:
+      expression: happy
+      position: right
+      mood: night
+      transition: fade
+    choices:
+      - id: bl_congrats
+        text: "Congratulations. That's the third time you've told me."
+        next_node_id: zara_bl_lamp
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+
+  zara_bl_lamp:
+    id: zara_bl_lamp
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Hmm. Third? Sorry. I am… happy.\n\nThis lamp is broken. Someone should report it."
+    thought: "One lamp is dark, right above a bench. She is already photographing the number on the post."
+    visual:
+      expression: calculating
+    choices:
+      - id: bl_sit
+        text: "[Sit on the bench under the dead lamp]"
+        next_node_id: zara_bl_bench
+
+  zara_bl_bench:
+    id: zara_bl_bench
+    type: narrator
+    text: "After a second she sits too: straight back, bag on her lap, a careful hand's width between you. Before anything else, she takes out a small container of mandarin segments she peeled before class and sets it in the gap. You said you skipped dinner. She remembered."
+    thought: "Saying it is harder. Feeding you is how the women at home said it."
+    choices:
+      - id: bl_lean_in
+        text: "[Lean in to kiss her]"
+        next_node_id: zara_bl_still
+      - id: bl_just_sit
+        text: "[Just sit with her]"
+        next_node_id: zara_bl_quiet
+
+  # ============================================
+  # THE KISS — the strategy
+  # ============================================
+  zara_bl_still:
+    id: zara_bl_still
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Aiya…\n\nYou did that on purpose. The dark bench."
+    thought: "She freezes, face hot, then a giggle escapes behind her hand. She is blushing hard enough to feel it in her ears."
+    visual:
+      expression: happy
+    choices:
+      - id: bl_stars
+        text: "You can see the stars better like this."
+        next_node_id: zara_bl_stars
+
+  zara_bl_stars:
+    id: zara_bl_stars
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Hmm… that is true, actually.\n\nOkay. I like this bench."
+    thought: "She actually looks up to check, and she is smiling when she turns back. Her cheeks are still warm."
+    visual:
+      expression: happy
+    choices:
+      - id: bl_kiss
+        text: "[Kiss her]"
+        next_node_id: zara_bl_kiss
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          flag_set:
+            zara_first_kiss: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+      - id: bl_look_up
+        text: "[Look up at the stars with her instead]"
+        next_node_id: zara_bl_quiet
+
+  zara_bl_kiss:
+    id: zara_bl_kiss
+    type: narrator
+    text: "She kisses you back, carefully at first, then less carefully. She makes a small sound against your mouth, surprised at herself. She pulls back a centimetre, laughs, and comes back."
+    choices:
+      - id: bl_waist
+        text: "[Put your hand on her waist and draw her closer]"
+        next_node_id: zara_bl_closer
+
+  # ============================================
+  # CLOSER — keeping up
+  # ============================================
+  zara_bl_closer:
+    id: zara_bl_closer
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Sorry, I… hmm. I like this."
+    thought: "Her heart is loud. A voice in her head says a decent girl doesn't do this on a park bench. Another voice says he's your boyfriend, so it's okay. She pulls you closer before she can talk herself out of it."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: bl_keep_going
+        text: "[Keep going]"
+        next_node_id: zara_bl_kept_up
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          flag_set:
+            zara_kept_up: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 1
+            axes:
+              tension: 5
+      - id: bl_are_you_okay
+        text: "Hey. Are you okay?"
+        next_node_id: zara_bl_breath
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+            axes:
+              trust: 5
+      - id: bl_slow_down
+        text: "[Slow down. Just hold her.]"
+        next_node_id: zara_bl_breath
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 5
+
+  zara_bl_breath:
+    id: zara_bl_breath
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Mm. Yes. I'm okay."
+    thought: "She lets out a breath she didn't know she was holding. Her fingers find your sleeve and hold on."
+    visual:
+      expression: happy
+    choices:
+      - id: bl_wait_after_breath
+        text: "[Wait]"
+        next_node_id: zara_bl_travesura
+
+  # ============================================
+  # THE QUIET PATH — no escalation
+  # ============================================
+  zara_bl_quiet:
+    id: zara_bl_quiet
+    type: narrator
+    text: "Nothing happens for a while. A jogger passes, then another. Slowly the hand's width closes, and she is the one who closes it: your sleeve first, then your hand."
+    choices:
+      - id: bl_hold_hand
+        text: "[Hold her hand]"
+        next_node_id: zara_bl_travesura
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+            axes:
+              trust: 3
+      - id: bl_let_her_lead
+        text: "[Let her lead]"
+        next_node_id: zara_bl_travesura
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+
+  # ============================================
+  # THE TRAVESURA — her initiative
+  # ============================================
+  zara_bl_travesura:
+    id: zara_bl_travesura
+    type: narrator
+    text: "She looks at you for a long moment. A smile, then a giggle she can't stop. Then, before she can lose her nerve, she grabs your collar, kisses you quickly, and sits straight back up, hands on her bag, eyes on the path, giggling like she just got away with something wonderful."
+    effects:
+      flag_set:
+        zara_first_kiss: true
+        zara_initiated_kiss: true
+    choices:
+      - id: bl_did_you_just
+        text: "Did you just…?"
+        next_node_id: zara_bl_enjoying
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+      - id: bl_smile_back
+        text: "[Smile and say nothing]"
+        next_node_id: zara_bl_enjoying
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+
+  zara_bl_enjoying:
+    id: zara_bl_enjoying
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Hmm. You were right. You can see the stars better like this.\n\n…\n\nI like this. A lot."
+    thought: "She says it shyly, testing the words, and this time they sound like hers."
+    visual:
+      expression: happy
+    choices:
+      - id: bl_stay
+        text: "[Stay like that]"
+        next_node_id: zara_bl_lamp_end
+
+  # ============================================
+  # THE LAMP — left dark
+  # ============================================
+  zara_bl_lamp_end:
+    id: zara_bl_lamp_end
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "If they fix the lamp, we can't sit here like this anymore.\n\n…\n\nMaybe I won't report it."
+    thought: "A jogger passes. She looks up at the dark lamp, smiles to herself, and leaves it dark."
+    visual:
+      expression: happy
+    effects:
+      flag_set:
+        zara_lamp_unreported: true
+      state_set:
+        last_zara_encounter_at: NOW
+    is_end: true
+
+  # ============================================
+  # THE KEPT-UP ENDING — guilt turns the light on
+  # ============================================
+  zara_bl_kept_up:
+    id: zara_bl_kept_up
+    type: narrator
+    text: "She keeps up. Some of it she loves, and some of it moves faster than she is ready for, and she can't quite tell which feeling is which. On the walk back she talks too much and laughs too loud. At her building she kisses you goodbye quickly, as if someone might be watching."
+    choices:
+      - id: bl_say_goodnight
+        text: "[Say good night]"
+        next_node_id: zara_bl_kept_up_goodnight
+
+  zara_bl_kept_up_goodnight:
+    id: zara_bl_kept_up_goodnight
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you for tonight. It was… really nice. Good night!"
+    thought: "She is through the door before you can answer. The smile looked real. The rush looked like she needed to be alone to figure out how she felt."
+    visual:
+      expression: happy
+    choices:
+      - id: bl_go_home
+        text: "[Go home]"
+        next_node_id: zara_bl_morning
+
+  zara_bl_morning:
+    id: zara_bl_morning
+    type: system
+    text: "08:02. A message from Zara: \"Good morning! I reported the lamp. 🙂\""
+    thought: "In daylight, the dark bench felt like something to fix."
+    effects:
+      flag_set:
+        zara_lamp_reported: true
+      state_set:
+        last_zara_encounter_at: NOW
+    is_end: true

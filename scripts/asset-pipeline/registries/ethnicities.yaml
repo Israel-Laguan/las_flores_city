@@ -50,6 +50,7 @@ ethnicities:
       - juan_rodriguez
       - laura_rodriguez
       - laura_silva
+      - evelyn_ruthenberg  # half-Latina (Las Flores mother, Irish-American father); mestizo face base, brown eyes
 
   indigenous_andes:
     label: "Andean Indigenous (Quechua)"
@@ -132,6 +133,5 @@ ethnicities:
       - julian_schneider
       - levi_de_jong
       - liam_van_der_meer
-       - evelyn_ruthenberg
        - daniel_carter
        - isabella_vasquez

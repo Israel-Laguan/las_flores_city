@@ -3,12 +3,12 @@
 **Title:** Van der Meer Family Member
 
 **Physical Description:**
-- Dutch man in his early 40s with an athletic-compact build, neat straight blonde hair with faint gray at the temples, calm wide-set eyes, a strong jaw and a small scar near one ear; dresses in understated soft-collared shirt and light knit.
-- **Identifying detail:** the understated soft-collared shirt and light knit, in contrast to [Liam's](../liam_van_der_meer/liam_van_der_meer.md) executive suits, and a habit of saying little. *(the contrast is an editorial choice)*
+- Dutch man in his early 40s of medium height with a broad, solid build gone a little soft at the middle, a round face with full cheeks and a soft jaw, short dark brown curly hair with some grey, a short full beard greying at the chin, and warm hazel-brown eyes; dresses in chunky knits and soft-collared shirts.
+- **Identifying detail:** the dark curls and beard on a round face, the only dark-haired man among the blond van der Meers ([Peter](../peter_van_der_meer/peter_van_der_meer.md), [Liam](../liam_van_der_meer/liam_van_der_meer.md), the elder [Jan](../jan_van_der_meer/jan_van_der_meer.md)), plus knitwear in a family of suits and a habit of saying little. *(the look was chosen to tell him apart from the other van der Meer men)*
 
 **Description (full):**
 
-Cousin and husband of [Peter van der Meer](../peter_van_der_meer/peter_van_der_meer.md). One of his staunchest allies during his coming out in 2065; his support drove a wedge with other family members. He is the son of a Dutch cousin of the late Jan van der Meer, from Amsterdam.
+Cousin and husband of [Peter van der Meer](../peter_van_der_meer/peter_van_der_meer.md). One of his staunchest allies during his coming out in 2065; his support drove a wedge with other family members. He is the son of Jan van der Meer Sr., a Dutch cousin of the late Jan van der Meer, from Amsterdam.
 
 **Age (2077):** 42 (b. 2035)
 **District:** Las Flores
@@ -19,7 +19,7 @@ Cousin and husband of [Peter van der Meer](../peter_van_der_meer/peter_van_der_m
 
 ## Background
 
-- **From Amsterdam**, the son of a cousin of the elder Jan van der Meer. His sister is Anna-Louise, who heads public relations and community outreach for Van der Meer Industries. *(his father is unnamed in the files)*
+- **From Amsterdam**, the son of Jan van der Meer Sr., a cousin of the elder Jan van der Meer. His sister is Anna-Louise, who heads public relations and community outreach for Van der Meer Industries. *(the father's name is invented, to explain the "Jr.")*
 - **Brought "fresh insights from Europe"** to the family business, and with Peter oversaw the development of a new state-of-the-art refinery.
 - **Meets Peter at a charity gala** after Peter's 2065 coming out; a whirlwind romance ends in a lavish wedding that serves as "a public affirmation of acceptance." *(the wedding date is not stated; it is after 2065)*
 - He is a step-father figure to [Peter Jr.](../peter_van_der_meer_jr/peter_van_der_meer_jr.md).
@@ -49,5 +49,5 @@ A supporting family figure in the [LGBTQ+ legacy story](../../lore/stories/van_d
 ## Known inconsistencies
 
 - **Jan Jr. vs "Han Jr.":** ruled as two different people. Anna's husband is Han Jr. (son of a Dutch cousin who moved to Las Flores, married c. 2072); Peter's husband is Jan Jr. (from Amsterdam, sister Anna-Louise). Never merge them.
-- **"Jr." naming:** he is "Jr." of a cousin, not of Peter's father Jan (b. 2019).
-- His build, hair and ear scar match Liam's; see Liam's file.
+- **"Jr." naming:** he is "Jr." of his father Jan Sr. (a cousin in Amsterdam), not of Peter's father Jan (b. 2019).
+- His description used to copy Liam's (build, blond hair, ear scar). Redesigned with dark curls, a beard and a round face to tell him apart; the old blond portraits in `assets/` are out of date.

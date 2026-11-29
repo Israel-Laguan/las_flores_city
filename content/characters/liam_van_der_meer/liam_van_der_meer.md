@@ -6,7 +6,7 @@
 - Dutch man of about 42 with an athletic-compact build, angular face, high cheekbones, thick brows and blue-grey eyes
 - Straight slicked-back blond hair threaded with gray, light stubble; small scar near his left ear
 - Executive business attire with a Van der Meer Industries pin (executive outfit)
-- **Identifying detail:** light stubble and slicked-back hair, which, with the blue-grey eyes, set him apart from [Jan van der Meer Jr.](../jan_van_der_meer_jr/jan_van_der_meer_jr.md), who has a near-identical description (see the note below). *(the contrast is an editorial choice)*
+- **Identifying detail:** light stubble and slicked-back hair, which, with the blue-grey eyes, set him apart from [Jan van der Meer Jr.](../jan_van_der_meer_jr/jan_van_der_meer_jr.md), who is dark-haired, bearded and round-faced. *(the contrast is an editorial choice)*
 
 **Description (full):**
 
@@ -49,4 +49,4 @@ A family executive and a diplomatic contact. He is not part of the main 2077 plo
 
 ## Known inconsistencies
 
-- Liam and Jan van der Meer Jr. share the same age (b. 2035), build, hair and scar-by-the-ear description. Resolved in text by wardrobe (Liam in executive suits, Jan Jr. in soft knits); keep that contrast in the portrait pass.
+- Liam and Jan van der Meer Jr. share the same age (b. 2035) and used to share a build, hair and scar-by-the-ear description. Resolved by redesigning Jan Jr. (dark curls, beard, round face, no scar); the ear scar is Liam's alone.

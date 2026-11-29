@@ -1,0 +1,320 @@
+id: c00f5a76-7b4c-410a-ae33-d63726fe6706
+name: "Zara - Last Bus"
+description: |
+  An almost empty bus home from UILF. The player checks the bus and gives her
+  the window seat, and she reads the protection without a word. With twelve
+  minutes and no one to be decent for, she takes the lead: kisses, a hand on
+  his heart, a slower kiss she enjoys and learns from, a check that he is
+  enjoying it too, the ear. Then the doors open and they both sit up straight.
+character_id: c1000014-e29b-41d4-a716-446655440014
+dialogue_scope: character
+start_node_id: zara_lb_start
+metadata:
+  version: "1.0"
+  author: "Las Flores Team"
+  required_relationship:
+    status: ROMANTIC
+  tags:
+    - zara
+    - romance
+    - date
+  notes: "Mostly non-verbal. She leads; the player's choices only shape how her initiative is received. Show her enjoyment and learning as warm and sensory, never mechanical."
+
+nodes:
+
+  # ============================================
+  # BOARDING — the protection, unspoken
+  # ============================================
+  zara_lb_start:
+    id: zara_lb_start
+    type: narrator
+    text: "UILF Cultural Zone stop, 21:15. The bus pulls in almost empty: just the driver, behind the glass."
+    visual:
+      mood: night
+      transition: fade
+    choices:
+      - id: lb_check_bus
+        text: "[Check the bus before she steps on]"
+        next_node_id: zara_lb_check
+        time_block_cost:
+          amount: 1
+          description: "Bus ride home with Zara"
+        effects:
+          flag_set:
+            zara_last_bus_started: true
+
+  zara_lb_check:
+    id: zara_lb_check
+    type: narrator
+    text: "You glance down the aisle, at the back seats, at the driver. She watches you do it, and taps her card on the reader twice, for both of you, before you can reach yours."
+    thought: "Nobody has ever checked a bus for her. Her father checked trucks, loads and schedules. Never a seat. And you paid last time. She notices, and she keeps a little tally of kindnesses she doesn't know what to do with."
+    choices:
+      - id: lb_guide_window
+        text: "[Guide her to the window seat]"
+        next_node_id: zara_lb_seat
+
+  zara_lb_seat:
+    id: zara_lb_seat
+    type: narrator
+    text: "You stop at a middle row, step aside, and touch the small of her back. Window. She slides in, and you take the aisle seat, between her and the empty bus."
+    thought: "She feels it before she understands it: the aisle is the side where things come from. She leans into the window and lets herself feel small in a way that, for once, feels safe."
+    choices:
+      - id: lb_sit
+        text: "[Sit down beside her]"
+        next_node_id: zara_lb_presentation
+
+  zara_lb_presentation:
+    id: zara_lb_presentation
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "The professor said my presentation was very structured. Hmm. I think it is a compliment."
+    thought: "She looks at you a beat too long. She is talking about the presentation, but she keeps glancing at your shoulder, the one between her and the aisle, and something about it makes her chest feel tight in a good way."
+    visual:
+      expression: happy
+      position: right
+      mood: night
+      transition: fade
+    choices:
+      - id: lb_compliment
+        text: "It is a compliment."
+        next_node_id: zara_lb_that_side
+
+  zara_lb_that_side:
+    id: zara_lb_that_side
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "You always sit on that side."
+    visual:
+      expression: default
+    choices:
+      - id: lb_do_i
+        text: "Do I?"
+        next_node_id: zara_lb_mm
+
+  zara_lb_mm:
+    id: zara_lb_mm
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Mm."
+    thought: "She doesn't explain. She hooks her arm through yours and holds on. Your arm is warm through the sleeve. She is holding on harder than she needs to, and she likes it too much to let go."
+    visual:
+      expression: happy
+    effects:
+      flag_set:
+        zara_noticed_protection: true
+    choices:
+      - id: lb_arm_around
+        text: "[Put your arm around her]"
+        next_node_id: zara_lb_empty
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+      - id: lb_let_settle
+        text: "[Let her settle]"
+        next_node_id: zara_lb_empty
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+
+  # ============================================
+  # TWELVE MINUTES — her initiative
+  # ============================================
+  zara_lb_empty:
+    id: zara_lb_empty
+    type: narrator
+    text: "The bus hums. The city slides past the window. She fits against you closer than she has ever sat in public."
+    thought: "It is empty. No one from the Association, no classmates, no mother. For twelve minutes, until the next stop, she doesn't have to be careful."
+    choices:
+      - id: lb_wait_empty
+        text: "[Wait]"
+        next_node_id: zara_lb_her_move
+
+  zara_lb_her_move:
+    id: zara_lb_her_move
+    type: narrator
+    text: "She looks up at you, and this time she doesn't wait for you to move. She takes your face in both hands and kisses you. Then she rests a palm on your chest and smiles against your mouth, as if she just discovered something wonderful."
+    thought: "Your stubble is rougher than she expected. She notices it, then forgets to notice anything. Your heart is fast under her hand. Or is it hers? She can't tell. Everything is warm and close and she doesn't want to pull away."
+    effects:
+      flag_set:
+        zara_first_kiss: true
+        zara_initiated_kiss: true
+    choices:
+      - id: lb_kiss_back
+        text: "[Kiss her back]"
+        next_node_id: zara_lb_slower
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+      - id: lb_let_lead
+        text: "[Let her lead]"
+        next_node_id: zara_lb_slower
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+
+  zara_lb_slower:
+    id: zara_lb_slower
+    type: narrator
+    text: "She goes slower on purpose, the way she rereads a sentence she likes. It is the kiss she has been wanting to get right: a little clumsy at first, then sweeter."
+    thought: "She notices what makes your breath catch, a tilt, a pause, and does it again. Not because she is studying you. Because she wants to. It is more like the bird on the railing: paying attention because something beautiful is happening and she doesn't want it to stop. Somewhere, very faint, her mother's voice. It is quieter than the engine. And the passionate Latino from her textbook? This one is gentle and careful, and he checked the bus for her. She likes this one so much more."
+    choices:
+      - id: lb_lose_track
+        text: "[Lose track of the stops]"
+        next_node_id: zara_lb_check_in
+
+  # ============================================
+  # THE CHECK-IN — not enjoying it alone
+  # ============================================
+  zara_lb_check_in:
+    id: zara_lb_check_in
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "…Hey. Is this… do you like this? I mean… hmm… is it good?"
+    thought: "She pulls back an inch. Passing streetlights slide over both of you. Her hand is still on your chest, and she searches your face with a nervousness that has nothing to do with technique. She knows she is happy. She needs to know you are happy too."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: lb_very
+        text: "Very."
+        next_node_id: zara_lb_proud
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+      - id: lb_pull_in
+        text: "[Pull her back in]"
+        next_node_id: zara_lb_giggle
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+      - id: lb_come_here
+        text: "Are you kidding? Come here."
+        next_node_id: zara_lb_laugh
+        required_relationship:
+          status: ROMANTIC
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 2
+            friendship: 2
+
+  zara_lb_proud:
+    id: zara_lb_proud
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "…Good."
+    thought: "A breath of relief, then a shy, proud little smile. She did that. She kissed him and he liked it."
+    visual:
+      expression: happy
+    choices:
+      - id: lb_after_proud
+        text: "[Wait]"
+        next_node_id: zara_lb_ear
+
+  zara_lb_giggle:
+    id: zara_lb_giggle
+    type: narrator
+    text: "That is an answer too. She giggles against your mouth."
+    choices:
+      - id: lb_after_giggle
+        text: "[Wait]"
+        next_node_id: zara_lb_ear
+
+  zara_lb_laugh:
+    id: zara_lb_laugh
+    type: narrator
+    text: "She laughs, really laughs, and comes back."
+    choices:
+      - id: lb_after_laugh
+        text: "[Wait]"
+        next_node_id: zara_lb_ear
+
+  # ============================================
+  # THE EAR — extra points
+  # ============================================
+  zara_lb_ear:
+    id: zara_lb_ear
+    type: narrator
+    text: "Bolder now, she drifts to your ear and kisses the lobe. You shiver, and she feels it under her lips."
+    choices:
+      - id: lb_after_ear
+        text: "[Recover your dignity]"
+        next_node_id: zara_lb_cute
+
+  zara_lb_cute:
+    id: zara_lb_cute
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "…Cute.\n\n…\n\nI'm keeping that one."
+    thought: "She pulls back, delighted. She found something nobody taught her, and her face is glowing. Then she does it again, on purpose, just to feel you shiver."
+    visual:
+      expression: happy
+    effects:
+      flag_set:
+        zara_found_your_ear: true
+    choices:
+      - id: lb_not_fair
+        text: "That's not fair."
+        next_node_id: zara_lb_stop
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+      - id: lb_laugh
+        text: "[Laugh]"
+        next_node_id: zara_lb_stop
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+
+  # ============================================
+  # THE STOP — sitting up straight
+  # ============================================
+  zara_lb_stop:
+    id: zara_lb_stop
+    type: narrator
+    text: "The brakes hiss. The doors fold open. A nurse coming off shift and two students climb aboard. She snaps upright and, without looking, gives your collar two quick tugs straight, the way her mother straightens her father's. Then hands in her lap, glasses pushed up, eyes straight ahead like nothing happened. You do the same."
+    thought: "A second ago she was giggling into your shoulder. Twelve minutes. She wants to file a complaint about this bus route being too short."
+    choices:
+      - id: lb_sit_straight
+        text: "[Sit up straight]"
+        next_node_id: zara_lb_pinky
+
+  zara_lb_pinky:
+    id: zara_lb_pinky
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "…That was close."
+    thought: "Three seconds of perfect posture. Then, out of sight between the seats, her little finger finds yours and hooks on. She whispers it without looking at you. Her heart is still racing, and she doesn't want to let go."
+    visual:
+      expression: happy
+    effects:
+      flag_set:
+        zara_pinky_hook: true
+      state_set:
+        last_zara_encounter_at: NOW
+    is_end: true

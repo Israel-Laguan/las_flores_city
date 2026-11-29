@@ -1,0 +1,420 @@
+id: f973fb1f-becd-413f-bae3-912035dfc650
+name: "Zara - Wrong Corner"
+description: |
+  First meeting with Zara (Daiyu Liu). On the UILF Cultural Zone campus the
+  player turns a corner into her on her way to a mock interview and scatters
+  her CVs, learning her real name from the page. Plants her apology reflex,
+  textbook English, unspoken opinions (the sandals), her over-precise
+  directions, a polite matter-of-fact remark with a stereotype underneath, and
+  the LinkPulse QR code.
+character_id: c1000014-e29b-41d4-a716-446655440014
+dialogue_scope: character
+start_node_id: zara_wc_start
+metadata:
+  version: "1.0"
+  author: "Las Flores Team"
+  tags:
+    - zara
+    - first_meeting
+    - uilf
+  notes: "If zara_linkpulse_connected is set, her first chat message that night reads: 'Dear [player], it was a pleasure to meet you today. I hope your meeting was productive. Best regards, Zara.'"
+
+nodes:
+
+  # ============================================
+  # THE BUMP
+  # ============================================
+  zara_wc_start:
+    id: zara_wc_start
+    type: narrator
+    text: "UILF, Cultural Zone campus. 17:41. You cut through the arcade behind the advanced-programmes building, phone in hand. Your contact's last message: east stairwell, 17:45. You turn the corner and walk straight into someone. A folder hits the tiles, and a dozen copies of the same CV slide across the floor."
+    visual:
+      transition: fade
+    choices:
+      - id: wc_look_up
+        text: "[Look up]"
+        next_node_id: zara_wc_sorry
+
+  zara_wc_sorry:
+    id: zara_wc_sorry
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Sorry. Sorry, that was my fault."
+    thought: "It wasn't. She was walking tight against the wall, the way people do when they are trying to take up less space. Glasses, a neat bob, a black blazer that looks bought for one occasion only. She is already kneeling, collecting the pages in order."
+    visual:
+      expression: default
+      position: right
+      transition: fade
+    choices:
+      - id: wc_perdon
+        text: "¡Perdón! ¿Estás bien?"
+        next_node_id: zara_wc_hello
+      - id: wc_my_fault
+        text: "No, that was me. I was looking at my phone."
+        next_node_id: zara_wc_insist
+
+  zara_wc_hello:
+    id: zara_wc_hello
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Hmm… sí. Sí. I'm fine, thank you. And you?"
+    thought: "It comes out like a recording, the textbook dialogue she learned at twelve. The smile is small and very bright."
+    visual:
+      expression: happy
+    choices:
+      - id: wc_kneel_after_hello
+        text: "[Kneel and help her with the pages]"
+        next_node_id: zara_wc_cv
+
+  zara_wc_insist:
+    id: zara_wc_insist
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "No, no. It was me. I was walking… hmm… too close."
+    thought: "She apologises for taking up space she wasn't taking up."
+    visual:
+      expression: default
+    choices:
+      - id: wc_kneel_after_insist
+        text: "[Kneel and help her with the pages]"
+        next_node_id: zara_wc_cv
+
+  # ============================================
+  # THE CV — her real name
+  # ============================================
+  zara_wc_cv:
+    id: zara_wc_cv
+    type: narrator
+    text: "One page lands face-up in front of you. ZARA (DAIYU) LIU. MSc Logistics and Supply Chain Engineering, UILF. The photo shows exactly the smile she is wearing now."
+    effects:
+      flag_set:
+        zara_met: true
+        zara_cv_seen: true
+    choices:
+      - id: wc_hand_page
+        text: "[Hand her the page]"
+        next_node_id: zara_wc_order
+
+  zara_wc_order:
+    id: zara_wc_order
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you. You can give me… hmm… you can give it to me. I will put them in order."
+    thought: "She builds the sentence again before she lets it out. Every page is checked face-up and squared before it goes back into the folder. She is meticulous about small things, as if neatness were something she could hide behind."
+    visual:
+      expression: default
+    choices:
+      - id: name_zara
+        text: "Nice to meet you, Zara."
+        next_node_id: zara_wc_name_zara
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 3
+            axes:
+              familiarity: 3
+      - id: name_which
+        text: "Zara? Or Daiyu?"
+        next_node_id: zara_wc_name_which
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              familiarity: 3
+      - id: name_daiyu
+        text: "Daiyu is a pretty name."
+        next_node_id: zara_wc_name_daiyu
+        effects:
+          flag_set:
+            zara_called_daiyu: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              tension: 3
+
+  zara_wc_name_zara:
+    id: zara_wc_name_zara
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Nice to meet you too. Hmm… you are a student here?"
+    thought: "The smile relaxes a little. The name worked, which is what it was chosen for."
+    visual:
+      expression: happy
+    choices:
+      - id: wc_dev_after_zara
+        text: "No. Developer. Freelance, mostly."
+        next_node_id: zara_wc_freelance
+
+  zara_wc_name_which:
+    id: zara_wc_name_which
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "…Zara. Here, Zara. It's… easier. Hmm… you are a student here?"
+    thought: "The pause is longer than the question deserves. Daiyu is the name her mother calls across a kitchen in Runan. Zara is the name that fits on a coffee cup in Las Flores."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: wc_dev_after_which
+        text: "No. Developer. Freelance, mostly."
+        next_node_id: zara_wc_freelance
+
+  zara_wc_name_daiyu:
+    id: zara_wc_name_daiyu
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you. My mother chose it. Hmm… you are a student here?"
+    thought: "Polite, and closed. She files away that a stranger read her CV that closely and used the name she keeps at home."
+    visual:
+      expression: default
+    choices:
+      - id: wc_dev_after_daiyu
+        text: "No. Developer. Freelance, mostly."
+        next_node_id: zara_wc_freelance
+
+  # ============================================
+  # FREELANCE — the unasked question
+  # ============================================
+  zara_wc_freelance:
+    id: zara_wc_freelance
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Ah. Software. Very good field. With the development of technology, more and… Freelance. Hmm."
+    thought: "You watch the next question form behind her glasses, so, no stability?, and you watch her decide not to ask it. Her father would have asked it in two seconds flat. She is trying not to be her father."
+    visual:
+      expression: calculating
+    choices:
+      - id: wc_let_it_go
+        text: "[Let it go]"
+        next_node_id: zara_wc_sandals
+      - id: wc_ask_question
+        text: "You were going to ask something."
+        next_node_id: zara_wc_brave
+
+  zara_wc_brave:
+    id: zara_wc_brave
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "No, no. Nothing. Freelance is… very brave."
+    thought: "It is the kindest word she could find for something that frightens her."
+    visual:
+      expression: default
+    effects:
+      state_set:
+        last_zara_encounter_at: NOW
+      relationship_effect:
+        axes:
+          familiarity: 2
+    choices:
+      - id: wc_continue_after_brave
+        text: "[Smile]"
+        next_node_id: zara_wc_sandals
+
+  # ============================================
+  # THE SANDALS — an opinion she will not say
+  # ============================================
+  zara_wc_sandals:
+    id: zara_wc_sandals
+    type: narrator
+    text: "A student walks past in sandals, slapping across the tiles. Zara's eyes follow the sandals all the way down the corridor. Her lips press together, and there is the smallest roll of the eyes. Then she turns back to you with the smile in place."
+    choices:
+      - id: wc_sandals_ask
+        text: "Not a fan of sandals?"
+        next_node_id: zara_wc_sandals_deflect
+        effects:
+          flag_set:
+            zara_sandals_opinion_seen: true
+      - id: wc_sandals_ignore
+        text: "[Say nothing]"
+        next_node_id: zara_wc_looking
+
+  zara_wc_sandals_deflect:
+    id: zara_wc_sandals_deflect
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Hmm? Oh, no, no. Sorry, I was thinking about something else. So… hmm… you are looking for something?"
+    thought: "She is polished again within a breath. Whatever she thinks about sandals, she has no intention of discussing it with a stranger."
+    visual:
+      expression: default
+    choices:
+      - id: wc_stairwell_after_sandals
+        text: "The east stairwell. I'm meeting someone."
+        next_node_id: zara_wc_directions
+
+  zara_wc_looking:
+    id: zara_wc_looking
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "So… hmm… you are looking for something?"
+    visual:
+      expression: default
+    choices:
+      - id: wc_stairwell
+        text: "The east stairwell. I'm meeting someone."
+        next_node_id: zara_wc_directions
+
+  # ============================================
+  # DIRECTIONS — the better way
+  # ============================================
+  zara_wc_directions:
+    id: zara_wc_directions
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Oh. You can go around the building, but… if you go through the library, past the second door, then left at the printer… it's a better way, right?"
+    thought: "She checked her watch, then the corridor, and built the whole route before she said a word."
+    visual:
+      expression: calculating
+    choices:
+      - id: wc_gracias
+        text: "Gracias. Thank you, really."
+        next_node_id: zara_wc_remark
+
+  # ============================================
+  # THE REMARK — polite, matter-of-fact
+  # ============================================
+  zara_wc_remark:
+    id: zara_wc_remark
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "You speak very politely. Very appropriate. You are very well mannered."
+    thought: "It is not a compliment. She has only just met you. She states it as a polite, plain fact, the way a teacher notes a student's conduct, and offers it as courtesy. Underneath it is a surprise she doesn't hear."
+    visual:
+      expression: default
+    choices:
+      - id: remark_thanks
+        text: "Thank you… I think?"
+        next_node_id: zara_wc_remark_thanks
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+            axes:
+              familiarity: 2
+      - id: remark_mirror
+        text: "So are you."
+        next_node_id: zara_wc_remark_mirror
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 5
+            axes:
+              familiarity: 3
+      - id: remark_challenge
+        text: "Were you expecting otherwise?"
+        next_node_id: zara_wc_remark_challenge
+        effects:
+          flag_set:
+            zara_stereotype_challenged: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: -3
+            axes:
+              trust: 5
+              tension: 3
+
+  zara_wc_remark_thanks:
+    id: zara_wc_remark_thanks
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Hmm. It's true."
+    thought: "She doesn't catch the irony. To her it was a fact, not a gift."
+    visual:
+      expression: default
+    choices:
+      - id: wc_to_qr_after_thanks
+        text: "[Wait]"
+        next_node_id: zara_wc_qr
+
+  zara_wc_remark_mirror:
+    id: zara_wc_remark_mirror
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Oh. Hmm… thank you."
+    thought: "She blinks, genuinely surprised, and laughs a beat late. She was stating a fact, and nobody usually states one back."
+    visual:
+      expression: happy
+    choices:
+      - id: wc_to_qr_after_mirror
+        text: "[Wait]"
+        next_node_id: zara_wc_qr
+
+  zara_wc_remark_challenge:
+    id: zara_wc_remark_challenge
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "No, I mean… hmm. Sorry. It's only… polite. In China it is a polite thing to say."
+    thought: "A long hmm. The smile holds, but her hands tighten on the folder. She will replay this sentence tonight, more than once."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: wc_to_qr_after_challenge
+        text: "[Wait]"
+        next_node_id: zara_wc_qr
+
+  # ============================================
+  # THE QR CODE — networking
+  # ============================================
+  zara_wc_qr:
+    id: zara_wc_qr
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "If you want… we can connect. For… networking."
+    thought: "She stands, folder squared against her chest, and holds up her phone. The LinkPulse QR code was already on the screen."
+    visual:
+      expression: default
+    choices:
+      - id: qr_scan
+        text: "[Scan the code]"
+        next_node_id: zara_wc_end_scan
+        effects:
+          flag_set:
+            zara_linkpulse_connected: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+      - id: qr_decline
+        text: "Maybe another time."
+        next_node_id: zara_wc_end_decline
+
+  zara_wc_end_scan:
+    id: zara_wc_end_scan
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you. Hmm… sorry again. Good luck with your meeting."
+    visual:
+      expression: happy
+    choices:
+      - id: wc_part_after_scan
+        text: "[Head for the library]"
+        next_node_id: zara_wc_lookback
+
+  zara_wc_end_decline:
+    id: zara_wc_end_decline
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Of course. No problem. Sorry again. Good luck with your meeting."
+    thought: "The smile does not move at all."
+    visual:
+      expression: default
+    choices:
+      - id: wc_part_after_decline
+        text: "[Head for the library]"
+        next_node_id: zara_wc_lookback
+
+  # ============================================
+  # THE LOOK BACK
+  # ============================================
+  zara_wc_lookback:
+    id: zara_wc_lookback
+    type: narrator
+    text: "She goes one way and you go the other. At the library door you glance back. She has stopped at the railing, where a small bird is sitting, and watches it a second too long. Then she checks her watch and hurries on. At the career office's dark glass door she practises her smile. It takes three tries before she goes in."
+    effects:
+      state_set:
+        last_zara_encounter_at: NOW
+    is_end: true

@@ -12,15 +12,15 @@ consumer: portrait
 
 ## Prompt (Draft)
 
-Latino man of 30, sturdy disciplined build, short neat black hair, brown eyes, faint stubble, navy short-sleeve uniform shirt with metal badge, plain flat grey background. Neutral relaxed expression, mouth closed, eyes to camera, front-facing, arms relaxed. premium contemporary graphic novel realism, refined editorial line art illustration, grounded anatomy, natural asymmetry, clean confident linework, painterly soft shading, muted natural palette, 8k.
+Latino man of 30, sturdy disciplined build, short neat black hair, brown eyes, faint stubble, charcoal-grey security uniform shirt with clip-on ID card and earpiece, plain flat grey background. Neutral relaxed expression, mouth closed, eyes to camera, front-facing, arms relaxed. premium contemporary graphic novel realism, refined editorial line art illustration, grounded anatomy, natural asymmetry, clean confident linework, painterly soft shading, muted natural palette, 8k.
 
 ## Prompt
 
-Premium contemporary graphic novel realism, refined editorial line art illustration, waist-up portrait of a Latino man of 30 with a sturdy, disciplined build. Warm tan skin, short neat black hair with tapered sides and a side part, sharp alert brown eyes under straight dark brows, a strong jaw with faint stubble. Navy short-sleeve uniform shirt with chest pockets and black shoulder straps, a metal shield badge on the chest and a sleeve patch without lettering, black duty belt. Neutral relaxed resting expression with the mouth closed and relaxed, brows unfurrowed, eyes looking straight at the camera, facing front with level shoulders and arms hanging relaxed at the sides. Plain flat neutral light-grey background. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette, zero conventional beauty templates, grounded human anatomy with natural asymmetry, 8k.
+Premium contemporary graphic novel realism, refined editorial line art illustration, waist-up portrait of a Latino man of 30 with a sturdy, disciplined build. Warm tan skin, short neat black hair with tapered sides and a side part, sharp alert brown eyes under straight dark brows, a strong jaw with faint stubble. Crisp charcoal-grey private-security short-sleeve uniform shirt with chest pockets, a clip-on photo ID card on the pocket, a sleeve patch without lettering, a coiled radio earpiece over one ear, plain black belt. Neutral relaxed resting expression with the mouth closed and relaxed, brows unfurrowed, eyes looking straight at the camera, facing front with level shoulders and arms hanging relaxed at the sides. Plain flat neutral light-grey background. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette, zero conventional beauty templates, grounded human anatomy with natural asymmetry, 8k.
 
 ## Negative Prompt
 
---no neon, androids, anime, cartoon, text, watermarks, blurry, low quality, detailed backgrounds, environmental backgrounds, scenery, East Asian features, Northern European features, older, long hair
+--no neon, androids, anime, cartoon, text, watermarks, blurry, low quality, detailed backgrounds, environmental backgrounds, scenery, East Asian features, Northern European features, older, long hair, navy uniform, police shield badge
 
 ## Variations
 
