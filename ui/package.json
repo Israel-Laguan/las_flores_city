@@ -15,8 +15,8 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "react": "~19.3.0",
-    "react-dom": "^19.3.0"
+    "react": "~19.3.1",
+    "react-dom": "^19.3.1"
   },
   "peerDependenciesMeta": {
     "react-dom": {
@@ -24,9 +24,9 @@
     }
   },
   "devDependencies": {
-    "@types/react": "~19.3.0",
+    "@types/react": "~19.3.3",
     "eslint": "~10.14.0",
-    "react": "~19.3.0",
+    "react": "~19.3.1",
     "typescript": "~5.9.3"
   }
 }
