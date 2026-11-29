@@ -21,8 +21,10 @@ the pin, and whether A2 (scene pinning) blocks the surface.
 
 ## What was run
 
-Self-contained, read-only; run from the repo root on `docs/sprint-03-close-and-sprint-04`
-(`da48e406`, main at `a7c09c36`).
+Commands 1–7 are self-contained, read-only repo checks run from the repo root on
+`docs/sprint-03-close-and-sprint-04` (`da48e406`, main at `a7c09c36`). Command 8 is an
+environment-specific spot check against a locally running Podman container
+(`las-flores-postgres-oltp`) and is excluded from the repo-only reproducibility claim.
 
 ```bash
 # 1. Does anything outside tests and the adapters call the runtime slice?
@@ -31,7 +33,7 @@ grep -rlnE 'RevisionScopedLookup|startSession|requirePinnedRevision|PgRevisionRe
 # 2. Is anything in the runtime serve/ and effects/ folders?
 find api/runtime/src/serve api/runtime/src/effects -type f
 # 3. Does the client know about revisions?
-grep -rciE 'revision' client/src --include=*.ts | awk -F: '$2>0'
+grep -rciE 'revision' client/src --include='*.ts' --include='*.tsx' | awk -F: '$2>0'
 # 4. Which artifact kinds does compile emit?
 grep -rhoE "buildArtifactRecord\('[a-z_]+'|artifact_type: '[a-z_]+'" api/planning/src/compile/*.ts | grep -v test | sort -u
 # 5. Does the new backend model a dialogue choice anywhere?
@@ -141,16 +143,19 @@ slot. A separate line endpoint is only worth adding if the client asks for lines
 
 ### The three side questions
 
-- **Retention under a client-owned pin: no rule is needed now.** Keep-everything is already
-  enforced: no role holds DELETE on `publish.*` (7), revision entries hold a non-cascading
-  foreign key to artifacts, and nothing is deployed (db-package decision 1), with 0 revisions
-  in the dev DB (8). A rolled-back revision keeps serving to sessions pinned to it, which is
+- **Retention under a client-owned pin: app-role grants block deletion, but owner policy is still needed for production.**
+  Neither `planning` nor `runtime` holds DELETE on `publish.*` (7), revision entries hold a
+  non-cascading foreign key to artifacts, and nothing is deployed (db-package decision 1), with 0
+  revisions in the dev DB (8). However, the table-owning migration role (`las_flores`) still owns
+  these tables and can delete rows (and is a superuser in dev), so production provisioning still
+  needs an explicit owner/retention policy once the `db/` role model separates owner and app roles.
+  A rolled-back revision keeps serving to sessions pinned to it, which is
   the designed R12 behaviour (`architecture.md` §4). **One real risk appears with SC-506:**
   flags are write-once by grant, so a session pinned to a bad revision that was rolled back
   can set flags that can never be removed except by a new game. SC-506 has to decide whether
   effects refuse to apply under a revision that is no longer active, or accept that risk in
   writing. Garbage collection only becomes a question once something is deployed; it then
-  needs a migration anyway (grants and the foreign key both block it).
+  needs a migration anyway (app-role grants and the foreign key both block it).
 - **The client half of the pin** is the client side of the three endpoints: call
   `POST /runtime/sessions` at session start, keep `revisionId` in localStorage, send it as
   `X-Revision-Id`, and on 409 `revision_missing` start a new session. The "dead laptop" wording
@@ -158,9 +163,10 @@ slot. A separate line endpoint is only worth adding if the client asks for lines
   also loses the unsaved session, so nothing extra is lost. After a save,
   `game_resolution.revision_id` is the server's record of the revision the game last used.
 - **A2 does not block the surface.** The scene endpoint re-resolves on every request, which is
-  one of A2's options. `runtime.game_resolution` already has the per-visit pin shape
-  (`scene_slug`, `artifact_id`, `revision_id`), so "pin per visit" (the recommendation) is a
-  small SC-507 once A2 is decided, not new schema.
+  one of A2's options. `runtime.game_resolution` stores only the game's current resolution (one row
+  keyed by `(player_id, game_id)` with `(scene_slug, artifact_id, revision_id)`), not a per-visit
+  history, so "pin per visit" (the recommendation) may require a new visit/progress key or table in
+  SC-507 once A2 is decided.
 
 ## What it changes
 
@@ -184,7 +190,7 @@ the db-package issue (item E) and `pin.ts`:
   `X-Revision-Id`, start a new session on 409". It depends on SC-510.
 - **SC-505, SC-506:** also blocked on SC-407. SC-506 gains the acceptance point on effects
   under a rolled-back revision (see Retention).
-- **SC-507:** unchanged dependency on A2, but no new table: it writes `game_resolution`.
+- **SC-507:** unchanged dependency on A2; schema needs resolution once A2 is decided (per-visit pinning may require re-keying `runtime.game_resolution` or adding a visit/progress table).
 - **SC-508:** measures `GET /runtime/games/:gameId/scenes/:slug` against SC-S6.
 - **SC-306/307 "serving not built":** covered by SC-510 (lines inside the resolved scene).
 - **`architecture.md`:** §1 adds that `serve/` holds framework-free handlers and the HTTP

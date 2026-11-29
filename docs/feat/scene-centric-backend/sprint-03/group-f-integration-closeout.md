@@ -23,9 +23,7 @@ pools**. The `planning`/`runtime` roles are exercised by permission tests, not a
 >   override still changes the weather relative to the district value.
 > - **SC-317** m-82: 098 was already covered by `districts-weather.test.ts`; 097 is new. m-83
 >   (FK + never-delete) lives in `sceneOverlayRepository.pg.test.ts`, next to the overlay adapter.
-> - **SC-318** m-86 (clean-checkout dry run) passed, but not with `git clean -xfd`, which also removes
->   ignored files such as `.env`. It ran in a fresh detached `git worktree` with no `dist`,
->   `node_modules` or `.env` (see `EVIDENCE.md`).
+> - **SC-318** m-86 (clean-checkout dry run) passed at `a5e8719b` (the Sprint 3 close-out baseline, prior to subsequent branch changes), using a fresh detached `git worktree` with no `dist`, `node_modules`, or `.env` rather than `git clean -xfd` (which also removes ignored files such as `.env`; see `EVIDENCE.md`).
 > - **SC-315** moved to Sprint 4 ([sprint-04.md](../sprint-04.md)), which is why m-73 is unused: the m-numbers have a gap.
 > - **SC-M2 exit criteria** are broader than this sprint. Artifact compile (SC-402), the revision
 >   pointer (SC-404) and the shared personality pool (SC-306) are not built.

@@ -20,15 +20,13 @@ Premium contemporary graphic novel realism, refined editorial line art illustrat
 
 ## Negative Prompt
 
---no neon, androids, anime, cartoon, text, watermarks, blurry, low quality, detailed backgrounds, environmental backgrounds, scenery, red lipstick, heavy makeup, jewelry, silk, designer clothing, Latino features, Northern European features
+--no neon, androids, anime, cartoon, text, watermarks, blurry, low quality, detailed backgrounds, scenery, heavy makeup, jewelry, silk, Latino features, Northern European features
 
 ## Variations
 
 - [ ] Hunched over a laptop at a library table, a job-application spreadsheet open, a cooling coffee beside her notebook
 - [ ] Crouched on a campus path, photographing a bird on a railing with her phone
-- [ ] Sitting very still in front of her phone, thumb hovering over the publish button
 - [ ] Playing a guqin on a low table in her small studio at night, eyes half-closed, a single desk lamp on
-- [ ] Writing calligraphy with a long brush on old printouts, ink stone beside her laptop
 
 ## Expression Variants
 
@@ -43,6 +41,18 @@ Premium contemporary graphic novel realism, refined editorial line art illustrat
 - **`__vulnerable.png`**: Use the base portrait as reference. Guard down, brows lifted and drawn together, mouth soft and slightly open, looking at the camera, 3/4 take. Shoulders drawn inward, cardigan sleeves pulled down over her knuckles, arms folded loosely across her waist as if holding herself. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
 
 - **`__determined.png`**: Use the base portrait as reference. Jaw set, brows level and firm, steady unblinking gaze, looking at the camera, 3/4 take. Shoulders squared and chin lifted slightly, one hand gripping the strap of a tote bag on her shoulder, the other a loose fist at her side. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__tender.png`**: Use the base portrait as reference. Soft warm eyes behind her glasses, relaxed brows, a quiet unguarded half-smile, looking at the camera, 3/4 take. Head tilted gently, one hand resting lightly over her collarbone, the other relaxed at her waist. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__afraid.png`**: Use the base portrait as reference. Wide watchful eyes behind her glasses, brows drawn up and together, lips pressed tight, looking at the camera, 3/4 take. Shoulders raised and angled back, one hand clutching her cardigan collar, the other arm held tight across her ribs. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__sad.png`**: Use the base portrait as reference. Eyes lowered and glistening behind her glasses, inner brows tilted up, lips pressed in a quiet line, looking at the camera, 3/4 take. Shoulders slumped forward, head bowed slightly, both hands tucked into her cardigan sleeves at her waist. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__shocked.png`**: Use the base portrait as reference. Eyes blown wide behind her glasses, brows arched high, mouth slightly open, looking at the camera, 3/4 take. Recoiling a step back, one hand raised near her chin, the other clutching her notebook against her chest. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__angry.png`**: Use the base portrait as reference. Brows pulled sharply together, cool steady eyes behind her glasses, lips thin and set, looking at the camera, 3/4 take. Posture rigid and upright, arms folded tightly across her chest with fingers gripping her sleeves. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__surprised.png`**: Use the base portrait as reference. Eyes widening slightly behind her glasses, brows raised, lips parted in a brief "oh", looking at the camera, 3/4 take. Chin lifted, one hand paused mid-gesture adjusting her glasses frame, the other open at her side. Keep the same art style as reference, same glasses, clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
 
 ## Wardrobe Variants
 

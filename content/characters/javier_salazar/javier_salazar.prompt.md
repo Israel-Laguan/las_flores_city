@@ -42,6 +42,22 @@ Premium contemporary graphic novel realism, refined editorial line art illustrat
 
 - **`__determined.png`**: Use the base portrait as reference. Eyes steady, brows drawn slightly together, lips pressed in a firm line, chin lifted a little, looking at the camera, 3/4 take. Shoulders squared, chin level, one hand clenched into a firm fist at his side, the other gripping his belt. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
 
+- **`__calculating.png`**: Use the base portrait as reference. Tired dark brown eyes narrowed sideways, one brow lowered, lips pressed flat, looking at the camera, 3/4 take. Chin lowered, one thumb hooked in his flight-suit zipper, the other hand tapping his knock-off gold wristwatch. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__vulnerable.png`**: Use the base portrait as reference. Bravado dropped, dark brown eyes tired and honest, inner brows lifted, lips slightly parted, looking at the camera, 3/4 take. Rounded shoulders drawn inward, one hand rubbing the back of his neck, the other hanging slack. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__tender.png`**: Use the base portrait as reference. Softened dark brown eyes, relaxed brows, a quiet unboastful closed-lip smile, looking at the camera, 3/4 take. Head tilted gently, shoulders eased, one hand resting loosely over his chest, the other open at his side. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__afraid.png`**: Use the base portrait as reference. Eyes wide and strained, brows pulled up and together, mouth tight, looking at the camera, 3/4 take. Leaning back slightly, shoulders hunched, both hands raised defensively near chest height. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__sad.png`**: Use the base portrait as reference. Eyes lowered and heavy-lidded, inner brows tilted up, lips pressed flat in quiet disappointment, looking at the camera, 3/4 take. Shoulders slumped, head bowed slightly, both hands tucked into his flight-suit pockets. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__shocked.png`**: Use the base portrait as reference. Eyes blown wide, brows jumped high, mouth falling open, looking at the camera, 3/4 take. Body recoiling back a half-step, both hands lifted chest-high with fingers spread. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__angry.png`**: Use the base portrait as reference. Brows slammed down, dark brown eyes glaring, lips tight over clenched teeth, looking at the camera, 3/4 take. Leaning forward, one fist raised beside his chest, the other hand gripping his flight-suit sleeve. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__surprised.png`**: Use the base portrait as reference. Eyes widened, brows raised, lips parted in a quick "oh", looking at the camera, 3/4 take. Head pulled back slightly, one hand paused mid-gesture near his collar, the other loose at his side. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
 ## Wardrobe Variants
 
 <!-- Same face, hair and build as the base portrait; only the outfit changes. -->

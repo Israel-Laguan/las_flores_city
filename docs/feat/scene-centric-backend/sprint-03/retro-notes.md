@@ -7,10 +7,10 @@ chosen at the retro.** The holding list below is a set of candidates, not a comm
 
 - **SC-315** one-way importer (`content/` → `planning.*`). Moved to Sprint 4
   ([sprint-04.md](../sprint-04.md)). The importer is the deepest `server/` integration in the group
-  and `server/` is slated for deletion, so where it is built is Sprint 4's first question
-  ([DB-PACKAGE-and-api-migration](../../../issues/DB-PACKAGE-and-api-migration.md)).
+  and `server/` is slated for deletion; Sprint 4's design places the importer in the new `db` package
+  ([DB-PACKAGE-and-api-migration](../../../issues/DB-PACKAGE-and-api-migration.md)) after opening with spike SC-S14.
 - **SC-318 m-86** was done a different way: in a fresh `git worktree` instead of `git clean -xfd`
-  (which also removes ignored files such as `.env`). It passed; see `EVIDENCE.md`.
+  (which also removes ignored files such as `.env`). It passed at `a5e8719b`; see `EVIDENCE.md`.
 - **SC-314 `upsertMany`** batching and round-trip assertion. Out of scope (SC-406 owns it).
 
 ## 2. What each spike changed

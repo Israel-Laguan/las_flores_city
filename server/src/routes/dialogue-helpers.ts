@@ -458,15 +458,16 @@ export async function resolveDialogueTree(
   for (const { id, scene_id, character_id } of fallbackResult.rows) {
     const tree = await loadTreeWithNodes(id);
     if (!tree) continue;
-    // A scene-scoped (nullable character_id) tree may be narrator-rooted, so
-    // accept any node carrying the speaker — mirroring the scene-mapped path
-    // above. Character-owned trees keep the stricter start-node speaker check.
+    // Both character-owned trees (character_id = $1) and scene-scoped
+    // (nullable character_id) trees may be narrator- or system-rooted, so
+    // accept any tree carrying the speaker in its node map — mirroring the
+    // scene-mapped path above.
     const hasSpeaker = Object.values(tree.nodes).some(
       (n: any) => n && n.speaker_id === characterId
     );
     const startNode = tree.nodes[tree.start_node_id];
     const startMatch = startNode && startNode.speaker_id === characterId;
-    if (!(startMatch || (character_id == null && scene_id === sceneId && hasSpeaker))) continue;
+    if (!(startMatch || (character_id === characterId && hasSpeaker) || (character_id == null && scene_id === sceneId && hasSpeaker))) continue;
     const metaTarget = tree.metadata?.required_relationship?.target_character_id
       ?? tree.metadata?.hidden_if_relationship?.target_character_id;
     if (metaTarget) await ensureRelState(metaTarget);

@@ -52,5 +52,5 @@ A secondary business NPC: a contact for trade, shipping and family-background co
 
 ## Known inconsistencies
 
-- Nico (b. 2035) is the same age and general build as Liam and Jan Jr., and shares a left-brow scar with Sebastian. A portrait pass should differentiate them.
+- Nico (b. 2035) is the same age and athletic-compact build as Liam (while Jan Jr. was redesigned with a broad build gone soft at the middle, dark curls, and a beard), and shares a left-brow scar with Sebastian. A portrait pass should differentiate Nico, Liam, and Sebastian.
 - Kinship terms are loose: the data calls Nico a "cousin once removed" of Sophia, but their parents (Alexander Jr. and Elisabeth) are first cousins, which would make Nico and Sophia second cousins.

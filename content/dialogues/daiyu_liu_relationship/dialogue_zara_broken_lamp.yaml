@@ -269,7 +269,7 @@ nodes:
     id: zara_bl_enjoying
     type: character
     speaker_id: c1000014-e29b-41d4-a716-446655440014
-    text: "Hmm. You were right. You can see the stars better like this.\n\n…\n\nI like this. A lot."
+    text: "Hmm. You can see the stars better like this.\n\n…\n\nI like this. A lot."
     thought: "She says it shyly, testing the words, and this time they sound like hers."
     visual:
       expression: happy

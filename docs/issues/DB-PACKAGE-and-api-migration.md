@@ -12,7 +12,7 @@
 | # | Question | Decision |
 |---|---|---|
 | 1 | Data that must survive? | **None.** This is exploration and has never been deployed. Only test data exists, so fresh databases from zero are cheap and there is no ETL. |
-| 2 | Player identity | A **thin identity layer on the server**: player name, an internal id, and the decisions the player made on the platform. **Never PII**, and never the player's AI prompts, AI keys or AI modifications; those stay in the player's browser (IndexedDB). |
+| 2 | Player identity | A **thin identity layer on the server**: a constrained pseudonymous handle (or client-only name), an internal id, and the decisions the player made on the platform. **Never PII**, and never the player's AI prompts, AI keys or AI modifications; those stay in the player's browser (IndexedDB). |
 | 3 | OLAP | **In scope.** Event analysis needs it. |
 | 4 | The legacy databases and `server/` | **Decommissioned** when `api/` and the scene-centric backend are finished. |
 | 5 | Authentication (decided 2026-11-03) | **Passkeys (WebAuthn)**, registered at first run with no anonymous phase. The existing JWT cookie session is reused after login. Patreon stays a linked entitlement, not a login. The device-bound id is the dev path only. Operator login is out of scope. Recovery codes are still open. See "Authentication without PII". |
@@ -52,8 +52,14 @@ plus **new databases created from zero**.
 
 1. **Fresh OLTP and OLAP databases** in the existing Postgres cluster, under new names. The legacy
    databases are untouched until decommissioning.
-2. **Baseline migrations**: the 14 new-backend migrations (095-108) rebased into a clean baseline.
-   The 94 legacy migrations do not come along.
+2. **Baseline migrations**: a clean baseline derived from the new-backend migrations (095–108),
+   not a verbatim replay of those 14 files. Migrations 098 (`districts.weather`), 099–100
+   (`migration_log`), and 102–103 (`characters.slug` and rich fields) `ALTER` legacy tables created in
+   001–094 and therefore cannot run standalone on an empty database. The baseline drops 099–100 and
+   replaces the legacy `ALTER`s in 098/102/103 with fresh `CREATE TABLE` definitions for
+   `planning.districts`, `planning.locations`, `planning.characters`, and `planning.dialogues`
+   (populated by SC-315), alongside the pure `planning.*`, `publish.*`, and `runtime.*` DDL from
+   095–097, 101, and 104–108. The 94 legacy migrations do not come along.
 3. **A proper role model**: owner, migrator, `planning`, `runtime`. This retires the "production
    runs as the privileged `las_flores` role" debt noted in `architecture.md` §3.
 4. **Pool and transaction primitives** (`oltpPool`, `withOLTPTransaction`, `queryOLAP`) exported
@@ -68,9 +74,11 @@ plus **new databases created from zero**.
 
 ## Identity and privacy constraints
 
-- **The server stores:** player name, internal id, and decisions made on the platform (flags,
+- **The server stores:** a constrained pseudonymous handle, internal id, and decisions made on the platform (flags,
   current resolution, and the like). `runtime.games` is already keyed by player id with no foreign
-  key to a legacy table.
+  key to a legacy table. Free-form player display names are either kept client-side in IndexedDB or
+  restricted by a strict pseudonymous handle policy (generated callsign or `[a-z0-9_-]{3,24}`, no
+  spaces, `@`, or email/real-name patterns, with UI copy forbidding real names).
 - **The server never stores:** PII, the player's AI prompts, AI keys, or AI modifications. They live
   in the browser (IndexedDB). This matches the client-owned revision pin (`architecture.md` §4).
 - **Guard it:** consider a schema test that fails when an identity table gains a PII-looking column
@@ -80,8 +88,8 @@ plus **new databases created from zero**.
 
 ## Authentication without PII (decided 2026-11-03: passkeys)
 
-> **Status:** decided 2026-11-03 (decision 5): options 1, 2 and 4 below as recommended.
-> Recovery codes (3) are still open. This decides the identity table in `db/`.
+> **Status:** decided 2026-11-03 (decision 5): passkeys at first run (see Decisions 1, 2, and 4 in
+> §Decisions below). Recovery codes (Decision 3) remain open. This decides the identity table in `db/`.
 
 ### What the code does today
 
@@ -130,14 +138,16 @@ Sketch for the `db/` baseline (shape only, settled when B is built):
 
 ```sql
 identity.players  (player_id UUID PK DEFAULT gen_random_uuid(),
-                   display_name TEXT NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 30),
+                   handle TEXT NOT NULL CHECK (handle ~ '^[a-z0-9_-]{3,24}$'),
                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())
 identity.passkeys (credential_id BYTEA PK, player_id UUID NOT NULL REFERENCES identity.players,
                    public_key BYTEA NOT NULL, sign_count BIGINT NOT NULL, transports TEXT[],
                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_used_at TIMESTAMPTZ)
 ```
 
-Platform decisions (entitlements, the Patreon link, purchases) go in separate tables keyed by
+`identity.players.handle` enforces a pseudonymous handle policy (auto-generated callsign by default or
+lowercase slug `[a-z0-9_-]{3,24}` — no spaces, `@`, or free-text real names; any richer display name
+lives only in the player's browser IndexedDB). Platform decisions (entitlements, the Patreon link, purchases) go in separate tables keyed by
 `player_id`, never as columns on `identity.players`. The guard test from "Identity and privacy
 constraints" covers `identity.*` (no `email`, `phone`, `address`, `real_name`, `full_name`,
 `birth*` and the like) and the whole new database (no `ai_key*` or `*prompt*` column).
@@ -187,10 +197,8 @@ new OLAP only. This means no dashboard shows both until cutover.
 
 ## Open questions
 
-- **Authentication without PII.** An internal id plus a player name still needs a way to log in and
-  recover. Options: a device-bound id (simple, lost with the device), passkeys / WebAuthn (no PII),
-  or OAuth storing only the subject id. This decides the identity table and is the next thing to settle.
-  **Decided 2026-11-03:** passkeys at first run (decision 5). Still open: recovery codes.
+- **Passkey recovery codes.** Passkeys at first run are decided (2026-11-03, decision 5); whether to
+  issue and store hashed one-time recovery codes for players who lose every passkey remains open.
 - **Package location:** root `db/` (recommended: `api/` must not own infrastructure) or `api/db`?
 - **Does `infra` get absorbed?** The database parts move to `db`; Redis and MinIO may stay in `infra`.
 - **Cutover trigger:** what exactly marks "`api/` and the scene-centric backend are finished"?
@@ -201,4 +209,4 @@ new OLAP only. This means no dashboard shows both until cutover.
 - [ ] `db/` provisions fresh OLTP and OLAP databases and owns the baseline (B).
 - [ ] `AGENTS.md` pool rule updated (C).
 - [ ] The ten adapters live in `db`; SC-315 is in `db`; compile reads `planning.*` (D).
-- [ ] `server/` inventory with the migrate / keep / drop classification (E).
+- [ ] `server/` inventory with the migrate / keep / drop classification, ordered migration plan (including the `/runtime` HTTP mount handoff), and deletion criteria for `server/` and the legacy databases (E).

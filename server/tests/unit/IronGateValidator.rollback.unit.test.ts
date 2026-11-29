@@ -61,15 +61,17 @@ jestGlobals.mock('../../src/routes/dialogue-breakthrough-helpers.js', () => ({
   processBreakthroughSolve: jestGlobals.fn(async () => ({ result: undefined, status: undefined })),
 }));
 
-// _validateEffects -> applyEffects. This is where choice_effects (stat/flag/
-// state mutations) are written before the guards are evaluated.
+// _validateEffects -> applyEffects / applyRelationshipEffect. This is where
+// choice_effects (stat/flag/state/relationship mutations) are written before
+// the guards are evaluated.
 jestGlobals.mock('../../src/routes/dialogue-helpers.js', () => ({
   applyEffects: jestGlobals.fn(async () => undefined),
+  applyRelationshipEffect: jestGlobals.fn(async () => undefined),
 }));
 
 import { IronGateValidator } from '../../src/services/IronGateValidator.js';
 import { PlayerStateRepository } from '../../src/database/repositories/PlayerStateRepository.js';
-import { applyEffects } from '../../src/routes/dialogue-helpers.js';
+import { applyEffects, applyRelationshipEffect } from '../../src/routes/dialogue-helpers.js';
 import { closeRedis } from '@las-flores/infra';
 
 beforeEach(() => {
@@ -78,6 +80,7 @@ beforeEach(() => {
   tx.rollbackCalled = false;
   (fakePgClient.query as jest.Mock<any>).mockResolvedValue({ rows: [] });
   (applyEffects as unknown as jest.Mock<any>).mockResolvedValue(undefined);
+  (applyRelationshipEffect as unknown as jest.Mock<any>).mockResolvedValue(undefined);
 });
 
 afterAll(async () => {
@@ -131,5 +134,41 @@ describe('IronGateValidator — guard failure must not commit choice effects', (
     expect(applyEffects).toHaveBeenCalled();
     expect(tx.commitCalled).toBe(true);
     expect(tx.rollbackCalled).toBe(false);
+  });
+
+  it('applies choice-level and node-level relationship_effect inside the tx and rolls back on guard failure', async () => {
+    const speakerId = 'c1000014-e29b-41d4-a716-446655440014';
+    const relChoice = { axes: { familiarity: 2 } };
+    const relNode = { axes: { trust: 1 } };
+    const leaf = {
+      type: 'GUARDED',
+      target_chunk: 'chunk-2',
+      target_speaker_id: speakerId,
+      reasons: ['effects', 'time_block_cost'],
+      tb_cost: 2,
+      choice_effects: { relationship_effect: relChoice },
+      effects: { relationship_effect: relNode },
+    } as any;
+
+    (PlayerStateRepository.spendTimeBlocks as jest.Mock<any>).mockResolvedValueOnce({ success: true, remaining: 8 });
+    const passRes = await IronGateValidator.validateChoice('user-1', 'chunk-1', 'choice-1', leaf);
+
+    expect(passRes.success).toBe(true);
+    expect(applyRelationshipEffect).toHaveBeenCalledTimes(2);
+    expect(applyRelationshipEffect).toHaveBeenNthCalledWith(1, fakePgClient, 'user-1', speakerId, relChoice, true);
+    expect(applyRelationshipEffect).toHaveBeenNthCalledWith(2, fakePgClient, 'user-1', speakerId, relNode, true);
+    expect(tx.commitCalled).toBe(true);
+
+    jestGlobals.clearAllMocks();
+    tx.commitCalled = false;
+    tx.rollbackCalled = false;
+    (PlayerStateRepository.spendTimeBlocks as jest.Mock<any>).mockResolvedValueOnce({ success: false });
+
+    const failRes = await IronGateValidator.validateChoice('user-1', 'chunk-1', 'choice-1', leaf);
+    expect(failRes.success).toBe(false);
+    expect(failRes.error).toBe('insufficient_time_blocks');
+    expect(applyRelationshipEffect).toHaveBeenCalledTimes(2);
+    expect(tx.rollbackCalled).toBe(true);
+    expect(tx.commitCalled).toBe(false);
   });
 });

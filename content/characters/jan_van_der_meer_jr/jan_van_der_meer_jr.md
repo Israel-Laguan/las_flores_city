@@ -50,4 +50,4 @@ A supporting family figure in the [LGBTQ+ legacy story](../../lore/stories/van_d
 
 - **Jan Jr. vs "Han Jr.":** ruled as two different people. Anna's husband is Han Jr. (son of a Dutch cousin who moved to Las Flores, married c. 2072); Peter's husband is Jan Jr. (from Amsterdam, sister Anna-Louise). Never merge them.
 - **"Jr." naming:** he is "Jr." of his father Jan Sr. (a cousin in Amsterdam), not of Peter's father Jan (b. 2019).
-- His description used to copy Liam's (build, blond hair, ear scar). Redesigned with dark curls, a beard and a round face to tell him apart; the old blond portraits in `assets/` are out of date.
+- His description used to copy Liam's (build, blond hair, ear scar). Redesigned with dark curls, a beard and a round face to tell him apart; the old blond portraits in `assets/` (and the currently published `portrait_urls` pointing to `jan_van_der_meer_jr__default.png`) are out of date and pending regeneration + publish in the next asset-pipeline run.

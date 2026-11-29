@@ -47,9 +47,10 @@ prerequisite of the `db` work, not an add-on.
 
 ```mermaid
 flowchart LR
-  C["content/<br/>districts, scenes, characters, dialogues"] --> R["readContent<br/>(pure, file-only)"]
+  L0["Acquire advisory lock<br/>pg_advisory_xact_lock"] --> C["content/<br/>districts, scenes, characters, dialogues"]
+  C --> R["readContent<br/>(pure, file-only)"]
   R --> S["ImportSet<br/>rows + content hashes + issues"]
-  S --> A["applyImport<br/>(one transaction, advisory lock)"]
+  S --> A["applyImport<br/>(same locked transaction)"]
   A --> P[("new DB: planning.districts / locations /<br/>characters / dialogues + scene_defs __ambient")]
   P --> L["PgContentLookup over planning.*<br/>(item D)"] --> K[compile]
 ```
@@ -71,10 +72,12 @@ in the new backend (`grep` of every `FROM`/`JOIN` in `server/src/planning` and
 | `planning.districts` | `slug` = folder name | `name`, `weather` | each `content/districts/<folder>/`; `weather` from `district_<folder>.yaml` when present, else `clear` (098's default) | 13 (2 have a YAML: `city` overcast, `industrial` smog) |
 | `planning.locations` | `id` = YAML `id` (UUID, so `SceneDef.location` stays valid) | `slug` (folder), `name`, `kind` (`scene`/`location`), `district_slug` → `planning.districts` | 75 `content/districts/*/locations/*/*.yaml` take their **folder's** district. 22 `content/scenes/*/*.yaml` take their `district` text, normalised, which must equal a district folder | 97 (no duplicate ids) |
 | `planning.characters` | `slug` = folder name (same rule as `upsert.ts:24-26`) | `id` (YAML), `name` | every `content/characters/<folder>/*.yaml` | 199 |
-| `planning.dialogues` | `slug` = file basename without `.yaml` | `id` (YAML), `path` | every `content/dialogues/**/*.yaml` outside `assets/` | 68 (basenames unique and identifier-valid) |
+| `planning.dialogues` | `slug` = file basename without `.yaml` | `id` (YAML), `path` | every `content/dialogues/**/*.yaml` outside `assets/` | 73 (basenames unique and identifier-valid) |
 | `planning.scene_defs` (existing) | `<folder>__ambient` | per SC-S12, with the changes below | scene YAMLs with situational data (dialogue refs, npcs or a story-beat gate) | 9 |
 
-Seed scene def fields: `location` = the scene YAML's `id`. `dialogue_refs` = `available_dialogues`
+Seed scene def fields: `title` = the scene YAML's `name`. `description` = the scene YAML's
+`description` (trimmed, falling back to `name` if empty). `location` = the scene YAML's `id`.
+`dialogue_refs` = `available_dialogues`
 mapped UUID → dialogue slug, **in order** (26 of 26 resolve today). `availability` =
 `flag('<required_story_beat>')` (`cafe` only), else `TRUE`. `time = weather = null`,
 `role_slots = items = slot_lines = []`, `priority = 0`. `id` is a deterministic UUID derived from
@@ -91,8 +94,10 @@ compile does not read.
 - A key that is in the database but no longer in `content/` is **retired** (`retired_at`), never
   deleted. A retired key that reappears is an error (the existing `SceneDefRetiredError` rule), and
   the run aborts.
-- One transaction for the whole run, under `pg_advisory_xact_lock(hashtext('planning_import'))`,
-  so two runs serialise and a failed run writes nothing.
+- One transaction for the whole run, acquiring `pg_advisory_xact_lock(hashtext('planning_import'))`
+  **before** `readContent` reads `content/` (so two runs serialise across both the filesystem read
+  and the DB write, preventing a stale snapshot from retiring files added by a newer run), and a
+  failed run writes nothing.
 - Report: `created / updated / unchanged / retired` per table, plus issues. **Acceptance: a
   second run over the same tree reports everything `unchanged`.**
 

@@ -326,7 +326,15 @@ async function handleChunkBoundaryChoice(
     });
   }
 
-  const validationResult = await IronGateValidator.validateChoice(userId, currentChunkId, choiceId, leaf);
+  const sourceNodes = effectiveSourceNodes || currentChunk.nodes;
+  const fallbackSpeakerId =
+    leaf.target_speaker_id ??
+    sourceNodes?.[leaf.target_chunk]?.speaker_id ??
+    (cursor?.current_node_id ? sourceNodes?.[cursor.current_node_id]?.speaker_id : undefined);
+
+  const validationResult = await IronGateValidator.validateChoice(
+    userId, currentChunkId, choiceId, leaf, fallbackSpeakerId
+  );
 
   if (!validationResult.success) {
     return sendValidationError(res, validationResult.error);

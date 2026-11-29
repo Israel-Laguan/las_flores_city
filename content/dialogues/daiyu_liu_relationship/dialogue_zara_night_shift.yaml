@@ -302,6 +302,7 @@ nodes:
   zara_ns_deciding:
     id: zara_ns_deciding
     type: narrator
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
     text: "\"Zara is typing…\" runs for almost three minutes. She isn't polishing this time. She is deciding whether to send it."
     choices:
       - id: ns_wait_deep
