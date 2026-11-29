@@ -9,6 +9,8 @@ background_and_role:
   - "First-semester social work student at Universidad del Valle"
   - "From a small town near the Rio de las Flores"
   - "Daughter of Francisco Reyes, a fisherman and police officer"
+available_dialogues:
+  - "c52349cf-c576-4896-b18c-811af6869904"
 metadata:
   type: human
   role: npc

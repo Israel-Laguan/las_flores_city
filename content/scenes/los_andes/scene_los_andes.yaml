@@ -5,12 +5,15 @@ district: Los Andes
 district_lore: los_andes
 district_subzone: Los Andes
 mood: exclusive
-available_dialogues: []
+available_dialogues:
+  - "aa6b11fd-ef18-43ef-b722-0f74f42b7641"
 metadata:
   idle_thoughts:
     - The elevation provides a clear view of the entire city. Perspective is literal and metaphorical.
     - Air quality sensors indicate optimal levels. The wealthy breathe differently.
     - Security drones patrol the perimeter. Access control is discreet but thorough.
+  npcs:
+    - "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
 lore_path: los_andes.md
 asset_paths:
   background: los_andes__default.png

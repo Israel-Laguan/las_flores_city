@@ -6,7 +6,13 @@ district_lore: port_area
 district_subzone: Port Area
 background_url: s3://las-flores/backgrounds/parque_atracciones/parque_atracciones__default.png
 mood: stimulating
-available_dialogues: []
+available_dialogues:
+  - "f1000000-0000-0000-0000-000000000001"
+  - "f1000000-0000-0000-0000-000000000002"
+  - "f1000000-0000-0000-0000-000000000004"
+  - "f1000000-0000-0000-0000-000000000005"
+  - "f1000000-0000-0000-0000-000000000003"
+  - "f1000000-0000-0000-0000-000000000006"
 metadata:
   type: entertainment
   accessible: true
@@ -27,6 +33,8 @@ metadata:
     - 'Sponsor kiosk density: one unit per forty metres of midway. Each kiosk logs visitor proximity dwell-time and face-direction via passive biometric read. I am currently being logged by three kiosks simultaneously.'
     - The park's perimeter drones are making their twelfth circuit since I arrived. Navigation lights at 1.2-second intervals. The children have stopped noticing them. Most adults have not started.
     - The sound system output is calibrated at 82dB across the midway. Human cognitive processing of environmental detail declines measurably above 75dB. The park is engineered to inhibit the kind of attention that would notice what it is doing.
+  npcs:
+    - "66856547-525f-4d5d-8b3c-6a264134d868"
 lore_path: parque_atracciones.md
 asset_paths:
   background: parque_atracciones__default.png

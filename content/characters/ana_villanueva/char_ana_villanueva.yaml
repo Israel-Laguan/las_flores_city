@@ -10,6 +10,10 @@ background_and_role:
   - "Office assistant at an import-and-distribution firm near the port"
   - "Runs an online store of imported clothes and beauty goods, promoted on social media at night"
   - "Grew up in the Port District; her mother runs a stall in the port-side market and her father is a customs clerk (invented)"
+available_dialogues:
+  - "c1120000-0000-0000-0000-000000000001"
+  - "c1120000-0000-0000-0000-000000000020"
+  - "c1120000-0000-0000-0000-000000000040"
 metadata:
   type: human
   role: npc

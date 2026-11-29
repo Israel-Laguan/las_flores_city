@@ -7,11 +7,16 @@ description: |
   his heart, a slower kiss she enjoys and learns from, a check that he is
   enjoying it too, the ear. Then the doors open and they both sit up straight.
 character_id: c1000014-e29b-41d4-a716-446655440014
+scene_id: "bec8f361-0268-4cb6-988a-2b6c3b4faa13"
 dialogue_scope: character
 start_node_id: zara_lb_start
 metadata:
   version: "1.0"
   author: "Las Flores Team"
+  required_flags:
+    zara_broken_lamp_done: true
+  hidden_if:
+    zara_last_bus_done: true
   required_relationship:
     status: ROMANTIC
   tags:
@@ -315,6 +320,7 @@ nodes:
     effects:
       flag_set:
         zara_pinky_hook: true
+        zara_last_bus_done: true
       state_set:
         last_zara_encounter_at: NOW
     is_end: true

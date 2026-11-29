@@ -9,6 +9,7 @@ description: |
   surfaces. Player choices here determine which of five endings resolves the arc:
   Lover, Friend, Tragic, Enemy, or Distant.
 character_id: d1fc0275-af55-4fe0-8fc2-a36c42c264ae
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: wen_act3_branch
 
@@ -118,7 +119,10 @@ nodes:
     thought: "She considers this a compliment she is bestowing. She has no idea she just mapped out a future with no room for the person she is currently looking at. The compliment is real; the blindspot is total."
     visual:
       expression: smirk
-    next_node_id: wen_act3_father_scene
+    choices:
+      - id: wen_act3_no_future_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_father_scene
 
   wen_act3_future_confronted:
     id: wen_act3_future_confronted
@@ -157,7 +161,10 @@ nodes:
     thought: "It lands like a confession she didn't mean to make. She looks at him, then away. For a person who performs constantly, the silences she lets happen when he's around are becoming a problem. She doesn't fill this one."
     visual:
       expression: vulnerable
-    next_node_id: wen_act3_father_scene
+    choices:
+      - id: wen_act3_future_reckoning_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_father_scene
 
   # ============================================
   # THE FATHER SCENE
@@ -165,9 +172,12 @@ nodes:
   wen_act3_father_scene:
     id: wen_act3_father_scene
     type: system
-    text: ""
+    text: "[The next day. The player is near the north gate of the university when they see Wen by the entrance — and a car they don't recognize. A man steps out. Mid-fifties. Pressed shirt. The posture of someone who does not explain himself.]"
     thought: "[The next day. The player is near the north gate of the university when they see Wen by the entrance — and a car they don't recognize. A man steps out. Mid-fifties. Pressed shirt. The posture of someone who does not explain himself.]"
-    next_node_id: wen_act3_father_arrives
+    choices:
+      - id: wen_act3_father_scene_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_father_arrives
 
   wen_act3_father_arrives:
     id: wen_act3_father_arrives
@@ -189,9 +199,12 @@ nodes:
   wen_act3_father_aftermath:
     id: wen_act3_father_aftermath
     type: system
-    text: ""
+    text: "[The car pulls away into the northern district traffic. The player stands at the gate alone. The university noise continues behind them. The contrast is absolute — everything she performs out here, erased in thirty seconds by a man stepping out of a car.]"
     thought: "[The car pulls away into the northern district traffic. The player stands at the gate alone. The university noise continues behind them. The contrast is absolute — everything she performs out here, erased in thirty seconds by a man stepping out of a car.]"
-    next_node_id: wen_act3_father_next_day
+    choices:
+      - id: wen_act3_father_aftermath_continue
+        text: "[Wait until tomorrow]"
+        next_node_id: wen_act3_father_next_day
 
   wen_act3_father_text_reply:
     id: wen_act3_father_text_reply
@@ -201,7 +214,10 @@ nodes:
     thought: "The text arrives forty minutes later. Three words. She didn't write anything else and she didn't explain. She didn't try to be clever about it, which means she doesn't have a frame for it yet. She's still in the car."
     visual:
       expression: default
-    next_node_id: wen_act3_father_next_day
+    choices:
+      - id: wen_act3_father_text_reply_continue
+        text: "[Wait until tomorrow]"
+        next_node_id: wen_act3_father_next_day
 
   wen_act3_father_next_day:
     id: wen_act3_father_next_day
@@ -241,7 +257,10 @@ nodes:
     thought: "She says it quietly, without irony. For a moment she sounds twenty-three, not the constructed version of twenty-three she performs. She sounds like someone who has been holding two contradictory selves together for years and is starting to feel the seam."
     visual:
       expression: vulnerable
-    next_node_id: wen_act3_layla_surface
+    choices:
+      - id: wen_act3_father_disarmed_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_layla_surface
 
   wen_act3_father_cracked:
     id: wen_act3_father_cracked
@@ -251,7 +270,10 @@ nodes:
     thought: "Her voice breaks on 'real' and she hates that. She turns away, jaw tight. She is angrier at herself for the crack than at him for causing it. She's answered the question he actually asked — what the movie is for — and the answer is smaller and more desperate than she's ever let anyone see."
     visual:
       expression: sad
-    next_node_id: wen_act3_layla_surface
+    choices:
+      - id: wen_act3_father_cracked_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_layla_surface
 
   # ============================================
   # THE LAYLA CONFRONTATION
@@ -356,7 +378,10 @@ nodes:
     thought: "She says it flat. No performance. No defense. She looks at the floor. This is possibly the most honest sentence she has spoken in months, and she has no follow-up. The script is gone. There's nothing left but the admission and the silence after it."
     visual:
       expression: sad
-    next_node_id: wen_act3_endings_branch
+    choices:
+      - id: wen_act3_layla_reckoning_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_endings_branch
 
   wen_act3_layla_forgiven:
     id: wen_act3_layla_forgiven
@@ -366,7 +391,10 @@ nodes:
     thought: "Something shifts in her. She looks at him differently — with something that isn't performance and isn't calculation. She's trying to figure out what to do with forgiveness when she expected punishment."
     visual:
       expression: vulnerable
-    next_node_id: wen_act3_endings_branch
+    choices:
+      - id: wen_act3_layla_forgiven_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_endings_branch
 
   # ============================================
   # ENDINGS BRANCH
@@ -444,9 +472,12 @@ nodes:
   wen_ending_lover_resolve:
     id: wen_ending_lover_resolve
     type: system
-    text: ""
+    text: "[A week later. Night. The north gate of the university. Wen is standing outside her apartment building — the wrong direction from where she told her parents she was going. She has a bag. Not a large bag. Enough for a few days. She is wearing her university clothes. She looks ridiculous and completely serious at the same time.]"
     thought: "[A week later. Night. The north gate of the university. Wen is standing outside her apartment building — the wrong direction from where she told her parents she was going. She has a bag. Not a large bag. Enough for a few days. She is wearing her university clothes. She looks ridiculous and completely serious at the same time.]"
-    next_node_id: wen_ending_lover_final
+    choices:
+      - id: wen_ending_lover_resolve_continue
+        text: "[Continue]"
+        next_node_id: wen_ending_lover_final
 
   wen_ending_lover_final:
     id: wen_ending_lover_final
@@ -561,14 +592,20 @@ nodes:
     thought: "She says the last part with a conviction that doesn't quite reach her eyes. She believes it, the way you believe something you have to believe because the alternative is unbearable. She has already started recasting herself in a smaller role."
     visual:
       expression: determined
-    next_node_id: wen_ending_tragic_walk
+    choices:
+      - id: wen_ending_tragic_push_continue
+        text: "[Continue]"
+        next_node_id: wen_ending_tragic_walk
 
   wen_ending_tragic_walk:
     id: wen_ending_tragic_walk
     type: system
-    text: ""
+    text: "[Some time later. The player sees her crossing the main university hallway. She is in modest clothing — not because she has to get home. It is the middle of the day. She doesn't need to perform for anyone here. She has already made the decision. She sees the player. She doesn't stop.]"
     thought: "[Some time later. The player sees her crossing the main university hallway. She is in modest clothing — not because she has to get home. It is the middle of the day. She doesn't need to perform for anyone here. She has already made the decision. She sees the player. She doesn't stop.]"
-    next_node_id: wen_ending_tragic_final
+    choices:
+      - id: wen_ending_tragic_walk_continue
+        text: "[Continue]"
+        next_node_id: wen_ending_tragic_final
 
   wen_ending_tragic_final:
     id: wen_ending_tragic_final
@@ -649,14 +686,20 @@ nodes:
     thought: "She says it pleasantly. The threat is real. Her father's connections extend exactly as far as she described — she has not invented this, which is the worst part. She will burn Layla's situation along with the player's. She will do it cleanly, without visible anger, and she will frame it as something that got out of hand."
     visual:
       expression: calculating
-    next_node_id: wen_act3_enemy_final
+    choices:
+      - id: wen_act3_enemy_threat_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_enemy_final
 
   wen_act3_enemy_final:
     id: wen_act3_enemy_final
     type: system
-    text: ""
+    text: "[Later that week, the player hears from Layla — there has been a call. Her father received information about 'inappropriate behavior.' The source is untraceable. Layla is frightened. She doesn't know who to be angry at. The player does.]"
     thought: "[Later that week, the player hears from Layla — there has been a call. Her father received information about 'inappropriate behavior.' The source is untraceable. Layla is frightened. She doesn't know who to be angry at. The player does.]"
-    next_node_id: wen_act3_enemy_coda
+    choices:
+      - id: wen_act3_enemy_final_continue
+        text: "[Continue]"
+        next_node_id: wen_act3_enemy_coda
 
   wen_act3_enemy_coda:
     id: wen_act3_enemy_coda
@@ -690,9 +733,12 @@ nodes:
   wen_act3_distant_party:
     id: wen_act3_distant_party
     type: system
-    text: ""
+    text: "[A university party, three weeks after the failed dare. The music is loud. The player spots Wen across the room — she's with a different group, different guy beside her. She's holding a drink and laughing at something and wearing the most attention-demanding thing she owns.]"
     thought: "[A university party, three weeks after the failed dare. The music is loud. The player spots Wen across the room — she's with a different group, different guy beside her. She's holding a drink and laughing at something and wearing the most attention-demanding thing she owns.]"
-    next_node_id: wen_ending_distant_eye
+    choices:
+      - id: wen_act3_distant_party_continue
+        text: "[Continue]"
+        next_node_id: wen_ending_distant_eye
 
   wen_ending_distant_eye:
     id: wen_ending_distant_eye
@@ -739,3 +785,5 @@ metadata:
     Side effect of Enemy ending: layla_community_tipped is set,
     which should be readable by Layla's dialogue tree to surface
     the fallout with her father in a follow-on scene.
+  hidden_if:
+    wen_relationship_resolved: true

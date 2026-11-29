@@ -68,6 +68,8 @@ nodes:
           familiarity: 3
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act2_done: true
 
   adeyemi_act2_watch:
     id: adeyemi_act2_watch
@@ -82,6 +84,8 @@ nodes:
           trust: 3
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act2_done: true
 
   adeyemi_act2_intervene:
     id: adeyemi_act2_intervene
@@ -111,6 +115,8 @@ nodes:
           alignment: -5
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act2_done: true
 
   adeyemi_act2_intervene_push:
     id: adeyemi_act2_intervene_push
@@ -126,6 +132,8 @@ nodes:
           familiarity: 5
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act2_done: true
 
   adeyemi_act2_help_after:
     id: adeyemi_act2_help_after
@@ -135,6 +143,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_helped_reyes: true
+        adeyemi_act2_done: true
       relationship_effect:
         axes:
           alignment: 10
@@ -152,6 +161,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_publicly_denounced: true
+        adeyemi_act2_done: true
       relationship_effect:
         axes:
           alignment: -20
@@ -171,6 +181,8 @@ nodes:
         last_adeyemi_encounter_at: NOW
 
   # Optional Secondary Number call logic - this would likely be a separate trigger in-game, but added here for the sequence
+      flag_set:
+        adeyemi_act2_done: true
   adeyemi_act2_secondary_call:
     id: adeyemi_act2_secondary_call
     type: character
@@ -191,6 +203,7 @@ nodes:
     effects:
       flag_set:
         SECONDARY_NUMBER_USED: true
+        adeyemi_act2_done: true
       relationship_effect:
         axes:
           trust: 12
@@ -206,3 +219,5 @@ metadata:
     - "reyes_arrest"
   required_state:
     adeyemi_act: "1_done"
+  hidden_if:
+    adeyemi_act2_done: true

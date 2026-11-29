@@ -27,7 +27,12 @@ commsRouter.post(
     }
 
     try {
-      const tree = await findDialogueTreeForCharacter(characterId);
+      const existing = await loadThread(userId, characterId);
+      const tree = await findDialogueTreeForCharacter(
+        characterId,
+        userId,
+        existing?.current_node_id
+      );
       if (!tree) {
         return res.status(404).json(err('no_dialogue_for_character'));
       }

@@ -10,6 +10,9 @@ background_and_role:
   - "Behavioral supervisor at Nakamura & Morgan LTD"
   - "Distant relative of the founding Nakamura family"
   - "Monitors subjects through compliance and deviation data"
+available_dialogues:
+  - "c9a646d3-9c61-4cd8-bc11-657ab255b1bf"
+  - "f1e2d3c4-b5a6-7890-abcd-ef0123456789"
 metadata:
   type: human
   role: quest_giver

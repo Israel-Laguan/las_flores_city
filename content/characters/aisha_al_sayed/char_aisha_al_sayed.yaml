@@ -14,6 +14,8 @@ background_and_role:
   - "Cairo-born electrical engineer educated at the American University in Cairo"
   - "Middle manager overseeing engineers and technicians at Mineria Estrella"
   - "Feels stalled in her career and pursues coaching and networking to earn promotion"
+available_dialogues:
+  - "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 metadata:
   type: human
   role: npc

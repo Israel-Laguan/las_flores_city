@@ -2,6 +2,7 @@ id: c3e9808d-f55a-4f93-b8a5-d8b3cf94d809
 name: "Wen - The Aftermath"
 description: "Wen approaches the player after Layla's Act 3. If Layla and the player are together, Wen acts as a slightly jealous but supportive conspirator. If they broke up or remained friends, Wen immediately swoops in to flirt with the player, eager to prove she is bolder than Layla."
 character_id: d1fc0275-af55-4fe0-8fc2-a36c42c264ae
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: wen_aftermath_branch
 
@@ -114,6 +115,7 @@ nodes:
     effects:
       flag_set:
         wen_agreed_to_help_lovers: true
+        wen_aftermath_done: true
       state_set:
         last_wen_encounter_at: NOW
 
@@ -191,6 +193,7 @@ nodes:
     effects:
       flag_set:
         wen_flirtation_started: true
+        wen_aftermath_done: true
       state_set:
         last_wen_encounter_at: NOW
 
@@ -206,6 +209,7 @@ nodes:
     effects:
       flag_set:
         wen_flirtation_rejected: true
+        wen_aftermath_done: true
       state_set:
         last_wen_encounter_at: NOW
 
@@ -224,3 +228,5 @@ metadata:
     acts as the logistical handler to help them hide. If the player and Layla
     broke up or stayed friends, Wen immediately swoops in to flirt, initiating
     her own romance arc.
+  hidden_if:
+    wen_aftermath_done: true

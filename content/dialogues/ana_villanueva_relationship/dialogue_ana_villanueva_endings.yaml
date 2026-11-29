@@ -1,7 +1,7 @@
 id: "c1120000-0000-0000-0000-000000000040"
 name: "Ana Villanueva - Endings"
 description: "The final resolution of Ana's relationship arc after she opens her first storefront."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567006"
 character_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
 dialogue_scope: "character"
 start_node_id: "c1120000-0000-0000-0000-000000000041"
@@ -33,6 +33,9 @@ nodes:
         next_node_id: "c1120000-0000-0000-0000-000000000045"
         required_state:
           ana_date_outcome: "enemy_path"
+      - id: "trigger_default"
+        text: "[Continue]"
+        next_node_id: "c1120000-0000-0000-0000-000000000043"
 
   c1120000-0000-0000-0000-000000000042:
     id: "c1120000-0000-0000-0000-000000000042"
@@ -40,10 +43,10 @@ nodes:
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "There's a sign on the door: 'Closing hours, 6 p.m. sharp.' I put it there myself. I made a reservation for after. No tripod. No ring light. ...Come hungry?"
     thought: "(Expression: happy. The Lover Ending. Her hustle has a door she can lock, and she locks it to be with the player.)"
-    choices:
-      - id: "lover_end"
-        text: "I'll be there at six."
-        next_node_id: "END"
+    is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_story_complete: true
 
   c1120000-0000-0000-0000-000000000043:
     id: "c1120000-0000-0000-0000-000000000043"
@@ -52,6 +55,9 @@ nodes:
     text: "Thirty percent off for friends, a hundred for you. Don't tell my accountant. And first Fridays, phones in the bag. Deal?"
     thought: "(Expression: tender. The Friend Ending. A warm, steady partnership with one protected evening a month.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_story_complete: true
 
   c1120000-0000-0000-0000-000000000044:
     id: "c1120000-0000-0000-0000-000000000044"
@@ -60,6 +66,9 @@ nodes:
     text: "Four hundred thousand followers and I ate dinner alone, filming it. You were right and you let me do it anyway. I'm moving to the capital to scale. Don't follow my page."
     thought: "(Expression: sad. The Ex/Tragic Ending. She became the brand and lost the person. She is professional and tired, and she does not blame the player out loud.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_story_complete: true
 
   c1120000-0000-0000-0000-000000000045:
     id: "c1120000-0000-0000-0000-000000000045"
@@ -68,3 +77,13 @@ nodes:
     text: "You made my dream a joke in front of the only people I ever cared to impress. I'm taking my business where it's respected. Reviews are public, by the way. Two stars."
     thought: "(Expression: angry. The Enemy Ending. She keeps the shop and her pride, and loses her trust in the player.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_story_complete: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_villanueva_date_done: true
+  hidden_if:
+    ana_villanueva_story_complete: true

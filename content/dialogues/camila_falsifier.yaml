@@ -1,7 +1,7 @@
 id: "f0000000-0000-0000-0000-000000000020"
 name: "Camila Reyes - The Falsifier"
 description: "The player takes Camila to a document forger in the industrial district to get a Van Der Meer access badge."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "bd65f55f-3ae3-4f8d-b90c-87e9b854e890"
 character_id: "36375e33-3a5d-4290-891e-09f5530267e7"
 dialogue_scope: "character"
 start_node_id: "f0000000-0000-0000-0000-000000000021"
@@ -71,7 +71,10 @@ nodes:
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Thank you. I would have argued with him for an hour."
     thought: "(Expression: tender. A rare, quiet moment of genuine gratitude.)"
-    next_node_id: "f0000000-0000-0000-0000-000000000029"
+    choices:
+      - id: "falsifier_26_continue"
+        text: "[Continue]"
+        next_node_id: "f0000000-0000-0000-0000-000000000029"
 
   f0000000-0000-0000-0000-000000000027:
     id: "f0000000-0000-0000-0000-000000000027"
@@ -79,7 +82,10 @@ nodes:
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I'm standing right here. I can handle pressure."
     thought: "(Expression: angry.)"
-    next_node_id: "f0000000-0000-0000-0000-000000000028"
+    choices:
+      - id: "falsifier_27_continue"
+        text: "[Continue]"
+        next_node_id: "f0000000-0000-0000-0000-000000000028"
 
   f0000000-0000-0000-0000-000000000028:
     id: "f0000000-0000-0000-0000-000000000028"
@@ -87,13 +93,19 @@ nodes:
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "...Can you tell him I can handle pressure?"
     thought: "(Expression: vulnerable. A small, involuntary concession.)"
-    next_node_id: "f0000000-0000-0000-0000-000000000029"
+    choices:
+      - id: "falsifier_28_continue"
+        text: "[Continue]"
+        next_node_id: "f0000000-0000-0000-0000-000000000029"
 
   f0000000-0000-0000-0000-000000000029:
     id: "f0000000-0000-0000-0000-000000000029"
     type: "narrator"
     text: "[Falsifier]: Three days. Half upfront, half on delivery. And if this blows back on my shop, I'll sell your contact info to Van Der Meer myself. We clear?"
-    next_node_id: "f0000000-0000-0000-0000-000000000030"
+    choices:
+      - id: "falsifier_29_continue"
+        text: "[Continue]"
+        next_node_id: "f0000000-0000-0000-0000-000000000030"
 
   f0000000-0000-0000-0000-000000000030:
     id: "f0000000-0000-0000-0000-000000000030"
@@ -115,3 +127,7 @@ metadata:
     - "camila_reyes"
     - "falsifier"
     - "act1b"
+  hidden_if:
+    camila_falsifier_complete: true
+  required_flags:
+    camila_intro_complete: true

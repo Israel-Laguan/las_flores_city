@@ -2,6 +2,7 @@ id: dac54bc7-f1cf-4026-be82-ba86ea7d927c
 name: "Layla Phone Call - Secrets & Photos"
 description: "Late-night text exchange (Arabic-inflected Spanglish, hums). Layla explains the rules of the secret: label R, text only at home, no voice messages, and photos only in a locked room or a 'safe batch' place — never outside, never where her mother can see. She also hints at the competition with Wen, using the player as proof she can have a romantic life too."
 character_id: d9927cf6-cc6c-42d3-b39c-023e6252b453
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: layla_phone_start
 nodes:
@@ -139,6 +140,7 @@ nodes:
       flag_set:
         layla_phone_rules_agreed: true
         layla_photo_protocol_door_or_batch: true
+        layla_phone_call_done: true
       state_set:
         last_layla_encounter_at: NOW
 
@@ -154,6 +156,7 @@ nodes:
     effects:
       flag_set:
         layla_phone_rules_strained: true
+        layla_phone_call_done: true
       state_set:
         last_layla_encounter_at: NOW
       relationship_effect:
@@ -175,3 +178,5 @@ metadata:
     Only accessible after Act 1 first contact (layla_first_contact_made).
     Establishes the secrecy rules: label R, text only at home, no voice,
     photos only behind a locked door or in a safe batch with Wen.
+  hidden_if:
+    layla_phone_call_done: true

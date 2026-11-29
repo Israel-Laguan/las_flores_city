@@ -1,7 +1,7 @@
 id: "f1000000-0000-0000-0000-000000000003"
 name: "Camila Santander - Endings"
 description: "The various relationship endings for Camila Santander."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "67ecfcff-8da3-41bf-9f76-fc3d4483d28a"
 character_id: "66856547-525f-4d5d-8b3c-6a264134d868"
 dialogue_scope: "character"
 start_node_id: "camila_ending_hub"
@@ -66,6 +66,9 @@ nodes:
     thought: "(Expression: tender. They are sitting on the porch of her newly secured rural lodge. Her comms are completely turned off for the first time.)"
     is_end: true
     effects:
+      flag_set:
+        camila_santander_ending_lover: true
+        camila_santander_endings_done: true
       story_beat: camila_ending_lover
 
   # FRIEND ENDING: THE BUSINESS PARTNER
@@ -88,6 +91,9 @@ nodes:
     thought: "(Expression: happy. A firm, respectful handshake. It's transactional, but it's the closest thing to genuine friendship she can offer.)"
     is_end: true
     effects:
+      flag_set:
+        camila_santander_ending_friend: true
+        camila_santander_endings_done: true
       story_beat: camila_ending_friend
 
   # TRAGIC/EX ENDING: THE GOLDEN CAGE
@@ -110,6 +116,9 @@ nodes:
     thought: "(Expression: vulnerable -> sad. She is wearing a corporate suit, refusing to meet the player's eyes as the construction drones tear down the trees behind her. She signs the pad.)"
     is_end: true
     effects:
+      flag_set:
+        camila_santander_ending_tragic: true
+        camila_santander_endings_done: true
       story_beat: camila_ending_tragic
 
   # ENEMY ENDING: THE LEDGER
@@ -132,6 +141,9 @@ nodes:
     thought: "(Expression: calculating. Cold, misanthropic fury. She cuts the comms, leaving the player stranded in the rigged trap.)"
     is_end: true
     effects:
+      flag_set:
+        camila_santander_ending_enemy: true
+        camila_santander_endings_done: true
       story_beat: camila_ending_enemy
 
 metadata:
@@ -140,3 +152,7 @@ metadata:
   tags:
     - "camila_santander"
     - "endings"
+  required_flags:
+    camila_santander_spree_done: true
+  hidden_if:
+    camila_santander_endings_done: true

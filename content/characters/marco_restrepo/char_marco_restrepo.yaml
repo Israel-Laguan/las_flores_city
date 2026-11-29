@@ -10,6 +10,8 @@ background_and_role:
   - Owner of Old Town Cafe, a second-generation fixture of Old Town
   - Holds ground against corporate chains and gentrification
   - Remembers every customer's order
+available_dialogues:
+  - "f6a7b8c9-d0e1-4345-babc-456789012345"
 metadata:
   type: human
   role: npc

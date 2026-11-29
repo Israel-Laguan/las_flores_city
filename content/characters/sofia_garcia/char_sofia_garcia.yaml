@@ -11,6 +11,8 @@ background_and_role:
   - "Born deaf; sister of Alex Garcia"
   - "Crushed leg in a 2063 mining accident"
   - "Mother of Ariana, a schoolgirl who dreams of becoming a doctor"
+available_dialogues:
+  - "b8f5a111-e29b-41d4-a716-446655440011"
 metadata:
   type: human
   role: npc

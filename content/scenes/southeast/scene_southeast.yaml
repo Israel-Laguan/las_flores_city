@@ -5,12 +5,17 @@ district: Southeast
 district_lore: southeast
 district_subzone: Southeast
 mood: resilient
-available_dialogues: []
+available_dialogues:
+  - "c1110000-0000-0000-0000-000000000001"
+  - "c1110000-0000-0000-0000-000000000020"
+  - "c1110000-0000-0000-0000-000000000030"
 metadata:
   idle_thoughts:
     - Murals depict scenes of struggle and triumph. Art is a form of collective memory.
     - Community members gather at the local park. Social bonds are visible and tactile.
     - The neighborhood radio plays local music. Cultural identity is actively maintained.
+  npcs:
+    - "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
 lore_path: southeast.md
 asset_paths:
   background: southeast__default.png

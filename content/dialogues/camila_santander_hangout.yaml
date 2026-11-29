@@ -1,7 +1,7 @@
 id: "f1000000-0000-0000-0000-000000000004"
 name: "Camila Santander - Midpoint Hangout"
 description: "A quiet moment by the campfire where Camila's facade drops and the player learns about her true motivations."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "67ecfcff-8da3-41bf-9f76-fc3d4483d28a"
 character_id: "66856547-525f-4d5d-8b3c-6a264134d868"
 dialogue_scope: "character"
 start_node_id: "hangout_node_1"
@@ -100,6 +100,7 @@ nodes:
     effects:
       flag_set:
         camila_romanced: true
+        camila_santander_hangout_done: true
 
   hangout_node_friend:
     id: "hangout_node_friend"
@@ -108,6 +109,9 @@ nodes:
     text: "I appreciate that. Truly. It's nice to have someone watching my six out here for once."
     thought: "(Expression: happy. A solid, grounded nod of respect. The foundation of a real partnership.)"
     is_end: true
+    effects:
+      flag_set:
+        camila_santander_hangout_done: true
 
   hangout_node_tragic:
     id: "hangout_node_tragic"
@@ -119,6 +123,7 @@ nodes:
     effects:
       flag_set:
         camila_sold_out: true
+        camila_santander_hangout_done: true
 
   hangout_node_enemy:
     id: "hangout_node_enemy"
@@ -127,6 +132,9 @@ nodes:
     text: "Is that a threat? Because you really don't want to threaten me on my own mountain. Let's just stick to the arrangement."
     thought: "(Expression: angry. Her eyes narrow into a cold glare. The fragile trust shatters instantly.)"
     is_end: true
+    effects:
+      flag_set:
+        camila_santander_hangout_done: true
 
 metadata:
   version: "1.0"
@@ -135,3 +143,7 @@ metadata:
     - "camila_santander"
     - "midpoint"
     - "romance"
+  required_flags:
+    camila_santander_sabotage_done: true
+  hidden_if:
+    camila_santander_hangout_done: true

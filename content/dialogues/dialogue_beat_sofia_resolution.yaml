@@ -20,6 +20,10 @@ metadata:
   story_beat: "beat_sofia_resolution"
   location: "south_las_flores"
 
+  hidden_if:
+    sofia_beat5_done: true
+  required_flags:
+    sofia_beat4_done: true
 nodes:
   node_resolution_check:
     id: "node_resolution_check"
@@ -74,6 +78,8 @@ nodes:
     is_end: true
     effects:
       story_beat: "beat_sofia_resolution"
+      flag_set:
+        sofia_beat5_done: true
 
   node_disillusioned_path:
     id: "node_disillusioned_path"
@@ -87,9 +93,16 @@ nodes:
         sofia_status: "disillusioned"
       story_beat: "beat_sofia_resolution"
     choices:
+      - id: "see_death_consequence"
+        text: "What happens after everything with Alberto?"
+        next_node_id: "node_disillusioned_death"
+        required_state:
+          alberto_status: "dead"
       - id: "see_consequence"
         text: "What happens next?"
         next_node_id: "node_loses_perks"
+        hidden_if_state:
+          alberto_status: "dead"
 
   node_disillusioned_death:
     id: "node_disillusioned_death"
@@ -101,6 +114,8 @@ nodes:
       state_set:
         sofia_status: "dead"
       story_beat: "beat_sofia_resolution"
+      flag_set:
+        sofia_beat5_done: true
     conditions:
       sofia_status: "disillusioned"
       alberto_status: "dead"
@@ -127,5 +142,7 @@ nodes:
     is_end: true
     effects:
       story_beat: "beat_sofia_resolution"
+      flag_set:
+        sofia_beat5_done: true
     conditions:
       sofia_status: "disillusioned"

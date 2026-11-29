@@ -6,7 +6,13 @@ district_lore: port_area
 district_subzone: Port Area
 background_url: s3://las-flores/backgrounds/acuario/acuario__default.png
 mood: commercial
-available_dialogues: []
+available_dialogues:
+  - "f0000000-0000-0000-0000-000000000001"
+  - "f0000000-0000-0000-0000-000000000020"
+  - "f0000000-0000-0000-0000-000000000040"
+  - "f0000000-0000-0000-0000-000000000050"
+  - "f0000000-0000-0000-0000-000000000060"
+  - "f0000000-0000-0000-0000-000000000010"
 metadata:
   type: entertainment
   accessible: true
@@ -36,6 +42,8 @@ metadata:
     - Coral Café sits at the exit approach. There is no bypass. The fish sticks are textured soy protein, the shrimp is mushroom derivative, the ocean water lemonade is a bright blue sports drink.
     - The exit is through Conservation Keepers gift shop. There is no other way out. The path snakes through display tables, past the registers, and only then to the door.
     - The parking lot equals the building's footprint. Electric shuttle carts ferry visitors from the far rows, their announcements extolling the aquarium's commitment to reducing carbon emissions.
+  npcs:
+    - "36375e33-3a5d-4290-891e-09f5530267e7"
 lore_path: acuario.md
 asset_paths:
   background: acuario__default.png

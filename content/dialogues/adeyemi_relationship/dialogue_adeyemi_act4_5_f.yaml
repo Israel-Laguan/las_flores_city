@@ -108,5 +108,7 @@ metadata:
   version: "1.0"
   required_flags:
     ANSWERED: true
+    adeyemi_act4_done: true
   hidden_if:
     WITNESSED: true
+    DEEPENED: true

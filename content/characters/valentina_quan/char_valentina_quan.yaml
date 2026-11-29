@@ -15,6 +15,12 @@ background_and_role:
   - "Flight attendant (azafata) at Aeropuerto Internacional de Las Flores"
   - "Multicultural heritage; fluent in English, Chinese and Dutch"
   - "Aspires to retrain as a psychologist or counsellor"
+available_dialogues:
+  - "9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e01"
+  - "9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e02"
+  - "9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e03"
+  - "9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e04"
+  - "9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e05"
 metadata:
   type: human
   role: npc

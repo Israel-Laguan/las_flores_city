@@ -1,7 +1,7 @@
 id: "f1000000-0000-0000-0000-000000000006"
 name: "Camila Santander - Epilogue Encounters"
 description: "Post-finale encounters with Camila depending on the relationship ending achieved."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "67ecfcff-8da3-41bf-9f76-fc3d4483d28a"
 character_id: "66856547-525f-4d5d-8b3c-6a264134d868"
 dialogue_scope: "character"
 start_node_id: "epilogue_hub"
@@ -15,34 +15,30 @@ nodes:
       - id: "check_lover"
         text: "[Lover Epilogue]"
         next_node_id: "epilogue_lover"
-        condition:
-          type: "story_beat"
-          beat: "camila_ending_lover"
-          value: true
+        required_flags:
+          camila_santander_ending_lover: true
 
       - id: "check_friend"
         text: "[Friend Epilogue]"
         next_node_id: "epilogue_friend"
-        condition:
-          type: "story_beat"
-          beat: "camila_ending_friend"
-          value: true
+        required_flags:
+          camila_santander_ending_friend: true
 
       - id: "check_tragic"
         text: "[Tragic Epilogue]"
         next_node_id: "epilogue_tragic"
-        condition:
-          type: "story_beat"
-          beat: "camila_ending_tragic"
-          value: true
+        required_flags:
+          camila_santander_ending_tragic: true
 
       - id: "check_enemy"
         text: "[Enemy Epilogue]"
         next_node_id: "epilogue_enemy"
-        condition:
-          type: "story_beat"
-          beat: "camila_ending_enemy"
-          value: true
+        required_flags:
+          camila_santander_ending_enemy: true
+
+      - id: "check_default"
+        text: "[Continue]"
+        next_node_id: "epilogue_friend"
 
   epilogue_lover:
     id: "epilogue_lover"
@@ -62,6 +58,9 @@ nodes:
     text: "Profitable, exhausting, and exactly why I need you here to keep me sane. Now turn off your comms. You're on mountain time now."
     thought: "(Expression: happy. She pours two glasses, entirely content.)"
     is_end: true
+    effects:
+      flag_set:
+        camila_santander_epilogue_done: true
 
   epilogue_friend:
     id: "epilogue_friend"
@@ -81,6 +80,9 @@ nodes:
     text: "Never. See you on the trails."
     thought: "(Expression: determined. She turns back to her group, instantly switching her flawless customer-service smile back on.)"
     is_end: true
+    effects:
+      flag_set:
+        camila_santander_epilogue_done: true
 
   epilogue_tragic:
     id: "epilogue_tragic"
@@ -100,6 +102,9 @@ nodes:
     text: "Yeah. See you."
     thought: "(Expression: sad. She watches the player leave for a second too long before adjusting her collar and walking into the glass building.)"
     is_end: true
+    effects:
+      flag_set:
+        camila_santander_epilogue_done: true
 
   epilogue_enemy:
     id: "epilogue_enemy"
@@ -119,6 +124,9 @@ nodes:
     text: "Stay away from me!"
     thought: "(Expression: afraid. She practically runs in the opposite direction, abandoning whatever business she had in the area.)"
     is_end: true
+    effects:
+      flag_set:
+        camila_santander_epilogue_done: true
 
 metadata:
   version: "1.0"
@@ -126,3 +134,7 @@ metadata:
   tags:
     - "camila_santander"
     - "epilogue"
+  required_flags:
+    camila_santander_endings_done: true
+  hidden_if:
+    camila_santander_epilogue_done: true

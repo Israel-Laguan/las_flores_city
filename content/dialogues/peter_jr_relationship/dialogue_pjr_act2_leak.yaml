@@ -337,6 +337,8 @@ metadata:
   version: "2.0"
   required_flags:
     pjr_act1_done: true
+  hidden_if:
+    pjr_act2_done: true
   tags:
     - "peter_jr"
     - "act2"

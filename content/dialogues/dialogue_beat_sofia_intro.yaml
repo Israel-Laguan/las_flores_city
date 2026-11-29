@@ -19,6 +19,8 @@ metadata:
   story_beat: "beat_sofia_intro"
   location: "south_las_flores"
 
+  hidden_if:
+    sofia_beat1_done: true
 nodes:
   node_sofia_harassment_scene:
     id: "node_sofia_harassment_scene"
@@ -70,6 +72,8 @@ nodes:
       state_set:
         last_sofia_encounter_at: NOW
       story_beat: "beat_sofia_intro"
+      flag_set:
+        sofia_beat1_done: true
 
   node_diplomatic_intervention:
     id: "node_diplomatic_intervention"
@@ -96,6 +100,8 @@ nodes:
       state_set:
         last_sofia_encounter_at: NOW
       story_beat: "beat_sofia_intro"
+      flag_set:
+        sofia_beat1_done: true
 
   node_ignore_path:
     id: "node_ignore_path"
@@ -111,3 +117,5 @@ nodes:
         sofia_status: "disillusioned"
         last_sofia_encounter_at: NOW
       story_beat: "beat_sofia_intro"
+      flag_set:
+        sofia_beat1_done: true

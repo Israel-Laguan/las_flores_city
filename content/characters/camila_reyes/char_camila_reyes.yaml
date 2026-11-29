@@ -10,6 +10,13 @@ background_and_role:
   - "Environmental Science student from Bahía de las Olas"
   - "First in her family to attend university"
   - "Activist fighting Van Der Meer Mining's mega-port plan for her village"
+available_dialogues:
+  - "f0000000-0000-0000-0000-000000000001"
+  - "f0000000-0000-0000-0000-000000000020"
+  - "f0000000-0000-0000-0000-000000000040"
+  - "f0000000-0000-0000-0000-000000000050"
+  - "f0000000-0000-0000-0000-000000000060"
+  - "f0000000-0000-0000-0000-000000000010"
 metadata:
   type: human
   role: npc

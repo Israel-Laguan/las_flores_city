@@ -1,7 +1,7 @@
 id: "c1110000-0000-0000-0000-000000000020"
 name: "Ana Kim - Midgame Taco Stand"
 description: "Mid-investigation trust check. A mutual informant, Beto, has been taken. Ana wants to use him as a distraction. The player must confront her emotional detachment."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567008"
 character_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
 dialogue_scope: "character"
 start_node_id: "c1110000-0000-0000-0000-000000000021"
@@ -59,6 +59,11 @@ nodes:
     text: "Good. I'm glad we're on the same page. Let's move."
     thought: "(Expression: determined. She respects the player's pragmatism, but the player has missed the chance to heal her core flaw. This locks out the Lover ending.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_tacos_done: true
+      state_set:
+        ana_tacos_outcome: "friend"
 
   c1110000-0000-0000-0000-000000000024:
     id: "c1110000-0000-0000-0000-000000000024"
@@ -67,6 +72,11 @@ nodes:
     text: "Do what you want. But if you get caught, I will burn your files and deny I ever knew you."
     thought: "(Expression: angry. She is furious that the player is letting emotion ruin the operation. Path to Enemy/Ex ending initiated.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_tacos_done: true
+      state_set:
+        ana_tacos_outcome: "enemy"
 
   c1110000-0000-0000-0000-000000000025:
     id: "c1110000-0000-0000-0000-000000000025"
@@ -97,3 +107,15 @@ nodes:
     text: "...Alright. I have the security patrol schedules for the docks. Give me two minutes to slice their comms."
     thought: "(Expression: tender. A profound shift. She realizes the player is reliable in a way she hasn't experienced in years. Lover/Friend path secured.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_tacos_done: true
+      state_set:
+        ana_tacos_outcome: "lover"
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_intro_done: true
+  hidden_if:
+    ana_tacos_done: true

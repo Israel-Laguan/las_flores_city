@@ -7,8 +7,9 @@ district_subzone: Old Las Flores
 background_url: s3://las-flores/backgrounds/apartment/apartment__default.png
 mood: cozy
 available_dialogues:
-  - c9a646d3-9c61-4cd8-bc11-657ab255b1bf
-  - e0f3b4c5-d6e7-4890-8901-234567890222
+  - "c9a646d3-9c61-4cd8-bc11-657ab255b1bf"
+  - "e0f3b4c5-d6e7-4890-8901-234567890222"
+  - "f1e2d3c4-b5a6-7890-abcd-ef0123456789"
 metadata:
   type: starting_location
   accessible: true
@@ -32,6 +33,9 @@ metadata:
     - The bed is functional. Not comfortable. Comfort was not in the N&M contract.
     - Running background diagnostics. Everything nominal. Everything hollow.
     - The rain outside sounds like static on a dead channel.
+  npcs:
+    - "3b2b8000-e29b-41d4-a716-446655440001"
+    - "33333333-4444-4555-8666-777777770001"
 lore_path: apartment.md
 asset_paths:
   background: apartment__default.png

@@ -284,6 +284,8 @@ nodes:
 
 metadata:
   version: "2.0"
+  hidden_if:
+    pjr_act1_done: true
   tags:
     - "peter_jr"
     - "act1"

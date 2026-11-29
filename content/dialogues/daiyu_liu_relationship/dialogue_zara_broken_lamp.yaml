@@ -7,12 +7,17 @@ description: |
   initiative herself: a quick stolen kiss, a giggle, and "I am enjoying it".
   She leaves the lamp dark if she found that, and reports it if guilt wins.
 character_id: c1000014-e29b-41d4-a716-446655440014
+scene_id: "bec8f361-0268-4cb6-988a-2b6c3b4faa13"
 dialogue_scope: character
 start_node_id: zara_bl_start
 metadata:
   version: "1.2"
   author: "Las Flores Team"
   location: parque_de_las_montanas
+  required_flags:
+    zara_night_shift_done: true
+  hidden_if:
+    zara_broken_lamp_done: true
   required_relationship:
     status: ROMANTIC
   tags:
@@ -292,6 +297,7 @@ nodes:
     effects:
       flag_set:
         zara_lamp_unreported: true
+        zara_broken_lamp_done: true
       state_set:
         last_zara_encounter_at: NOW
     is_end: true
@@ -329,6 +335,7 @@ nodes:
     effects:
       flag_set:
         zara_lamp_reported: true
+        zara_broken_lamp_done: true
       state_set:
         last_zara_encounter_at: NOW
     is_end: true

@@ -1,7 +1,7 @@
 id: "b8f5a111-e29b-41d4-a716-446655440001"
 name: "Isabella Garcia - Encounter & Endings"
 description: "The player encounters Isabella at her father's house. Responses determine relationship and ending."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567002"
 character_id: "c2000004-e29b-41d4-a716-446655440004"
 dialogue_scope: "character"
 start_node_id: "b8f5a111-e29b-41d4-a716-446655440002"

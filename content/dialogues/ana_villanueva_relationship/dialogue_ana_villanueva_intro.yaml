@@ -1,7 +1,7 @@
 id: "c1120000-0000-0000-0000-000000000001"
 name: "Ana Villanueva - Intro"
 description: "The player meets Ana at her day job in the import office while she sells beauty goods on her lunch break. The question that opens the arc: what is all this hustle for?"
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567006"
 character_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
 dialogue_scope: "character"
 start_node_id: "c1120000-0000-0000-0000-000000000002"
@@ -49,6 +49,9 @@ nodes:
     text: "Desk three. Sign here, and if you ever need something off-invoice, my page is on the lanyard."
     thought: "(Expression: default. She is polished and efficient, a perfectly good office assistant. The player has seen only the day shift.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_intro_done: true
 
   c1120000-0000-0000-0000-000000000005:
     id: "c1120000-0000-0000-0000-000000000005"
@@ -73,6 +76,9 @@ nodes:
     text: "Perfect. Follow the page, tag me when it arrives, and we're even. See you around."
     thought: "(Expression: happy. A clean transaction. She files the player as a customer, which is a start, but only a start.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_intro_done: true
 
   c1120000-0000-0000-0000-000000000007:
     id: "c1120000-0000-0000-0000-000000000007"
@@ -97,3 +103,11 @@ nodes:
     text: "Stopping is what people do when someone else pays the bills. ...Why, are you offering to?"
     thought: "(Expression: calculating. She laughs it off, but her eyes linger a beat too long. She files the player as someone who asks the real question. A date may now be negotiable.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_intro_done: true
+
+metadata:
+  version: "1.0"
+  hidden_if:
+    ana_villanueva_intro_done: true
