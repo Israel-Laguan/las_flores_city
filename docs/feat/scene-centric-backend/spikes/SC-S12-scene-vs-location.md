@@ -227,10 +227,10 @@ Roughly 30 server files plus 6 inbound FKs and a trigger depend on the name `sce
 - This **renames** the table named in SC-311 (`planning.scenes`) and SC-314 repository; needs
   owner sign-off before the scene_defs migration is written (now 101) (cheap now, expensive after).
 
-**SC-301 `location` field:** a **hard reference by UUID `id`** to a legacy `scenes` row (not
-by slug - slug is not in the DB; the UUID is also what `players.current_location_id` and
-every dialogue FK already use). Hence compiled artifacts carry `location_id == public.scenes.id`
-and the runtime travel/location model is untouched.
+**SC-301 `location` field:** a **hard reference by UUID `id`** to a location row (`planning.locations.id`
+on a fresh database without legacy rows, matching the approved SC-315 contract below; `public.scenes.id`
+during legacy coexistence). Compiled artifacts carry `location_id` and the runtime travel/location
+model is untouched.
 
 **Importer contract for F2 (SC-315)** - rewritten from "import scenes" to "import locations,
 seed ambient scene defs":

@@ -134,7 +134,7 @@ export async function handleChoose(req: any, res: any): Promise<any> {
       return handleIntraChunkChoice(id, userId, current_chunk_id, choice_id, matchedChoice, currentChunk, effectiveNodes, baseLeaves, cursor, res);
     }
 
-    return handleChunkBoundaryChoice(id, userId, current_chunk_id, choice_id, currentChunk, leaf, cursor, res, effectiveNodes);
+    return await handleChunkBoundaryChoice(id, userId, current_chunk_id, choice_id, currentChunk, leaf, cursor, res, effectiveNodes);
   } catch (error: any) {
     const mapped = mapDialogueWriteError(error);
     if (mapped) {
@@ -302,25 +302,41 @@ async function emitIntraChunkSideEffects(
   }
 }
 
-async function resolveBoundaryTargetSpeakerId(
+async function resolveBoundaryTargetChunk(
   userId: string,
   treeId: string,
   treeRevision: number,
   targetChunkKey: string,
-  leaf: any
-): Promise<string | undefined> {
-  if (leaf.target_speaker_id) return leaf.target_speaker_id;
+  leaf: any,
+  res: any
+): Promise<{ targetSpeakerId?: string; preResolvedChunk?: any; responded: boolean }> {
   const needsTargetSpeaker =
     leaf.type === 'GUARDED' &&
     (
       (leaf.choice_effects?.relationship_effect && !leaf.choice_effects.relationship_effect.target_character_id) ||
       (leaf.effects?.relationship_effect && !leaf.effects.relationship_effect.target_character_id)
     );
-  if (!needsTargetSpeaker) return undefined;
-  const targetPreview = await DialogueResolver.resolveNextChunk(
-    userId, targetChunkKey, treeId, treeRevision
-  );
-  return targetPreview.mergedNodes?.[targetPreview.currentNodeId]?.speaker_id;
+  if (!needsTargetSpeaker) {
+    return { targetSpeakerId: leaf.target_speaker_id, responded: false };
+  }
+  try {
+    const resolved = await DialogueResolver.resolveNextChunk(
+      userId, targetChunkKey, treeId, treeRevision
+    );
+    const effectiveSpeakerId =
+      resolved.mergedNodes?.[resolved.currentNodeId]?.speaker_id ?? leaf.target_speaker_id;
+    return { targetSpeakerId: effectiveSpeakerId, preResolvedChunk: resolved, responded: false };
+  } catch (err: any) {
+    if (err.message && err.message.includes('not found')) {
+      res.status(404).json({
+        success: false,
+        error: 'chunk_not_found',
+        timestamp: new Date().toISOString(),
+      });
+      return { responded: true };
+    }
+    throw err;
+  }
 }
 
 // ── chunk-boundary crossing ────────────────────────────────
@@ -360,9 +376,10 @@ async function handleChunkBoundaryChoice(
     ? cursor.pinned_tree_revision
     : currentChunk.revision ?? 0;
 
-  const targetSpeakerId = await resolveBoundaryTargetSpeakerId(
-    userId, treeId, treeRevision, targetChunkKey, leaf
+  const { targetSpeakerId, preResolvedChunk, responded } = await resolveBoundaryTargetChunk(
+    userId, treeId, treeRevision, targetChunkKey, leaf, res
   );
+  if (responded) return;
 
   const validationResult = await IronGateValidator.validateChoice(
     userId, currentChunkId, choiceId, leaf, targetSpeakerId
@@ -374,20 +391,22 @@ async function handleChunkBoundaryChoice(
 
   const tbDeducted = validationResult.tbDeducted ?? 0;
 
-  let resolvedNextChunk;
-  try {
-    resolvedNextChunk = await DialogueResolver.resolveNextChunk(
-      userId, targetChunkKey, treeId, treeRevision
-    );
-  } catch (err: any) {
-    if (err.message && err.message.includes('not found')) {
-      return res.status(404).json({
-        success: false,
-        error: 'chunk_not_found',
-        timestamp: new Date().toISOString(),
-      });
+  let resolvedNextChunk = preResolvedChunk;
+  if (!resolvedNextChunk) {
+    try {
+      resolvedNextChunk = await DialogueResolver.resolveNextChunk(
+        userId, targetChunkKey, treeId, treeRevision
+      );
+    } catch (err: any) {
+      if (err.message && err.message.includes('not found')) {
+        return res.status(404).json({
+          success: false,
+          error: 'chunk_not_found',
+          timestamp: new Date().toISOString(),
+        });
+      }
+      throw err;
     }
-    throw err;
   }
 
   const nextChunkId = resolvedNextChunk.chunk.id;

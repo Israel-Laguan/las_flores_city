@@ -91,7 +91,7 @@ compile does not read.
 - Write: `INSERT … ON CONFLICT (key) DO UPDATE … WHERE content_hash IS DISTINCT FROM EXCLUDED.content_hash AND retired_at IS NULL`.
   An unchanged row is a skip with no `updated_at` change. Seed scene defs go through
   `upsertIfChanged` itself.
-- A key that is in the database but no longer in `content/` is **retired** (`retired_at`), never
+- An importer-owned key that is in the database but no longer in `content/` is **retired** (`retired_at`), never
   deleted. A retired key that reappears is an error (the existing `SceneDefRetiredError` rule), and
   the run aborts.
 - One transaction for the whole run, acquiring `pg_advisory_xact_lock(hashtext('planning_import'))`
