@@ -317,14 +317,10 @@ async function resolveBoundaryTargetSpeakerId(
       (leaf.effects?.relationship_effect && !leaf.effects.relationship_effect.target_character_id)
     );
   if (!needsTargetSpeaker) return undefined;
-  try {
-    const targetPreview = await DialogueResolver.resolveNextChunk(
-      userId, targetChunkKey, treeId, treeRevision
-    );
-    return targetPreview.mergedNodes?.[targetPreview.currentNodeId]?.speaker_id;
-  } catch {
-    return undefined;
-  }
+  const targetPreview = await DialogueResolver.resolveNextChunk(
+    userId, targetChunkKey, treeId, treeRevision
+  );
+  return targetPreview.mergedNodes?.[targetPreview.currentNodeId]?.speaker_id;
 }
 
 // ── chunk-boundary crossing ────────────────────────────────
