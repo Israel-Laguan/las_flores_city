@@ -7,10 +7,11 @@
 > **Status:** Active (through 2077)
 
 ## Physical Description
-- Hair: Dark brown with premature gray streaks, usually tied back in a practical ponytail
-- Eyes: Steel blue, cold and calculating, rarely blinks
-- Build: Lean and wiry, moves with predatory efficiency
-- Skin: Fair, weathered and lined beyond her years, small scars on hands
+- Face: Angular and gaunt — high broad forehead, prominent brow, sharp cheekbones, hollow cheeks, thin chapped lips; an unglamorous, hardscrabble, hard-bitten look
+- Hair: Dark brown gone prematurely grey, limp and carelessly pulled back with loose strands escaping
+- Eyes: Deep-set and hooded, dark brown, ringed with shadow; cold and calculating, with a fixed, hypervigilant, haunted stare that rarely blinks
+- Build: Lean, wiry and hard-bitten, moves with predatory efficiency
+- Skin: Weathered, rough and sun-worn light olive, deeply lined beyond her years, small scars on hands
 - Distinguishing features: Thin white scar along left jawline from the gang attack, worn leather jacket always within reach, no jewelry except a plain silver watch, carries herself like a coiled spring, dark circles under eyes, small flashlight clipped to her belt
 
 ## Overview
@@ -19,7 +20,9 @@ Evelyn Ruthenberg is a former engineer at Luz del Rio, a small electric company 
 
 ## Background
 
-Evelyn graduated from Universidad Nacional de Las Flores in early 2051 with a degree in engineering. She secured a position at Luz del Rio, excited about the opportunities the growing city offered.
+She was born **Evelyn Reilly** in the United States, to a Latina mother and an Irish-American father from Pittsburgh. Her father was convicted of a crime and imprisoned when she was still a child — a shame that trailed the family for years and made *Reilly* a name that invited questions she learned to deflect. She was raised by her mother, with the help of her grandfather, the man who taught her to fight: *"los bravitos ganan cuando les muestras miedo."* She grew up in a home where normalcy had left years before, hardening young against the weight of her father's name. When Las Flores boomed, her mother saw a fresh start in the rising city and emigrated south; Evelyn, who wanted nothing so much as distance from her father's name, went gladly. They settled in the South District Valley. She never loved being a Reilly — a fact that would matter, years later, when she had the chance to stop being one. *(The name the city would come to fear — Ruthenberg — came much later, and was never hers by birth; see The Vigilante Era.)*
+
+She graduated from Universidad Nacional de Las Flores in early 2051 with a degree in engineering. She secured a position at Luz del Rio, excited about the opportunities the growing city offered.
 
 ## The Great Lithium Leak (August 15, 2052)
 
@@ -41,7 +44,7 @@ In January 2055, the trial of Minera Estrella executives began. Evelyn attempted
 
 ## The Verdict (March 2057)
 
-On March 15, 2057, despite overwhelming evidence, Minera Estrella was acquitted on technicalities. Luz del Rio was scapegoated and sued. Evelyn watched the live broadcast from her mother's house. She had sent her evidence anonymously to Luz del Rio's defense team, but it was never used. The realization that the system was rigged—and that her own mother was dying from lithium complications with no justice in sight—radicalized her. She stopped waiting for legal vindication and began planning to operate outside the rules.
+On March 15, 2057, despite overwhelming evidence, Minera Estrella was acquitted on technicalities. Luz del Rio was scapegoated and sued. Evelyn watched the live broadcast from her mother's house. She had sent her evidence anonymously to Luz del Rio's defense team, but it was never used. For Evelyn the verdict was less a revelation than a confirmation: she had grown up a convict's daughter, outside the comfortable faith that the system was fair, and she had always known the law reached the people it could reach while the powerful walked. The acquittal only proved it on the largest possible scale. The realization that the system was rigged—and that her own mother was dying from lithium complications with no justice in sight—radicalized her. She stopped waiting for legal vindication and began planning to operate outside the rules.
 
 ## Return to the City (January–February 2058)
 
@@ -84,6 +87,12 @@ She left the morgue with unshakable resolve. The fight would continue. In the li
 
 With the loss of Yara Rossi and the defection of Dr. Wei Zhang, Evelyn was left completely alone. The corrupt officials, the mining executives, the powerful and greedy—they would not win. She abandoned the illusion of systemic justice.
 
+### Becoming Ruthenberg
+
+To go fully dark, Evelyn Reilly needed to stop existing. The years she had spent as a shadow investigator mapping the city's criminal underground told her exactly where to buy a new self. A forger sourced her a *ghost* — the identity of a real woman whose death had never been officially registered, and so remained, on paper, alive: **Evelyn Ruthenberg**, lost in a ferry accident, her body never recovered and her name never crossed off any ledger. The forger chose her deliberately: a dead *Evelyn*, so his client would have only one new word to learn to answer to, and a clean record no death certificate would ever flag. He assumed, as everyone who buys a dead name does, that she meant to disappear abroad — he built it as an emigration legend, papers good enough to leave the country on.
+
+She never used them to leave. She took the dead woman's name and stayed to fight. Shedding *Reilly* — her father's name, the name she had hated since childhood — cost her nothing; if anything, it was the one clean thing the war ever gave her. The city would learn to fear a phantom called Ruthenberg and never know it was borrowed from a corpse, or that beneath it was a convict's daughter from the South District Valley. (Only her 2077 trial, which put her legal birth name back on the public record, would finally strip the mask: the untouchable Ruthenberg unmasked as Evelyn Reilly.)
+
 Inspired by survivalist tactics, Evelyn transitioned from a shadow investigator into a hardened, lethal vigilante. She knew she was physically outmatched by corporate enforcers and cartel hitmen. Instead of brute force, she survived and succeeded through extreme patience, psychological warfare, and environmental sabotage. Drawing on her engineering background at Luz del Río, she orchestrated "accidents"—carbon monoxide poisoning via HVAC sabotage, brake tampering, and electrical fires. She learned to use firearms, but treated them strictly as an absolute last resort, preferring to remain a terrifying, phantom-like adversary who struck from the shadows.
 
 ## The 2077 Endgame
@@ -96,7 +105,7 @@ During the climactic raid on the estate of Mayor Vega and Senator Chen, Evelyn e
 
 ## Personality & Mannerisms
 
-Evelyn is manipulative, analytical, and fiercely dedicated—but also deeply scarred. She laughs rarely, trusts selectively, and carries a heavy burden of survivor's guilt. She is good with people, able to make them lower their defenses, though she uses this skill less in her later vigilante years. Her moral compass points firmly toward justice, but she has crossed lines she will never fully reconcile: deception, blackmail, sabotage, and murder. She works in the dark because she knows the system burns daylight.
+Evelyn hardened young—a convict's daughter in a home where normalcy had left years before—and that early loss of any illusion of fairness is what let her later go further than anyone around her. She is manipulative, analytical, and fiercely dedicated—but also deeply scarred. She laughs rarely, trusts selectively, and carries a heavy burden of survivor's guilt. She is good with people, able to make them lower their defenses, though she uses this skill less in her later vigilante years. Her moral compass points firmly toward justice, but she has crossed lines she will never fully reconcile: deception, blackmail, sabotage, and murder. She works in the dark because she knows the system burns daylight.
 
 ## Legacy
 

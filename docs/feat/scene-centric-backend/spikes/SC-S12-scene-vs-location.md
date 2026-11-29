@@ -1,11 +1,13 @@
 # SC-S12 — Are existing `content/scenes` + the `scenes` table the new Scene model, a location it references, or something to rename around?
 
-**Box:** 0.5-1 day · **Actual:** ~0.5 day · **Date:** 2026-10-06
+**Box:** 0.5-1 day · **Actual:** ~0.5 day · **Date:** 2026-10-06 *(amended 2026-11-03 for the fresh-DB SC-315 contract)*
 **Feeds:** SC-301, SC-311, SC-314, SC-315, SC-401, SC-601; gates sprint-03 Groups D1, D4, F2
 
 ## Question
 
-`content/scenes/*` (21 folders) and the `scenes` table are location backdrops (`district`,
+`content/scenes/*` (20 YAML-bearing folders at original measurement on 2026-10-06; 22 committed
+YAML-bearing folders after `van_der_meer_atrium` and `van_der_meer_yacht` were added) and the
+`scenes` table are location backdrops (`district`,
 `background_url`, `mood`, `available_dialogues`, `idle_thoughts`), not situations with role
 slots, items and activities. Do they (a) become base scenes of the new model, (b) become
 `location`s that new scenes *reference*, or (c) stay as-is while the new entity gets a different
@@ -39,7 +41,10 @@ Extra checks read by hand: `server/src/content/migrate.ts:23-24`, `server/src/co
 
 ## Raw results
 
-Projection output (unedited):
+Projection output (unedited snapshot from 2026-10-06, when the local working tree had 20 scene YAMLs
+plus an empty untracked `rooftop_vigil/` directory; by the 2026-11-03 amendment below, the committed
+corpus has 22 YAML-bearing scene folders — adding `van_der_meer_atrium` and `van_der_meer_yacht` —
+and no committed `rooftop_vigil` folder):
 
 ```
 # SC-S12 projection: 21 folders, 20 with a YAML
@@ -222,56 +227,65 @@ Roughly 30 server files plus 6 inbound FKs and a trigger depend on the name `sce
 - This **renames** the table named in SC-311 (`planning.scenes`) and SC-314 repository; needs
   owner sign-off before the scene_defs migration is written (now 101) (cheap now, expensive after).
 
-**SC-301 `location` field:** a **hard reference by UUID `id`** to a legacy `scenes` row (not
-by slug - slug is not in the DB; the UUID is also what `players.current_location_id` and
-every dialogue FK already use). Hence compiled artifacts carry `location_id == public.scenes.id`
-and the runtime travel/location model is untouched.
+**SC-301 `location` field:** a **hard reference by UUID `id`** to a location row (`planning.locations.id`
+on a fresh database once `PgContentLookup` is repointed to `planning.*` in DB-PACKAGE item D;
+`public.scenes.id` during legacy coexistence, where both stores share the same YAML-derived UUIDs).
+Compiled artifacts carry `location_id`, and the legacy runtime travel/location model remains untouched
+until retirement.
 
 **Importer contract for F2 (SC-315)** - rewritten from "import scenes" to "import locations,
 seed ambient scene defs":
+
+> **Amended 2026-11-03** by the approved SC-315 design (`../sprint-04.md` §SC-315): the fresh-database
+> contract supersedes the 2026-10-06 legacy-mirror draft.
 
 - **Input:** every `content/scenes/*/*.yaml` (glob `*.yaml`, **not** `scene_*.yaml`, so
   `the_apartment` and `welcome_center` are included) **and** `content/districts/*/locations/*/*.yaml`
   (75 `type: location`). Parse with the existing `YAMLSceneSchema`/`YAMLLocationSchema`; a folder
   without a YAML (`rooftop_vigil`) is a reported warning, not a failure.
-- **Output 1 - `planning.locations`** (thin mirror, one row per YAML, **key = YAML `id`**,
-  plus `slug` = folder name, `name`, `district`, `kind` in `scene|location` for provenance).
-  Backdrop/asset/idle-thought data is **not copied** - it stays on the legacy row and is read
-  at compile through the location reference. This makes `SceneDef.location` an in-schema FK
-  and keeps the planning role from reading `public`.
-- **Output 2 - seed `planning.scene_defs`, only for scene YAMLs with situational data**
-  (today 7: `apartment, cafe, central_plaza, industrial, school_classroom, the_apartment,
-  welcome_center`): slug `<folder>__ambient`, `location` = YAML id, `time=null`, `weather=null`,
-  `dialogue_refs` = `available_dialogues` **in order** (ordering is load-bearing, see
-  `dialogue-helpers.ts:417`), `participants` seeded from `metadata.npcs` (slot unassigned),
-  `availability` from `metadata.required_story_beat` as a flag condition (`cafe` only),
-  `priority=0`, `role_slots=[]`, `items=[]`.
-- **Dropped (stay on the location):** `idle_thoughts` (17/20), `features`, `ambiance`,
-  `accessible`, `type`, `is_sleep_location`, `background_urls` variants (`default`, `night`,
-  `sunset`, `rain`, `day`) - the variant tags become the **allowed vocabulary** for
-  `SceneDef.time`/`weather`, not data to import.
-- **Properties:** one-way (`content/` -> planning, never back), idempotent (upsert on id /
-  `(slug)`), file-to-DB via `PgSceneDefRepository` (oltpPool, per AGENTS.md), re-run produces zero
-  diff; no write to `public.scenes`; no runtime reads of the result (runtime reads artifacts only).
-- **Not imported:** `available_dialogues` are references to `dialogue_trees` - the importer must
-  verify each UUID exists (tier-2 reference check) and report dangling ones instead of failing.
+- **Output 1 - `planning.districts` & `planning.locations`** (fresh database, no legacy `public.scenes`
+  fallback): `planning.districts` (13 rows) is derived from `content/districts/<folder>/` (weather from
+  `district_<folder>.yaml` or `clear`); `planning.locations` (97 rows, **key = YAML `id`**, plus `slug`,
+  `name`, `kind` in `scene|location`, and `district_slug` → `planning.districts`) carries its district
+  directly (folder rule for the 75 district locations; normalized `district` field for the 22 scene
+  locations). Backdrop/asset/idle-thought data is **not copied**.
+- **Output 2 - `planning.characters` (199 rows) & `planning.dialogues` (73 rows):** thin indices so
+  compile verifies cast slugs and maps `available_dialogues` UUIDs to dialogue file-basename slugs.
+- **Output 3 - seed `planning.scene_defs`, only for scene YAMLs with situational data**
+  (9 rows: the 7 original scenes plus `van_der_meer_atrium` and `van_der_meer_yacht`): slug
+  `<folder>__ambient`, deterministic `id` derived from slug, `title` = YAML `name`, `description` =
+  YAML `description`, `location` = YAML `id`, `time=null`, `weather=null`, `dialogue_refs` =
+  `available_dialogues` mapped UUID → dialogue slug **in order** (26 of 26 resolve),
+  `availability` = `flag('<required_story_beat>')` (`cafe` only) else `TRUE`, `priority=0`,
+  `role_slots=[]`, `items=[]`, `slot_lines=[]`. `metadata.npcs` are **not imported** (reported instead;
+  SC-301 deferred `participants` and role slots require authored positions).
+- **Dropped (stay out of planning):** `idle_thoughts`, `features`, `ambiance`, `accessible`, `type`,
+  `is_sleep_location`, `background_urls` variants (`default`, `night`, `sunset`, `rain`, `day`) - the
+  variant tags become the **allowed vocabulary** for `SceneDef.time`/`weather`, not data to import.
+- **Properties:** one-way (`content/` -> `planning.*`, never back), idempotent (`content_hash` over the
+  normalized row, retire missing keys via `retired_at`, error if retired key reappears), single
+  transaction under advisory lock; dangling dialogue refs **fail the run** (R10).
+- *(Archived 2026-10-06 baseline note: the pre-fresh-DB draft counted 95 locations + 7 seed scene defs
+  and mirrored `public.scenes` without `planning.dialogues`.)*
 
 ## What it changes
 
-- **SC-301**: entity is `SceneDef`; `location` = required UUID ref to a legacy location row; `time`
+- **SC-301**: entity is `SceneDef`; `location` = required UUID ref to a location row (`planning.locations.id`); `time`
   and `weather` are optional enums drawn from the existing `background_urls[].variant` vocabulary
-  (`day|night|sunset|rain`), not free text; `dialogue_refs` is an **ordered** list.
+  (`day|night|sunset|rain`), not free text; `dialogue_refs` is an **ordered** list of dialogue slugs.
 - **SC-311 / SC-314 / SC-401 / SC-601**: rename `planning.scenes` -> `planning.scene_defs`,
-  `SceneRepository` -> `SceneDefRepository`; add `planning.locations` mirror to migration 101
-  (or a sibling 102; 101 shipped without it). Needs sign-off; no code exists yet so the cost is a doc edit.
-- **SC-315** (F2): re-scoped to the contract above - imports **95 locations + 7 seed scene defs**,
-  not "21 scenes". Add acceptance: glob `*.yaml`; empty-folder warning; dangling `dialogue_ref` report.
+  `SceneRepository` -> `SceneDefRepository`; provision `planning.districts`, `planning.locations`,
+  `planning.characters`, and `planning.dialogues` in the fresh `db/` baseline (`../sprint-04.md` §SC-315).
+- **SC-315** (F2): re-scoped to the approved 2026-11-03 contract above - imports **13 districts, 97
+  locations, 199 characters, 73 dialogues, and 9 seed scene defs**, not "21 scenes". Add acceptance:
+  glob `*.yaml`; empty-folder warning; dangling `dialogue_ref` fails the run.
 - **D1/D4/F2 unblocked**; sprint-03 Group F's "imports scenes" wording and the backlog SC-S12 row
   should say "locations".
 - **Reference docs now wrong/imprecise**: proposal and sprint text that treats `content/scenes`
-  as "the base scenes" (and "21 folders" - 20 have a YAML); `planning.scenes` in
+  as "the base scenes" (and "21 folders" - the committed corpus has 22 YAML-bearing scene folders and
+  no committed `rooftop_vigil` folder); `planning.scenes` in
   `architecture.md` §3 and `backlog.md`.
-- **Follow-up hygiene (not blocking, new tickets):** add the missing `rooftop_vigil` YAML or delete the
-  folder; rename `the_apartment.yaml`/`welcome_center.yaml` to `scene_*.yaml` (or fix
+- **Follow-up hygiene (not blocking, new tickets):** remove any leftover local empty `rooftop_vigil`
+  directory (not tracked in git); rename `the_apartment.yaml`/`welcome_center.yaml` to `scene_*.yaml` (or fix
   `AssetPublishService` prefix check) so asset publish covers them; consider a lint ban on bare
   `FROM scenes` in new `planning/`/`runtime/` code.

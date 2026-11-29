@@ -1,0 +1,447 @@
+id: 2ccc75e1-dabd-4eaf-9a9a-6972a863f654
+name: "Zara - Night Shift"
+description: |
+  Late-night text exchange two days after Wrong Corner. Zara replies in her
+  Pomodoro breaks while she writes a LinkPulse article and answers her
+  job-search group, dropping in rule-following "Ah, what about you?"s. She is
+  polite and flat about the player's Marcos story, but lights up at "take it
+  easy". The joking "course" and "50% joking" open the door to what she really
+  wants: a calm she doesn't have to earn.
+character_id: c1000014-e29b-41d4-a716-446655440014
+dialogue_scope: character
+start_node_id: zara_ns_start
+metadata:
+  version: "1.0"
+  author: "Las Flores Team"
+  required_flags:
+    zara_linkpulse_connected: true
+  tags:
+    - zara
+    - phone_call
+  notes: "The full 'other 50%' reveal is gated on familiarity gte:6; below that she sends one line and closes the door (sets zara_other_half_pending)."
+
+nodes:
+
+  # ============================================
+  # OPENING — the player writes first
+  # ============================================
+  zara_ns_start:
+    id: zara_ns_start
+    type: system
+    text: "22:47. Your chat with Zara Liu is still open from two days ago, ending on her first message: \"Best regards, Zara.\""
+    thought: "Late enough that most people are winding down. You type anyway."
+    choices:
+      - id: ns_open
+        text: "Hey Zara, it's me, from the corner. How did the mock interview go?"
+        next_node_id: zara_ns_wait
+        time_block_cost:
+          amount: 1
+          description: "Late-night chat with Zara"
+        effects:
+          flag_set:
+            zara_night_shift_started: true
+
+  zara_ns_wait:
+    id: zara_ns_wait
+    type: narrator
+    text: "Eighteen minutes. \"Zara is typing…\" appears twice and disappears twice."
+    choices:
+      - id: ns_wait_first_reply
+        text: "[Wait]"
+        next_node_id: zara_ns_reply
+
+  zara_ns_reply:
+    id: zara_ns_reply
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Good evening! Sorry for the late reply. I was finishing a post.\n\nThe mock interview went well, thank you for asking. The feedback was: more eye contact, fewer pauses. 🙂\n\nTonight I am writing an article for LinkPulse, and I promised to answer some people in my job-search group. I take a five-minute break every 25 minutes. Can I reply in my breaks?\n\nAh, what about you? Are you working tonight?"
+    thought: "23:05. Perfect punctuation, a well-placed emoji. On chat she has time to edit, and it shows. The last line arrives a moment after the rest, as if she remembered a rule."
+    choices:
+      - id: ns_relaxing
+        text: "Just relaxing. Good luck with the article."
+        next_node_id: zara_ns_relaxing
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              familiarity: 2
+      - id: ns_pomodoro
+        text: "Every 25 minutes? That's very precise."
+        next_node_id: zara_ns_pomodoro
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+      - id: ns_rest_early
+        text: "It's almost midnight. Shouldn't you rest?"
+        next_node_id: zara_ns_rest_wall
+        effects:
+          flag_set:
+            zara_rest_raised_early: true
+
+  zara_ns_relaxing:
+    id: zara_ns_relaxing
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Relaxing. 🙂 That sounds nice. Thank you!"
+    choices:
+      - id: ns_wait_break_after_relaxing
+        text: "[Wait for her break]"
+        next_node_id: zara_ns_break
+
+  zara_ns_pomodoro:
+    id: zara_ns_pomodoro
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "It is the Pomodoro method. It helps with productivity. I don't remember the percentage, but it works. 🙂"
+    thought: "She likes being asked to explain something. It is the easiest kind of conversation, and her face lights up when she's teaching."
+    choices:
+      - id: ns_wait_break_after_pomodoro
+        text: "[Wait for her break]"
+        next_node_id: zara_ns_break
+
+  zara_ns_rest_wall:
+    id: zara_ns_rest_wall
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you for your concern. I will rest after the article. 🙂"
+    thought: "A polite wall, perfectly built."
+    choices:
+      - id: ns_wait_break_after_wall
+        text: "[Wait for her break]"
+        next_node_id: zara_ns_break
+
+  # ============================================
+  # FIRST BREAK — the Marcos story
+  # ============================================
+  zara_ns_break:
+    id: zara_ns_break
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "I am back. The article is about feedback: why two sentences can save someone months. It is 60% finished.\n\nAh, what about you? How was your day?"
+    thought: "23:31, exactly on the break."
+    choices:
+      - id: ns_marcos
+        text: "Pretty fun actually. My friend Marcos got drunk after class and started singing in the hallway. The teacher just rolled his eyes and walked past him like he wasn't there 😂"
+        next_node_id: zara_ns_marcos
+
+  zara_ns_marcos:
+    id: zara_ns_marcos
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Haha. That sounds very lively. 😅\n\nI hope Marcos got home safely.\n\nI think I understand the teacher.\n\nMy break is finished. 25 more minutes!"
+    thought: "Typing… stops… typing… Three minutes of typing for four short, polite lines. She asked nothing about Marcos. The only person in the story she connected with was the teacher."
+    choices:
+      - id: ns_eyeroll_tease
+        text: "You'd have rolled your eyes too, huh?"
+        next_node_id: zara_ns_eyeroll
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              familiarity: 2
+      - id: ns_let_her_work
+        text: "[Let her work]"
+        next_node_id: zara_ns_update
+
+  zara_ns_eyeroll:
+    id: zara_ns_eyeroll
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "I don't know what you mean. 🙂"
+    thought: "It arrives at the start of her next break, 23:56. Somewhere, a pair of sandals she never mentioned."
+    choices:
+      - id: ns_wait_after_eyeroll
+        text: "[Wait]"
+        next_node_id: zara_ns_update
+
+  # ============================================
+  # THE SLIP — the rule fires twice
+  # ============================================
+  zara_ns_update:
+    id: zara_ns_update
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Update: the article is finished. Now the group. Seven people asked about interview questions.\n\nAh, what about you? How was your day?"
+    thought: "00:04. She has already asked this."
+    choices:
+      - id: ns_already_asked
+        text: "You already asked me that 😄"
+        next_node_id: zara_ns_slip
+
+  zara_ns_slip:
+    id: zara_ns_slip
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Ah. Yes. Sorry.\n\nI mean: did Marcos get home safely?"
+    thought: "Typing… stops. Typing… She remembered his name. She pays attention to people the way she pays attention to everything: carefully, even when she doesn't quite know what to do with it."
+    choices:
+      - id: ns_marcos_barely
+        text: "He did. Barely."
+        next_node_id: zara_ns_marcos_good
+      - id: ns_guide
+        text: "Are you following some kind of guide?"
+        next_node_id: zara_ns_guide
+        effects:
+          flag_set:
+            zara_guide_admitted: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+      - id: ns_marcos_fine
+        text: "Ha, he's fine."
+        next_node_id: zara_ns_marcos_happy
+
+  zara_ns_marcos_good:
+    id: zara_ns_marcos_good
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Good. 🙂"
+    choices:
+      - id: ns_take_it_easy_a
+        text: "It's midnight, though. Take it easy, Zara."
+        next_node_id: zara_ns_take_it_easy
+
+  zara_ns_guide:
+    id: zara_ns_guide
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "No. 🙂\n\n…\n\nMaybe a little. It is a very famous book."
+    thought: "Two minutes between the first line and the last."
+    choices:
+      - id: ns_take_it_easy_b
+        text: "It's midnight, though. Take it easy, Zara."
+        next_node_id: zara_ns_take_it_easy
+
+  zara_ns_marcos_happy:
+    id: zara_ns_marcos_happy
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Good. I am happy for Marcos. 🙂"
+    thought: "She is not especially happy for Marcos."
+    choices:
+      - id: ns_take_it_easy_c
+        text: "It's midnight, though. Take it easy, Zara."
+        next_node_id: zara_ns_take_it_easy
+
+  # ============================================
+  # TAKE IT EASY — the joke ladder
+  # ============================================
+  zara_ns_take_it_easy:
+    id: zara_ns_take_it_easy
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Take it easy.\n\nCan I ask you something? It is a serious question.\n\nHow do you do it? Taking things easy. I mean, what is your method?"
+    thought: "00:09. This time the reply comes in under a minute."
+    choices:
+      - id: ns_method_joke
+        text: "Method? 😄 Step 1: stop. Step 2: coffee. Step 3: stare out the window like a cat. There is no step 4."
+        next_node_id: zara_ns_exam
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+
+  zara_ns_exam:
+    id: zara_ns_exam
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Only three steps? That is very efficient. 🙂\n\nIs there an exam at the end?"
+    choices:
+      - id: ns_exam_joke
+        text: "Yes. If you study for it, you fail."
+        next_node_id: zara_ns_course
+
+  zara_ns_course:
+    id: zara_ns_course
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Then I will fail with distinction. 😅\n\nHonestly, there should be a course. \"Taking Things Easy, Level 1.\" I would enrol.\n\nI am joking. 50% joking."
+    thought: "She is playing along, and she is good at it. The percentage is her safe door."
+    choices:
+      - id: ns_other_half
+        text: "And the other 50%?"
+        next_node_id: zara_ns_deciding
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+      - id: ns_syllabus
+        text: "I'd teach it. No homework allowed."
+        next_node_id: zara_ns_syllabus
+        effects:
+          flag_set:
+            zara_syllabus_promised: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 2
+
+  zara_ns_syllabus:
+    id: zara_ns_syllabus
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Then I want to see the syllabus. 🙂"
+    thought: "A pause. Then the typing indicator again."
+    choices:
+      - id: ns_wait_after_syllabus
+        text: "[Wait]"
+        next_node_id: zara_ns_deciding
+
+  # ============================================
+  # THE OTHER 50% — gated on familiarity
+  # ============================================
+  zara_ns_deciding:
+    id: zara_ns_deciding
+    type: narrator
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "\"Zara is typing…\" runs for almost three minutes. She isn't polishing this time. She is deciding whether to send it."
+    choices:
+      - id: ns_wait_deep
+        text: "[Wait]"
+        next_node_id: zara_ns_other_half
+        required_relationship:
+          axes:
+            familiarity: "gte:6"
+      - id: ns_wait_shallow
+        text: "[Wait]"
+        next_node_id: zara_ns_other_half_short
+        hidden_if_relationship:
+          axes:
+            familiarity: "gte:6"
+
+  zara_ns_other_half:
+    id: zara_ns_other_half
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "The other 50%.\n\nI don't remember the last time I was calm without a reason. When I was small, calm was a reward. After the exam. After the grade. After the application. And then there is always another exam.\n\nI thought one day I would arrive somewhere. A degree, a good job, an apartment with a nice window. Then I would be allowed to rest. Now I think maybe there is no arriving. There is only the next list.\n\nBut sometimes I see a bird on a railing, or the sky after an exam, and for ten seconds I am not behind. Nobody is grading me. I want more of those ten seconds.\n\nTonight I wrote \"growth\" eleven times in my article. I don't think I know what it means. I think what I want is smaller. A quiet morning that I don't have to earn.\n\nSorry. That was more than 50%.\n\nAh, but what about you? Do you ever feel behind?"
+    thought: "00:17 to 00:20. It's the same question as her checklist, but this time she means it."
+    effects:
+      flag_set:
+        zara_other_half_shared: true
+    choices:
+      - id: ns_behind_always
+        text: "All the time."
+        next_node_id: zara_ns_behind_always
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              familiarity: 3
+              trust: 3
+      - id: ns_behind_measure
+        text: "Not really. I try not to measure it."
+        next_node_id: zara_ns_behind_measure
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 3
+      - id: ns_behind_window
+        text: "Sometimes. Then I do step 3. Try it now. Ten seconds."
+        next_node_id: zara_ns_window
+        effects:
+          flag_set:
+            zara_looked_out_window: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            friendship: 3
+
+  zara_ns_other_half_short:
+    id: zara_ns_other_half_short
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "The other 50%.\n\nI don't remember the last time I was calm without a reason.\n\nSorry. That was more than 50%. 🙂"
+    thought: "One line, and then she closes the door gently. Whatever else she typed for three minutes, she deleted."
+    effects:
+      flag_set:
+        zara_other_half_pending: true
+    choices:
+      - id: ns_some_other_time
+        text: "You can tell me the rest some other time."
+        next_node_id: zara_ns_goodnight
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 2
+      - id: ns_let_it_go
+        text: "[Let it go]"
+        next_node_id: zara_ns_goodnight
+
+  zara_ns_behind_always:
+    id: zara_ns_behind_always
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Really? You seem very calm.\n\nI think calm people are good at hiding it too."
+    thought: "A longer pause before this one."
+    choices:
+      - id: ns_goodnight_after_always
+        text: "[Keep reading]"
+        next_node_id: zara_ns_goodnight
+
+  zara_ns_behind_measure:
+    id: zara_ns_behind_measure
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Not to measure it.\n\n…\n\nI would like to learn that. Can it be Level 2? 🙂"
+    choices:
+      - id: ns_goodnight_after_measure
+        text: "[Keep reading]"
+        next_node_id: zara_ns_goodnight
+
+  zara_ns_window:
+    id: zara_ns_window
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "There is a moon. It is very… unproductive.\n\nBut nice. That was eleven seconds."
+    thought: "Two minutes pass before she answers. She actually went to the window."
+    choices:
+      - id: ns_goodnight_after_window
+        text: "[Keep reading]"
+        next_node_id: zara_ns_goodnight_moon
+
+  # ============================================
+  # GOOD NIGHT — and the notification
+  # ============================================
+  zara_ns_goodnight:
+    id: zara_ns_goodnight
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you for the conversation. It was very… restful. I will answer the group tomorrow.\n\nGood night. 🙂"
+    choices:
+      - id: ns_close_chat
+        text: "[Close the chat]"
+        next_node_id: zara_ns_notification
+
+  zara_ns_goodnight_moon:
+    id: zara_ns_goodnight_moon
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Thank you for the conversation. It was very… restful. I will answer the group tomorrow.\n\nGood night. 🌙"
+    thought: "Not her usual emoji."
+    choices:
+      - id: ns_close_chat_moon
+        text: "[Close the chat]"
+        next_node_id: zara_ns_notification
+
+  zara_ns_notification:
+    id: zara_ns_notification
+    type: system
+    text: "00:52. LinkPulse: Zara Liu replied in Job Search Las Flores (7 replies)."
+    thought: "She did not wait for tomorrow."
+    effects:
+      state_set:
+        last_zara_encounter_at: NOW
+    is_end: true

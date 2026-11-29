@@ -9,9 +9,11 @@ working until each old component's kill condition is met.
 (SC-201–SC-206), the scene model and composition (SC-301–SC-313), the Postgres adapters and exit
 demo (SC-314, SC-316–SC-319), artifact compile and the revision pointer with atomic flip and
 rollback (SC-401–SC-406, sprint 4 T1–T2), and shared personality pools with the specificity ladder
-(SC-306–SC-308, T3). One caveat: the pool criterion is met at **planning level only**; pools are not
-compiled into artifacts yet, so runtime serving is SC-M3's first task. Still open: SC-315 (importer,
-deferred), SC-320 (retro is the last step) and the SC-318 clean-checkout dry run. Everything past
+(SC-306–SC-308, T3). SC-M3 has started: pool artifacts are compiled and published in the same
+revision as scenes, and the runtime role reads them through revision-scoped lookup (SC-502); player
+state is partly built (SC-501) and the pin is client-owned (SC-504, server half). Not built: HTTP
+serving, the client that stores the pin, and scene resolution against player state (SC-503). Still open: SC-320 (retro is the
+last step); SC-315 (importer) moved to [Sprint 4](sprint-04.md). Everything past
 SC-M2 is provisional and revised at retro. Per-story states: [backlog.md](backlog.md).
 
 ---
@@ -28,7 +30,7 @@ Read these to know what is being built, in what order.
 | [backlog.md](backlog.md) | Product backlog — 11 epics, 98 story rows with blockers and sizes, 13 spikes, 2 defects |
 | [sprint-01.md](sprint-01.md) | **FIRM.** Foundation and spikes: module tree, boundary lint rule, schemas and roles, the two live defect fixes, six spikes |
 | [sprint-02.md](sprint-02.md) | **COMPLETED.** Flags and conditions — the head of the critical path. SC-201–SC-206 are Done |
-| [sprint-03.md](sprint-03.md) · [sprint-03/](sprint-03/README.md) | **Delivered except SC-315 (deferred) and SC-320 (close-out).** Scene model & composition + hygiene/bugfixes + spikes — 32 tasks / 91 mechanical sub-tasks, P0/P1/P2. Exit evidence: [sprint-03/EVIDENCE.md](sprint-03/EVIDENCE.md) |
+| [sprint-03.md](sprint-03.md) · [sprint-03/](sprint-03/README.md) | **Delivered except SC-320 (close-out); SC-315 moved to [Sprint 4](sprint-04.md).** Scene model & composition + hygiene/bugfixes + spikes — 32 tasks / 91 mechanical sub-tasks, P0/P1/P2. Exit evidence: [sprint-03/EVIDENCE.md](sprint-03/EVIDENCE.md) |
 | [spikes/](spikes/) | Spike write-ups, with the template and index |
 
 ## Reference and technical documents

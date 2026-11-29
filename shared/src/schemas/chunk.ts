@@ -44,6 +44,10 @@ export const GuardedLeafSchema = z.object({
   // apply choice effects BEFORE node effects — mirroring the intra-chunk
   // processChoice path where choice effects precede destination-node effects.
   choice_effects: EffectsSchema.optional(),
+  // Speaking character on the target node, carried so chunk-boundary
+  // choice_effects / effects can apply relationship_effect without
+  // re-reading the target chunk first. Matches DialogueNodeSchema.speaker_id.
+  target_speaker_id: z.string().optional(),
 }).strict();
 
 export type GuardedLeaf = z.infer<typeof GuardedLeafSchema>;
@@ -84,6 +88,7 @@ export interface BoundaryResult {
   // boundary — without this, choice.effects are silently dropped
   // when the edge crosses a chunk boundary.
   choiceEffects?: z.infer<typeof EffectsSchema>;
+  targetSpeakerId?: string;
 }
 
 export function evaluateBoundary(
@@ -105,6 +110,7 @@ export function evaluateBoundary(
     effects?: z.infer<typeof EffectsSchema>;
   },
   targetNode: {
+    speaker_id?: string;
     effects?: z.infer<typeof EffectsSchema>;
   } | null | undefined,
   gateSet: Set<string>,
@@ -186,7 +192,15 @@ export function evaluateBoundary(
   }
 
   if (reasons.length > 0) {
-    return { isCut: true, type: 'GUARDED', reasons, tbCost, effects, choiceEffects };
+    return {
+      isCut: true,
+      type: 'GUARDED',
+      reasons,
+      tbCost,
+      effects,
+      choiceEffects,
+      ...(targetNode?.speaker_id ? { targetSpeakerId: targetNode.speaker_id } : {}),
+    };
   }
 
   return { isCut: false, type: undefined, reasons: [] };

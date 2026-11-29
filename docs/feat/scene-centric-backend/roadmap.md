@@ -62,9 +62,9 @@ being wrong. A roadmap that assumes 100% is a roadmap that lies at the first ret
 | 1 | A base and a flag-gated overlay compile to artifacts and resolve differently as the flag flips | **Met** (S4 T1) | `server/tests/integration/scene-compile.e2e.test.ts` (Postgres, artifact read back as the `runtime` role); `api/planning/src/compile/compile-scenes.test.ts` |
 | 2 | Equal-priority conflict on an exclusive property fails the compile | **Met** (S3, re-proved through the compile in S4 T1) | `compile-scenes.test.ts`, `scene-compile.e2e.test.ts` |
 | 3 | The revision pointer flips atomically and rolls back by flipping again | **Met** (S4 T2) | `server/tests/integration/scene-publish.e2e.test.ts` (runtime role sees v2, a stale flip is rejected, rollback restores v1 byte for byte); `revisionRepository.pg.test.ts` (CAS race, fault injection, mutation-checked) |
-| 4 | A personality pool shared by two characters resolves correctly for both | **Met at planning level; runtime serving is SC-M3's first task** (S4 T3) | `server/tests/integration/personality-pools.e2e.test.ts` (Postgres); `api/planning/src/dialogue/resolve-character-line.test.ts`; `api/contracts/src/dialogue/resolve-line.test.ts` |
+| 4 | A personality pool shared by two characters resolves correctly for both | **Met at planning level; pool artifacts are published and runtime-readable (SC-M3 T1), serving to a client is not built** (S4 T3) | `server/tests/integration/personality-pools.e2e.test.ts` (Postgres); `server/tests/integration/pool-publish.e2e.test.ts` (runtime role); `api/planning/src/dialogue/resolve-character-line.test.ts`; `api/contracts/src/dialogue/resolve-line.test.ts` |
 
-All four criteria now have a passing test. Criterion 4 is met at planning level only (pools are not yet compiled into artifacts or served by runtime), so read "met" with that qualifier.
+All four criteria now have a passing test. Criterion 4 was first met at planning level; pools are now also compiled into artifacts and readable by the runtime role (SC-M3 T1), but nothing serves them to a client yet, so read "met" with that qualifier.
 
 ### SC-M3 — Runtime resolver
 
@@ -83,6 +83,13 @@ All four criteria now have a passing test. Criterion 4 is met at planning level 
 - A player session pins to a revision and is unaffected by a subsequent pointer flip.
 - An unreachable choice submission is rejected with no effect applied.
 - p50/p95 recorded for scene resolution and artifact fetch.
+
+*Reachability (spikes/SC-S14, 2026-11-03):* criterion 2 is reachable with SC-510 plus the
+client half of SC-504; criterion 4 (the p50/p95 benchmark) depends on SC-510, SC-503 (scene
+resolution against player state), and SC-508 (the benchmark harness). Criterion 1 additionally
+needs SC-407 (dialogue artifacts with choices); criterion 3 needs SC-407 plus SC-503, SC-505,
+and SC-506 (scene resolution, reachability validation, and effects): until then there is no
+choice to play or to reject.
 
 ### SC-M4 — Scene-shaped intake
 

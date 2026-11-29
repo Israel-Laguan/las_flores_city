@@ -1,0 +1,276 @@
+id: 5d9b213f-16e7-438d-93cc-cbe1e531eb43
+name: "Zara - The Camera Turned Away"
+description: |
+  In Zara's studio during her weekly video call, she pushes the player out of
+  frame, and the auto-captions show her telling her mother "nobody". She tries
+  to make it a calm discussion with three reasons, but her English shrinks,
+  "diūrén" comes out wrong, and the truth is shame: at her own prejudice, and
+  at being unfair to her boyfriend. She apologises without words, with a
+  peeled mandarin.
+character_id: c1000014-e29b-41d4-a716-446655440014
+dialogue_scope: character
+start_node_id: zara_ct_start
+metadata:
+  version: "1.0"
+  author: "Las Flores Team"
+  required_relationship:
+    status: ROMANTIC
+  tags:
+    - zara
+    - romance
+    - conflict
+    - family
+  notes: "Dating beat 8 (the camera turned away). The live auto-captions are an invented 2077 phone feature so the player can read a Mandarin call. The truth line references Last Bus when zara_noticed_protection is set."
+
+nodes:
+
+  # ============================================
+  # THE CALL
+  # ============================================
+  zara_ct_start:
+    id: zara_ct_start
+    type: narrator
+    text: "Zara's studio, Sunday, 20:00. Her weekly video call. The phone rings, and she is already moving: a hand flat on your chest, a small push, out of frame. She angles the phone at the wall and smooths her hair."
+    visual:
+      transition: fade
+    choices:
+      - id: ct_stay_out
+        text: "[Stay out of frame]"
+        next_node_id: zara_ct_captions
+        time_block_cost:
+          amount: 1
+          description: "An evening at Zara's studio"
+        effects:
+          flag_set:
+            zara_camera_started: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 2
+      - id: ct_kitchen
+        text: "[Go sit in the kitchen doorway]"
+        next_node_id: zara_ct_captions
+        time_block_cost:
+          amount: 1
+          description: "An evening at Zara's studio"
+        effects:
+          flag_set:
+            zara_camera_started: true
+
+  zara_ct_captions:
+    id: zara_ct_captions
+    type: system
+    text: "MOTHER: Who is there? I heard someone.\n\nZARA: Nobody, Mama. A classmate's video.\n\nMOTHER: Have you met any nice Chinese boys at the association?\n\nZARA: Not yet. I'm busy with applications."
+    thought: "The call is in Mandarin, but her phone auto-captions it, and the screen is angled just enough for you to read."
+    choices:
+      - id: ct_keep_reading
+        text: "[Keep reading]"
+        next_node_id: zara_ct_seen
+
+  zara_ct_seen:
+    id: zara_ct_seen
+    type: narrator
+    text: "She looks up and sees where you are looking. Her face goes still. The call ends a minute later. She sets the phone face-down on the table, very precisely, as if that changes anything."
+    effects:
+      flag_set:
+        zara_hiding_discovered: true
+    choices:
+      - id: ct_wait_after_call
+        text: "[Wait]"
+        next_node_id: zara_ct_discuss
+
+  # ============================================
+  # THE DISCUSSION — armour in English
+  # ============================================
+  zara_ct_discuss:
+    id: zara_ct_discuss
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "I think… we should talk about it. Calmly.\n\nThere are three reasons. First, my mother is… old-fashioned. Second, the timing. The applications, the visa. Third…"
+    thought: "There is no third. Her voice wavers and she looks down at the table. She reached for an academic outline because she was panicked, but it won't protect her here."
+    visual:
+      expression: default
+      position: right
+      transition: fade
+    choices:
+      - id: ct_not_debate
+        text: "This isn't a debate, Zara."
+        next_node_id: zara_ct_coin
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              tension: 5
+      - id: ct_third
+        text: "Okay. What's the third?"
+        next_node_id: zara_ct_coin
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+      - id: ct_wait
+        text: "[Wait]"
+        next_node_id: zara_ct_coin
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+
+  zara_ct_coin:
+    id: zara_ct_coin
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "Every coin has two sides, so…\n\n…\n\nSorry. That is… a stupid sentence."
+    thought: "She hears herself and stops. She tries again, and the English keeps getting shorter."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: ct_let_her_try
+        text: "[Let her try again]"
+        next_node_id: zara_ct_diuren
+
+  zara_ct_diuren:
+    id: zara_ct_diuren
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "It is… 丢人. Diūrén. Lose face. I am… embarrassed of… no. No! Not of you. Of me."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: ct_of_me
+        text: "Embarrassed of me?"
+        next_node_id: zara_ct_wrong_translation
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              tension: 3
+      - id: ct_say_chinese
+        text: "Take your time. Say it in Chinese if you need to."
+        next_node_id: zara_ct_chinese
+        effects:
+          flag_set:
+            zara_offered_chinese: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 5
+
+  zara_ct_wrong_translation:
+    id: zara_ct_wrong_translation
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "No. The translation is wrong. Everything is wrong in English."
+    thought: "Both hands come up, as if she could physically stop the sentence from landing."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: ct_wait_after_wrong
+        text: "[Wait]"
+        next_node_id: zara_ct_chinese
+
+  # ============================================
+  # THE TRUTH — in Chinese first
+  # ============================================
+  zara_ct_chinese:
+    id: zara_ct_chinese
+    type: narrator
+    text: "She says it in Chinese, a fast, low stream you don't understand, aimed at the table. Then, slowly, she translates."
+    choices:
+      - id: ct_listen_bus
+        text: "[Listen]"
+        next_node_id: zara_ct_truth_bus
+        required_flags:
+          zara_noticed_protection: true
+      - id: ct_listen
+        text: "[Listen]"
+        next_node_id: zara_ct_truth
+        hidden_if:
+          zara_noticed_protection: true
+
+  zara_ct_truth_bus:
+    id: zara_ct_truth_bus
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "I said… when my mother said \"Chinese boy\", I didn't say anything. And a small part of me thought… maybe she is right. And I hated that I thought it.\n\nYou check the bus for me. You sit on the aisle side. And I put you outside the camera."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: ct_after_truth_bus
+        text: "[Wait]"
+        next_node_id: zara_ct_resolve
+
+  zara_ct_truth:
+    id: zara_ct_truth
+    type: character
+    speaker_id: c1000014-e29b-41d4-a716-446655440014
+    text: "I said… when my mother said \"Chinese boy\", I didn't say anything. And a small part of me thought… maybe she is right. And I hated that I thought it.\n\nYou are always careful with me. You walk on the street side. And I put you outside the camera."
+    visual:
+      expression: vulnerable
+    choices:
+      - id: ct_after_truth
+        text: "[Wait]"
+        next_node_id: zara_ct_resolve
+
+  zara_ct_resolve:
+    id: zara_ct_resolve
+    type: narrator
+    text: "She doesn't look up."
+    thought: "That is the part she can't get past. Not her mother, not the visa. Her boyfriend standing against the wall while she says \"nobody\"."
+    choices:
+      - id: ct_wait_ready
+        text: "I'll wait until you're ready."
+        next_node_id: zara_ct_mandarin
+        effects:
+          flag_set:
+            zara_hiding_patience: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 5
+      - id: ct_tell_soon
+        text: "I need you to tell her. Not today. But soon."
+        next_node_id: zara_ct_mandarin
+        effects:
+          flag_set:
+            zara_hiding_deadline: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 3
+              tension: 3
+      - id: ct_fang_mei
+        text: "Then tell Fang Mei first."
+        next_node_id: zara_ct_mandarin
+        effects:
+          flag_set:
+            zara_will_tell_fang_mei: true
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            axes:
+              trust: 5
+
+  # ============================================
+  # THE MANDARIN — the apology without words
+  # ============================================
+  zara_ct_mandarin:
+    id: zara_ct_mandarin
+    type: narrator
+    text: "She doesn't say sorry again. She takes a mandarin from the bowl, peels it carefully in one long spiral, and puts every segment in your hand. She doesn't keep one for herself."
+    effects:
+      flag_set:
+        zara_mandarin_apology: true
+      state_set:
+        last_zara_encounter_at: NOW
+    is_end: true

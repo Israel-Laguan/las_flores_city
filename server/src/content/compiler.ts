@@ -124,6 +124,7 @@ export function compileTree(
             tb_cost: boundary.tbCost,
             effects: boundary.effects,
             choice_effects: boundary.choiceEffects,
+            ...(boundary.targetSpeakerId ? { target_speaker_id: boundary.targetSpeakerId } : {}),
           };
           // Rewrite the choice in the chunk's copy (safe — it's our copy)
           choice.next_node_id = id;

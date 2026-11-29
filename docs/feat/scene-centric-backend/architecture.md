@@ -32,7 +32,8 @@ api/
     resolve/           # scene resolution, overlay merge, dialogue ladder
     state/             # player state repositories (runtime schema)
     effects/           # effect application, flag setting, stat deltas
-    serve/             # HTTP surface
+    serve/             # HTTP surface: framework-free handlers over the ports; the HTTP mount
+                       # (Express today, in server/) lives in the deployable (spikes/SC-S14)
 ```
 
 **One deployable for now.** Planning and runtime have genuinely different profiles, but two
@@ -148,8 +149,9 @@ the one-writer-per-fact rule, R9/R14, intact.)
   log. Planning has INSERT + SELECT on revisions, entries and flips, and SELECT/INSERT/UPDATE
   (never DELETE) on the pointer.
 - **Built (SC-M3 slice):** revision-scoped lookup (SC-502) and `startSession` + client-owned pin
-  validation (SC-504, server half). **Not built:** the client that stores the pin, HTTP serving,
-  scene resolution against player state (SC-503), effects (SC-506), scene pinning (SC-507).
+  validation (SC-504, server half). **Not built:** the client that stores the pin, HTTP serving
+  (SC-510), scene resolution against player state (SC-503), dialogue artifacts with choices
+  (SC-407), effects (SC-506), scene pinning (SC-507).
 
 Two properties follow structurally rather than by discipline:
 
@@ -158,8 +160,11 @@ Two properties follow structurally rather than by discipline:
 - **Sessions pin to a revision, and the pin is client-owned.** A "session" is the span
   between saves; the server does not see it. At session start the runtime reads the
   `active_revision` pointer once (`startSession`, one statement) and returns the revision ID;
-  the client stores it (localStorage) so it survives outages and a dead laptop, and sends it
-  with every request. Every artifact lookup is scoped to that ID — never to "current pointer."
+  the client stores it (localStorage) so it survives server outages and reloads, and sends it
+  with every request (`X-Revision-Id`, SC-510). localStorage is per device: a lost device also
+  loses the unsaved session, so nothing extra is lost, and after a save
+  `runtime.game_resolution.revision_id` records the revision the game last used. Every artifact
+  lookup is scoped to that ID — never to "current pointer."
   The server keeps no pin table and no timeout: revisions and artifacts are immutable, so
   re-presenting the ID later resolves byte-identically. A pin naming no revision is a typed
   `revision_missing`, never a fallback to the pointer. New sessions pin to whatever is active

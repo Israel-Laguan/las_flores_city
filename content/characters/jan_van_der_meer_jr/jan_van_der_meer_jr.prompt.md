@@ -10,17 +10,19 @@ consumer: portrait
 
 # Prompt: Jan van der Meer Jr.
 
+NOTE: redesigned 2026-11-07 to stop him reading as a copy of Liam, Peter and the elder Jan (all blond). The existing blond `__default.png` and GPT drafts in `assets/` are out of date; regenerate from this prompt.
+
 ## Prompt (Draft)
 
-Dutch man of 42, athletic-compact build, fair skin, light stubble, grey-blue eyes, blond hair greying at the temples, black crew-neck t-shirt, plain flat grey background. Neutral relaxed expression, mouth closed, eyes to camera, front-facing, arms relaxed. premium contemporary graphic novel realism, refined editorial line art illustration, grounded anatomy, natural asymmetry, clean confident linework, painterly soft shading, muted natural palette, 8k.
+Dutch man of 42, medium height, broad solid build slightly soft at the middle, round face with full cheeks and a soft jaw, fair ruddy skin, short dark brown curly hair with some grey, short full dark beard greying at the chin, warm hazel-brown eyes, oatmeal chunky-knit sweater, plain flat grey background. Neutral relaxed expression, mouth closed, eyes to camera, front-facing, arms relaxed. premium contemporary graphic novel realism, refined editorial line art illustration, grounded anatomy, natural asymmetry, clean confident linework, painterly soft shading, muted natural palette, 8k.
 
 ## Prompt
 
-Premium contemporary graphic novel realism, refined editorial line art illustration, waist-up portrait of a Dutch man of 42 with an athletic-compact build. Fair skin with light stubble, calm wide-set grey-blue eyes, a strong jaw, a straight nose, and neat blond hair swept back, greying at the temples. Plain black crew-neck t-shirt. Neutral relaxed resting expression with the mouth closed and relaxed, brows unfurrowed, eyes looking straight at the camera, facing front with level shoulders and arms hanging relaxed at the sides. Plain flat neutral light-grey background. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette, zero conventional beauty templates, grounded human anatomy with natural asymmetry, 8k.
+Premium contemporary graphic novel realism, refined editorial line art illustration, waist-up portrait of a Dutch man of 42 of medium height with a broad, solid build gone a little soft at the middle. A round face with full cheeks, a soft jaw and a broad nose, fair ruddy skin, calm warm hazel-brown eyes under thick dark brows, short dark brown curly hair with a few grey strands, and a short, neatly kept full dark beard greying at the chin. Oatmeal chunky-knit crew-neck sweater over the collar of a soft chambray shirt. Neutral relaxed resting expression with the mouth closed and relaxed, brows unfurrowed, eyes looking straight at the camera, facing front with level shoulders and arms hanging relaxed at the sides. Plain flat neutral light-grey background. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette, zero conventional beauty templates, grounded human anatomy with natural asymmetry, 8k.
 
 ## Negative Prompt
 
---no neon, androids, anime, cartoon, text, watermarks, blurry, low quality, detailed backgrounds, environmental backgrounds, scenery, Latino features, East Asian features, African features, old
+--no neon, androids, anime, cartoon, text, watermarks, blurry, low quality, detailed backgrounds, environmental backgrounds, scenery, Latino features, East Asian features, African features, old, blond hair, blue eyes, angular face, chiseled jaw, high cheekbones, clean-shaven, glasses, scar, suit, black t-shirt
 
 ## Variations
 
@@ -42,8 +44,20 @@ Premium contemporary graphic novel realism, refined editorial line art illustrat
 
 - **`__happy.png`**: Use the base portrait as reference. Genuine warm smile, eyes crinkling, brows relaxed and lifted, looking at the camera, 3/4 take. Shoulders loose, a quiet laugh, both hands open and relaxed at waist height. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
 
+- **`__calculating.png`**: Use the base portrait as reference. Calm hazel-brown eyes narrowed thoughtfully, one brow lowered, lips pressed beneath his beard, looking at the camera, 3/4 take. Chin lowered slightly, one broad hand stroking his beard at the chin, the other arm crossed over his sweater. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__afraid.png`**: Use the base portrait as reference. Eyes wide and anxious, brows pulled up and together, mouth tight beneath his greying beard, looking at the camera, 3/4 take. Broad shoulders hunched slightly back, one hand gripping the opposite forearm, the other raised defensively near his chest. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__sad.png`**: Use the base portrait as reference. Heavy hazel-brown eyes glistening, inner brows tilted up, mouth turned down beneath his beard, looking at the camera, 3/4 take. Broad shoulders slumped forward, head bowed slightly, both hands clasped low in front of his sweater. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__shocked.png`**: Use the base portrait as reference. Eyes wide, brows jumped high, mouth open in disbelief, looking at the camera, 3/4 take. Weight jolting back, both broad hands raised halfway with palms facing forward. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__angry.png`**: Use the base portrait as reference. Thick dark brows pulled into a low scowl, steady hazel-brown eyes glaring, jaw set beneath his beard, looking at the camera, 3/4 take. Broad shoulders squared, leaning slightly forward, both hands clenched in heavy fists at his sides. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
+- **`__surprised.png`**: Use the base portrait as reference. Eyes widening, brows lifted, lips parted slightly beneath his beard, looking at the camera, 3/4 take. Head tilted back a touch, one hand paused mid-gesture at chest height, the other relaxed at his side. Keep the same art style as reference, same clothing and backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+
 ## Wardrobe Variants
 
 <!-- Same face, hair and build as the base portrait; only the outfit changes. -->
 
-- **`__outfit-soft-collar.png`**: Use the base portrait as reference. Same face, hair and build as the base. Understated soft-collared shirt under a light knit sweater, sleeves pushed to the forearm. Neutral relaxed resting expression, front-facing, arms relaxed at the sides. Keep the same art style as reference and the backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.
+- **`__outfit-soft-collar.png`**: Use the base portrait as reference. Same face, hair, beard and build as the base. Understated soft-collared chambray shirt with no sweater, top button open, sleeves rolled to the forearm. Neutral relaxed resting expression, front-facing, arms relaxed at the sides. Keep the same art style as reference and the backdrop (plain flat neutral light-grey). Clean confident linework, painterly soft shading, muted natural palette.

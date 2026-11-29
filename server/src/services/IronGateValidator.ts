@@ -5,7 +5,7 @@ import {
   processBreakthroughSolve,
   type BreakthroughResult,
 } from '../routes/dialogue-breakthrough-helpers.js';
-import { applyEffects, tryClaimReward } from '../routes/dialogue-helpers.js';
+import { applyEffects, applyRelationshipEffect, tryClaimReward } from '../routes/dialogue-helpers.js';
 import type { Leaf, GuardedLeaf } from '@las-flores/shared';
 
 // ============================================================
@@ -85,7 +85,8 @@ export class IronGateValidator {
     userId: string,
     chunkId: string,
     choiceId: string,
-    leaf: Leaf
+    leaf: Leaf,
+    targetSpeakerId?: string
   ): Promise<ValidationResult> {
     // Requirement 3.3: FREE leaf — allow immediately, no validation needed
     if (leaf.type === 'FREE') {
@@ -99,7 +100,7 @@ export class IronGateValidator {
     // { success: false, error } result for the route handler.
     const guardedLeaf = leaf as GuardedLeaf;
     try {
-      return await IronGateValidator._validateGuardedLeaf(userId, chunkId, choiceId, guardedLeaf);
+      return await IronGateValidator._validateGuardedLeaf(userId, chunkId, choiceId, guardedLeaf, targetSpeakerId);
     } catch (err) {
       if (err instanceof GuardFailureError) {
         return { success: false, error: err.errorCode };
@@ -117,10 +118,12 @@ export class IronGateValidator {
     userId: string,
     chunkId: string,
     choiceId: string,
-    leaf: GuardedLeaf
+    leaf: GuardedLeaf,
+    targetSpeakerId?: string
   ): Promise<ValidationResult> {
     return withOLTPTransaction(async (client: pg.PoolClient) => {
       const result: ValidationResult = { success: true };
+      const effectiveSpeakerId = leaf.target_speaker_id ?? targetSpeakerId;
 
       // Apply choice-level effects BEFORE iterating boundary reasons.
       // This mirrors the intra-chunk processChoice path where choice
@@ -137,7 +140,7 @@ export class IronGateValidator {
       // with the destination-node rewards' `grant_boundary` key.
       if (leaf.choice_effects) {
         const choiceEffectsResult = await IronGateValidator._validateEffects(
-          client, userId, chunkId, choiceId, leaf.choice_effects, 'grant_boundary_choice'
+          client, userId, chunkId, choiceId, leaf.choice_effects, 'grant_boundary_choice', effectiveSpeakerId
         );
         if (!choiceEffectsResult.success) {
           throw new GuardFailureError(choiceEffectsResult.error as ValidationResult['error']);
@@ -147,7 +150,9 @@ export class IronGateValidator {
       }
 
       for (const reason of leaf.reasons) {
-        const failure = await IronGateValidator._applyReason(client, userId, chunkId, choiceId, reason, leaf, result);
+        const failure = await IronGateValidator._applyReason(
+          client, userId, chunkId, choiceId, reason, leaf, result, effectiveSpeakerId
+        );
         if (failure) throw new GuardFailureError(failure.error as ValidationResult['error']);
       }
       return result;
@@ -165,7 +170,8 @@ export class IronGateValidator {
     choiceId: string,
     reason: string,
     leaf: GuardedLeaf,
-    result: ValidationResult
+    result: ValidationResult,
+    targetSpeakerId?: string
   ): Promise<ValidationResult | null> {
     switch (reason) {
       case 'time_block_cost': {
@@ -183,7 +189,7 @@ export class IronGateValidator {
         // already-claimed node rewards stay idempotent, while remaining
         // distinct from the choice-level `grant_boundary_choice` key.
         const effectsResult = await IronGateValidator._validateEffects(
-          client, userId, chunkId, choiceId, leaf.effects
+          client, userId, chunkId, choiceId, leaf.effects, 'grant_boundary', targetSpeakerId
         );
         if (!effectsResult.success) {
           return { success: false, error: effectsResult.error as ValidationResult['error'] };
@@ -280,7 +286,8 @@ export class IronGateValidator {
     chunkId: string,
     choiceId: string,
     effects: GuardedLeaf['effects'] | undefined,
-    claimKeyPrefix: string = 'grant_boundary'
+    claimKeyPrefix: string = 'grant_boundary',
+    targetSpeakerId?: string
   ): Promise<
     | { success: true; applied: Record<string, unknown> }
     | { success: false; error: string }
@@ -294,6 +301,13 @@ export class IronGateValidator {
     // Use the shared effect pipeline so state_set NOW handling and
     // mergeStatsClamped are identical to the dialogue-choice path.
     await applyEffects(client, userId, effects);
+    if (effects.relationship_effect) {
+      const effectiveTarget = effects.relationship_effect.target_character_id ?? targetSpeakerId;
+      await applyRelationshipEffect(client, userId, targetSpeakerId, effects.relationship_effect, true);
+      if (effectiveTarget) {
+        applied['relationship_effect'] = effects.relationship_effect;
+      }
+    }
     if (effects) {
       if (effects.flag_set && Object.keys(effects.flag_set).length > 0) {
         applied['flag_set'] = effects.flag_set;

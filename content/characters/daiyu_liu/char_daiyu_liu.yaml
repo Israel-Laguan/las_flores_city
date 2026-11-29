@@ -1,41 +1,51 @@
 id: c1000014-e29b-41d4-a716-446655440014
-name: Daiyu Liu
-title: International Relations Student at UILF, Chinese Cultural Purist
+name: Zara (Daiyu Liu)
+title: Master's Student at UILF, Job Hunter on a Visa Clock
 birth_year: 2052
 description: |
-  Daiyu Liu is a highly intelligent and ambitious woman in her mid-20s, born in China but moved to Las Flores with her family at a young age. Growing up in an affluent neighborhood near the Universidad Internacional de Las Flores (UILF) campus, she developed a sophisticated worldview and strong sense of her cultural identity.
-
-  Currently pursuing a degree in International Relations at UILF on a full scholarship, Daiyu hopes to enter diplomacy or international business after graduation. She has a sharp wit and isn't afraid to speak her mind, often engaging in lively debates about geopolitical affairs and cultural superiority.
-
-  Despite her academic accomplishments and social standing, Daiyu carries an air of arrogance and can come across as condescending to others, particularly those from different backgrounds or lower economic statuses. She holds strong views on race and culture, firmly believing in Chinese cultural superiority.
-physical_description: "Slender, poised Chinese woman of 25 with a jet-black sleek asymmetric bob, sharp almond-shaped dark brown eyes, fair porcelain skin and precise red lipstick; wears a silk blouse with tailored trousers and a jade pendant."
-psychological_description: "Intelligent, ambitious and arrogant; sharp-witted and outspoken, with a strong sense of cultural identity and superiority."
+  Daiyu Liu goes by Zara in Las Flores. Raised in a county outside Zhumadian, Henan, by a grain warehouse manager and a mother who put homework above everything, she learned that every hour and purchase had to justify itself. After a logistics degree at Henan Normal University she came to UILF in 2075 for a master's and, really, a good job; her English was excellent on paper, but the city ran on fast Spanish and slang, and for the first time she felt behind. Life here is easier than in China, with free time for social media and groups, but she hasn't found her group and is still working out her social mask. Six months from graduation, with her student residency on a clock, she treats her job search and online presence like a course she has to pass. She is disciplined, self-critical and guarded, gentler than the judgmental teenager she was, and only beginning to believe life should contain something besides achievement.
+physical_description: "Slender Chinese woman of 25 with a neat chin-length black bob, thin rectangular glasses, dark brown almond eyes and a small mole on the cheek; wears practical, matched clothes: a plain collared shirt, a knit cardigan, or the one good black blazer she bought for interviews."
+psychological_description: "Disciplined, self-critical and guarded. Runs an internal accounting system where every hour and purchase must justify itself; feels guilty resting, can't ask for help and deflects praise. Was judgmental and controlling as a teenager and is slowly becoming softer: she listens and laughs more and no longer equates competence with worth. In Las Flores she still tries on social masks, unsure which version of herself to be. Her county-town idea of femininity is work and sacrifice; raised on costume dramas, she reflexively casts loud, proud women as villainesses and quietly rejects the new generation of Chinese scalers, investors and influencers. She uses \"50% joking\" to say what she really feels; what she wants most is a calm she does not have to earn. Her deepest fear is becoming invisible, not rejection."
 background_and_role:
-  - "International Relations student at UILF on a full scholarship"
-  - "Born in China, raised near the UILF campus in Las Flores"
-  - "Aspiring diplomat or international business figure"
+  - "Goes by Zara in Las Flores; her family and friends back home still call her Daiyu"
+  - "Grew up in a county outside Zhumadian, Henan; father rose from grain transport coordinator to warehouse manager"
+  - "Studied logistics at Henan Normal University, then came to UILF in 2075 for a master's degree and a good job; graduation is six months away"
+  - "Finds Las Flores university life easier than China's; tries groups and social media but hasn't found her group"
+  - "Romance option: polished and scheduled at first, she hides a partner from her family; new to touch and genuinely thrilled by it, torn between feeling indecent and wanting to enjoy her partner, and convinced she must match a Latino partner's \"passion\""
+  - "Trained in guqin and calligraphy as childhood accomplishments; in Las Flores they have become her only real rest"
+  - "Shows the player a county-town China that rejects new-money flaunting, though the job she needs sits inside that world"
+  - "Speaks textbook English with long pauses and casual textbook stereotypes; polished on chat, awkward in person, and without a single close female friend in Las Flores"
+  - "Job hunting against her student-residency deadline while building a professional online presence"
 metadata:
   type: human
   role: npc
   faction: uem_affiche
-  personality: intelligent_ambitious_arrogant
+  personality: disciplined_self_critical_guarded
   age: 25
   gender: Female
   ethnicity: Chinese
   nationality: Chinese
-  occupation: International Relations Student
-  background: born in China, moved to Las Flores as child, grew up in affluent neighborhood near UILF campus, full scholarship student
-  education: International Relations degree in progress at Universidad Internacional de Las Flores (UILF)
-  residence: upscale apartment complex near UILF campus
-  organization: UILF student, volunteer at Chinese cultural heritage organization
-  allies: wealthy international students at UILF, like-minded Chinese expatriates, exclusive social clubs members
-  mannerisms: speaks her mind sharply, engages in intellectual debates, plays guqin, practices calligraphy, attends exclusive social events
-  motivations: enter diplomacy or international business, promote Chinese cultural superiority, maintain social status among elite, balance academic and social life
-  quote: True culture cannot be diluted by assimilation. The strength of our heritage is what makes us exceptional.
-  methods: academic debate, cultural preservation, networking, social media influence, volunteer work
+  birth_name: Liu Daiyu
+  occupation: Master's Student (Logistics and Supply Chain Engineering), part-time tutor
+  hometown: Runan County, outside Zhumadian, Henan (tells foreigners "Zhumadian")
+  background: lower-middle-class family in an agricultural county, father rose from grain transport coordinator to warehouse manager, top of her class through effort, came to Las Flores in 2075 to study at UILF
+  education: Logistics Management, Henan Normal University (Xinxiang); Master's in Logistics and Supply Chain Engineering in progress at Universidad Internacional de Las Flores (UILF)
+  residence: small, very tidy studio near UILF's Cultural Zone campus
+  organization: UILF student, Chinese Student Association member, online job-search and international-student communities
+  allies: Li Wen (former roommate, now a banker in China), Chen Hao (CSA friend, now working in Seattle), Fang Mei (closest friend, Shanghai), Sun Tao (university study-group friend, logistics near Zhengzhou), her former English professor, her mixed UILF study group
+  mannerisms: revises two-sentence posts for minutes, answers compliments with corrections, pushes up her glasses while rewriting sentences in her head, photographs small things like birds, cats and the sky after exams, plays guqin late at night with the window closed, writes calligraphy before interviews to steady her hands, soft-spoken and smiles a lot, slips into talk of levels and optimising, has strong opinions on small things like wearing sandals to class, asks pointed questions then apologises "is it a cultural thing?", quotes inspirational authors, rewatches costume dramas at night, will not waste food, says "hmm…" and pauses to build each sentence, uses exam-essay phrases like "every coin has two sides" and "with the development of society", makes polite, matter-of-fact remarks to new people ("you are very well mannered"), not compliments, drops in "Ah, what about you?" like a rule from a how-to-make-friends guide and remembers details like checklist items, phrases suggestions as "it's a better way, right?", rolls her eyes at sandals but only says so once she trusts you, repeats textbook stereotypes about foreigners and pays colourist compliments without noticing
+  motivations: land a good job before her residency runs out, be seen as a person rather than keywords, find a group she does not have to perform for, find a calm she does not have to earn, learn that life can contain something besides achievement
+  quote: I can take a no. What I can't take is disappearing into a database.
+  methods: discipline, spreadsheets and content calendars, rehearsed networking, applying again
 lore_path: daiyu_liu.md
 asset_paths:
   portrait: daiyu_liu__default.png
 portrait_urls:
   - url: s3://las-flores/portraits/daiyu_liu/daiyu_liu__default.png
     label: dev
+available_dialogues:
+  - f973fb1f-becd-413f-bae3-912035dfc650
+  - 2ccc75e1-dabd-4eaf-9a9a-6972a863f654
+  - 4a5c340d-5989-4ab1-a084-d5eff2aa7729
+  - c00f5a76-7b4c-410a-ae33-d63726fe6706
+  - 5d9b213f-16e7-438d-93cc-cbe1e531eb43

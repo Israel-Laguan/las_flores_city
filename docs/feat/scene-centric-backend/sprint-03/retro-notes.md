@@ -5,11 +5,12 @@ chosen at the retro.** The holding list below is a set of candidates, not a comm
 
 ## 1. What was cut
 
-- **SC-315** one-way importer (`content/` → `planning.*`). Deferred. The importer is the
-  deepest `server/` integration in the group and `server/` is slated for deletion; re-home it
-  under the `db` package work ([DB-PACKAGE-and-api-migration](../../../issues/DB-PACKAGE-and-api-migration.md)).
-- **SC-318 m-86** clean-checkout CI dry run. Not run. Its `git clean -xfd` also removes ignored
-  files such as `.env`, so it needs an explicit go-ahead.
+- **SC-315** one-way importer (`content/` → `planning.*`). Moved to Sprint 4
+  ([sprint-04.md](../sprint-04.md)). The importer is the deepest `server/` integration in the group
+  and `server/` is slated for deletion; Sprint 4's design places the importer in the new `db` package
+  ([DB-PACKAGE-and-api-migration](../../../issues/DB-PACKAGE-and-api-migration.md)) after opening with spike SC-S14.
+- **SC-318 m-86** was done a different way: in a fresh `git worktree` instead of `git clean -xfd`
+  (which also removes ignored files such as `.env`). It passed at `a5e8719b`; see `EVIDENCE.md`.
 - **SC-314 `upsertMany`** batching and round-trip assertion. Out of scope (SC-406 owns it).
 
 ## 2. What each spike changed
@@ -38,18 +39,21 @@ Sprint-03 met its own definition of done. The milestone is wider:
   proven on Postgres (`scene-compile.e2e.test.ts`). Met.
 - **Equal-priority conflict fails the compile.** Met (SC-304, SC-319).
 - **The revision pointer flips atomically and rolls back.** Not built in Sprint 3. **Update (Sprint 4, T2):** built and proven on Postgres, including a concurrent compare-and-swap race and a fault injected mid-publish (`scene-publish.e2e.test.ts`, `revisionRepository.pg.test.ts`). Met.
-- **A personality pool shared by two characters resolves correctly.** Not built in Sprint 3. **Update (Sprint 4, T3):** met at planning level; runtime serving is SC-M3's first task (pools are not compiled into artifacts yet). Proven on Postgres in `personality-pools.e2e.test.ts`.
+- **A personality pool shared by two characters resolves correctly.** Not built in Sprint 3. **Update (Sprint 4, T3):** met at planning level. **Update (SC-M3 T1):** pools are now compiled into artifacts, published in the same revision, and read by the runtime role (`pool-publish.e2e.test.ts`); serving them over HTTP to a client is not built. Proven on Postgres in `personality-pools.e2e.test.ts`.
 
 ## 5. Holding list (Sprint 4 candidates, not committed)
 
-- Pool artifacts and runtime serving of personality pools: the first SC-M3 task, since the pool
-  criterion is met at planning level only (SC-402 / SC-404 / SC-306 themselves are done; see §4).
-- SC-315: importer, once re-homed under the `db` package.
-- SC-318 m-86: clean-checkout dry run, after an explicit go-ahead for `git clean`.
+- Serving personality pools to a client over HTTP, and the client that stores the revision pin:
+  pool artifacts themselves are built (see §4); the serving path is not.
 - Overlay FK parity: the in-memory overlay double does not model the base-scene foreign key.
   The Postgres suite covers it; a future change to FK behaviour needs both sides updated.
 - A1 (file- vs. DB-canonical content) and A7 (`asset_fallback` consumer), both still open.
 - SC-S7 / SC-S11: commit the remaining spike harnesses, or inline their repro commands.
+- Dev containers do not mount `api/`: the compose file and the Podman notes mount `server/src`,
+  `shared` and `infra`, so a running container uses the `api/` copy baked into the image. Decide
+  whether to mount it like `shared`. Related: the server image did not build at all until
+  `server/Dockerfile` copied and built `api/*` (found by the sprint-03 container check; CI does not
+  build the image).
 
 ## 6. Retro questions
 
