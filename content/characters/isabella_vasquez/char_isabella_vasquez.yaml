@@ -9,6 +9,8 @@ background_and_role:
   - Owner and publisher of The Las Flores Chronicle
   - Society power broker and information broker
   - Inherited the paper from her wealthy father
+available_dialogues:
+  - "aa6b11fd-ef18-43ef-b722-0f74f42b7641"
 metadata:
   type: human
   role: npc

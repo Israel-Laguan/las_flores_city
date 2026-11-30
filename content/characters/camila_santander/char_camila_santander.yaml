@@ -14,6 +14,13 @@ background_and_role:
   - "Owner of a tourism company running mountain, valley, river and beach trips"
   - "Outdoor adventure guide based in Las Flores"
   - "Building an exclusive rural lodge and defending her land from rival hotel developers"
+available_dialogues:
+  - "f1000000-0000-0000-0000-000000000001"
+  - "f1000000-0000-0000-0000-000000000002"
+  - "f1000000-0000-0000-0000-000000000004"
+  - "f1000000-0000-0000-0000-000000000005"
+  - "f1000000-0000-0000-0000-000000000003"
+  - "f1000000-0000-0000-0000-000000000006"
 metadata:
   type: human
   role: npc

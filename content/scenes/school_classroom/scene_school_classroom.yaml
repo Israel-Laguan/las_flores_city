@@ -6,7 +6,8 @@ district_lore: Universidad del Valle
 district_subzone: Universidad del Valle
 mood: neon-lit, tense, surveilled
 available_dialogues:
-  - a0f2b3c4-d5e6-4789-8901-234567890123
+  - "a0f2b3c4-d5e6-4789-8901-234567890123"
+  - "c52349cf-c576-4896-b18c-811af6869904"
 lore_path: school_classroom.md
 asset_paths:
   background: school_classroom__default.png
@@ -22,3 +23,10 @@ background_urls:
   - url: s3://las-flores/backgrounds/school_classroom/school_classroom__day.png
     label: dev
     variant: day
+
+metadata:
+  version: "1.0"
+  npcs:
+    - "c51348ce-c575-4895-b17b-811af6869903"
+    - "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    - "33333333-4444-4555-8666-777777770001"

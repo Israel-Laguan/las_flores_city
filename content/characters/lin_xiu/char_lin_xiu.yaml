@@ -9,6 +9,11 @@ background_and_role:
   - University literature student who writes as an emotional outlet
   - Works in her parents' port business
   - Sister of Lin Mei, proud of her Peranakan heritage
+available_dialogues:
+  - "5a8d9b1c-7f2e-4b3a-9c8d-1e2f3a4b5c6d"
+  - "a0f2b3c4-d5e6-4789-8901-234567890123"
+  - "c9b8a7d6-e5f4-4321-b123-ef6543210987"
+  - "e0f3b4c5-d6e7-4890-8901-234567890222"
 metadata:
   type: human
   role: npc

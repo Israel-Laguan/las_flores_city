@@ -1,7 +1,7 @@
 id: "aa6b11fd-ef18-43ef-b722-0f74f42b7641"
 name: "Isabella Vasquez - Intro"
 description: "First conversation with Isabella Vasquez, owner of The Las Flores Chronicle. She tests usefulness, beauty, and discretion."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567004"
 character_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
 dialogue_scope: "character"
 start_node_id: "07e154ef-8af9-4e1e-9b69-dfefcd64862d"

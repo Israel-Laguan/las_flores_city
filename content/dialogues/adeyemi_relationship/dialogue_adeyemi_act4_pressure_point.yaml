@@ -118,6 +118,8 @@ nodes:
     effects:
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act4_done: true
 
   adeyemi_crane_witnessed:
     id: adeyemi_crane_witnessed
@@ -129,6 +131,8 @@ nodes:
     effects:
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act4_done: true
 
   adeyemi_crane_deflected:
     id: adeyemi_crane_deflected
@@ -140,6 +144,8 @@ nodes:
     effects:
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_act4_done: true
 
 metadata:
   version: "2.0"
@@ -150,3 +156,5 @@ metadata:
     - "act4"
     - "the_crane"
     - "solis"
+  hidden_if:
+    adeyemi_act4_done: true

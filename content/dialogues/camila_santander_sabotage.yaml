@@ -1,7 +1,7 @@
 id: "f1000000-0000-0000-0000-000000000002"
 name: "Camila Santander - Sabotage"
 description: "Camila tasks the player with destroying a developer's security camera, framing it playfully."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "67ecfcff-8da3-41bf-9f76-fc3d4483d28a"
 character_id: "66856547-525f-4d5d-8b3c-6a264134d868"
 dialogue_scope: "character"
 start_node_id: "sabotage_node_1"
@@ -66,6 +66,7 @@ nodes:
     effects:
       flag_set:
         camila_quest_camera_active: true
+        camila_santander_sabotage_done: true
       story_beat: act1_camila_camera_sabotage
 
 metadata:
@@ -75,3 +76,8 @@ metadata:
     - "camila_santander"
     - "sabotage"
     - "camera"
+  required_flags:
+    camila_santander_intro_done: true
+    camila_quest_sabotage_active: true
+  hidden_if:
+    camila_santander_sabotage_done: true

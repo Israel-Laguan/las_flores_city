@@ -8,11 +8,14 @@ description: |
   directions, a polite matter-of-fact remark with a stereotype underneath, and
   the LinkPulse QR code.
 character_id: c1000014-e29b-41d4-a716-446655440014
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567001"
 dialogue_scope: character
 start_node_id: zara_wc_start
 metadata:
   version: "1.0"
   author: "Las Flores Team"
+  hidden_if:
+    zara_wrong_corner_done: true
   tags:
     - zara
     - first_meeting
@@ -415,6 +418,8 @@ nodes:
     type: narrator
     text: "She goes one way and you go the other. At the library door you glance back. She has stopped at the railing, where a small bird is sitting, and watches it a second too long. Then she checks her watch and hurries on. At the career office's dark glass door she practises her smile. It takes three tries before she goes in."
     effects:
+      flag_set:
+        zara_wrong_corner_done: true
       state_set:
         last_zara_encounter_at: NOW
     is_end: true

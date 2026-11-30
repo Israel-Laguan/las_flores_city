@@ -2,6 +2,7 @@ id: df9bd13e-0625-4273-8999-3123d0f7d19d
 name: "Layla Act 2 - Wen & The Date Problem"
 description: "Layla (Arabic-inflected Spanglish, hums) introduces her friend Wen Zhao and struggles with the reality of being a 'girlfriend': she wants dates and public affection, but can't be seen with him — and part of her likes that Wen sees her with him. Wen eggs her on, unaware she's part of the performance. The ritual of their interactions feels safe, but the wanting beneath it is starting to feel real."
 character_id: d9927cf6-cc6c-42d3-b39c-023e6252b453
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: layla_act2_start
 nodes:
@@ -180,6 +181,8 @@ nodes:
       flag_set:
         layla_quiet_dates_agreed: true
         layla_wen_encouraged_bold: true
+        layla_act2_done: true
+        layla_act2_met_wen: true
       state_set:
         layla_act: "2_done"
         last_layla_encounter_at: NOW
@@ -201,6 +204,8 @@ nodes:
     effects:
       flag_set:
         layla_quiet_dates_agreed: true
+        layla_act2_done: true
+        layla_act2_met_wen: true
       state_set:
         layla_act: "2_done"
         last_layla_encounter_at: NOW
@@ -222,6 +227,8 @@ nodes:
     effects:
       flag_set:
         layla_public_affection_struggle: true
+        layla_act2_done: true
+        layla_act2_met_wen: true
       state_set:
         layla_act: "2_done"
         last_layla_encounter_at: NOW
@@ -246,3 +253,5 @@ metadata:
     Only accessible after the late-night phone call (layla_phone_call_received).
     Introduces Wen Zhao and the struggle with dates + public affection.
     Wen acts as instigator, goading Layla toward bolder (riskier) secrecy.
+  hidden_if:
+    layla_act2_done: true

@@ -57,6 +57,7 @@ nodes:
         adeyemi_first_contact_made: true
       state_set:
         last_adeyemi_encounter_at: NOW
+        adeyemi_act: "1_done"
       relationship_effect:
         axes:
           trust: 5
@@ -260,3 +261,5 @@ metadata:
     - "adeyemi"
     - "act1"
     - "first_contact"
+  hidden_if:
+    adeyemi_apartment_visit_complete: true

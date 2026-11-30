@@ -1,7 +1,7 @@
 id: "c1120000-0000-0000-0000-000000000020"
 name: "Ana Villanueva - Midgame Night Market Date"
 description: "A date at the rooftop night market. Ana turns every bite into content. The player has to find a way to make her enjoy the evening without it becoming a post, and without demanding she give up the hustle she is proud of."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567006"
 character_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
 dialogue_scope: "character"
 start_node_id: "c1120000-0000-0000-0000-000000000021"
@@ -49,6 +49,9 @@ nodes:
     text: "Perfect! That's a month of content from one dinner. You're a natural. We should do this every week."
     thought: "(Expression: happy. She had a great day at work. She did not rest, she did not eat anything warm, and she did not notice. This locks out the Lover ending.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_date_done: true
 
   c1120000-0000-0000-0000-000000000023:
     id: "c1120000-0000-0000-0000-000000000023"
@@ -57,6 +60,9 @@ nodes:
     text: "Do not take my phone. You think this is a hobby? Rent is not a hobby. My parents counting coins every month is not a hobby."
     thought: "(Expression: angry. The player has called her ambition frivolous in front of her own mirror. This starts the path toward the Enemy ending.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_date_done: true
 
   c1120000-0000-0000-0000-000000000024:
     id: "c1120000-0000-0000-0000-000000000024"
@@ -163,6 +169,9 @@ nodes:
     text: "Okay. The phone stays face down. Tomorrow I'll review the dessert for my followers. Tonight it isn't for sale."
     thought: "(Expression: tender. She leans her head on the player's shoulder for the first time. Lover path secured. The ring light is still on, and nobody turns it off.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_date_done: true
 
   c1120000-0000-0000-0000-000000000030:
     id: "c1120000-0000-0000-0000-000000000030"
@@ -171,3 +180,13 @@ nodes:
     text: "I'm not promising to log off. But that was the best ninety minutes I've had in a year. Same time next month? Phones in the bag."
     thought: "(Expression: happy. Friend path secured. She has found something she did not know she was shopping for: a place where the numbers stop.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_date_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_villanueva_intro_done: true
+  hidden_if:
+    ana_villanueva_date_done: true

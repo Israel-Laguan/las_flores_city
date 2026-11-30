@@ -70,14 +70,21 @@ nodes:
     effects:
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_receipt_done: true
     
   adeyemi_receipt_end_ignored:
     id: adeyemi_receipt_end_ignored
     type: system
     text: "You put the phone down and go back to sleep. There are no further messages."
     is_end: true
+    effects:
+      flag_set:
+        adeyemi_receipt_done: true
 
 metadata:
   version: "1.0"
   required_flags:
     adeyemi_daniels_story_revealed: true
+  hidden_if:
+    adeyemi_receipt_done: true

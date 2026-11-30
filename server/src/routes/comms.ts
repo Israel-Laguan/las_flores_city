@@ -12,7 +12,7 @@ import { userStateCacheKey } from './player-helpers.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { performStartThreadTransaction, emitStartThreadAnalytics } from './comms-start-helpers.js';
 import { getRelationshipForFilter } from '../database/repositories/RelationshipRepository.js';
-import { snapshotToConditionState } from './dialogue-helpers.js';
+import { snapshotToConditionState, isStoryBeatAllowed } from './dialogue-helpers.js';
 import type {
   SMSMessage,
   SMSThreadPreview,
@@ -22,6 +22,7 @@ import type {
 } from '../../../shared/src/types/sms.js';
 import {
   choicePassesFilters,
+  metadataConditionsPass,
   relationshipPassesFilters,
   type PlayerConditionState,
   type RelationshipStateByTarget,
@@ -228,7 +229,11 @@ export function toDetail(row: ThreadRow, choices: SMSThreadChoice[], isEnd: bool
   };
 }
 
-export async function findDialogueTreeForCharacter(characterId: string) {
+export async function findDialogueTreeForCharacter(
+  characterId: string,
+  userId?: string,
+  currentNodeId?: string | null
+) {
   // M32/M23: the tree node map is externalized to the CDN (content_url);
   // the in-DB `nodes` JSONB column is dropped. We pre-filter by the tree's
   // character FK (the speaking character) and confirm a node's `speaker_id`
@@ -244,14 +249,23 @@ export async function findDialogueTreeForCharacter(characterId: string) {
     name: string;
     start_node_id: string;
     content_url: string | null;
+    metadata: any;
   }>(
-    `SELECT id, name, start_node_id, content_url
+    `SELECT id, name, start_node_id, content_url, metadata
      FROM dialogue_trees dt
      WHERE dt.character_id = $1
         OR (dt.character_id IS NULL AND dt.dialogue_scope IN ('onboarding', 'system'))
      ORDER BY (dt.character_id = $1) DESC, dt.created_at ASC, dt.id ASC`,
     [characterId]
   );
+
+  const candidates: Array<{
+    id: string;
+    name: string;
+    start_node_id: string;
+    metadata: any;
+    nodes: Record<string, any>;
+  }> = [];
 
   for (const row of result.rows) {
     if (!row.content_url) continue;
@@ -261,15 +275,72 @@ export async function findDialogueTreeForCharacter(characterId: string) {
       (n: any) => n && n.speaker_id === characterId
     );
     if (hasSpeaker) {
-      return {
+      candidates.push({
         id: row.id,
         name: row.name,
         start_node_id: row.start_node_id,
+        metadata: row.metadata ?? null,
         nodes,
-      };
+      });
     }
   }
-  return null;
+
+  if (candidates.length === 0) return null;
+
+  // Rule 1: If the thread already has an active cursor, match the tree that
+  // contains that node ID so Act 2+ SMS replies never hit missing-node errors.
+  if (currentNodeId) {
+    const activeMatch = candidates.find((c) => Boolean(c.nodes[currentNodeId]));
+    if (activeMatch) return activeMatch;
+  }
+
+  // Rule 2: Respect tree-level progression gates when resolving a tree for a user.
+  if (userId) {
+    const playerRow = await PlayerStateRepository.getFullState(userId);
+    const storyBeat = playerRow?.story_beat || 'prologue';
+    const playerCondition: PlayerConditionState = playerRow
+      ? {
+          flags: playerRow.flags || {},
+          state: playerRow.state || {},
+          stats: playerRow.stats || {},
+          timeBlocks: playerRow.time_blocks || 0,
+        }
+      : { flags: {}, state: {}, stats: {}, timeBlocks: 0 };
+
+    const relStateByTarget: RelationshipStateByTarget = {};
+    const ensureRelState = async (targetId: string) => {
+      if (!targetId || targetId in relStateByTarget) return;
+      const snap = await getRelationshipForFilter(userId, targetId);
+      relStateByTarget[targetId] = snapshotToConditionState(snap);
+    };
+    await ensureRelState(characterId);
+
+    for (const candidate of candidates) {
+      const metaTargets = [
+        candidate.metadata?.required_relationship?.target_character_id,
+        candidate.metadata?.hidden_if_relationship?.target_character_id,
+      ];
+      for (const metaTarget of metaTargets) {
+        if (metaTarget) await ensureRelState(metaTarget);
+      }
+
+      if (
+        isStoryBeatAllowed(candidate.metadata?.required_story_beat, storyBeat) &&
+        metadataConditionsPass(
+          candidate.metadata,
+          playerCondition,
+          relStateByTarget,
+          characterId
+        )
+      ) {
+        return candidate;
+      }
+    }
+  }
+
+  // Rule 3: Fallback to the first speaker-matching tree for legacy/test callers only;
+  // an authenticated caller whose candidates all failed their gates gets nothing.
+  return userId ? null : candidates[0];
 }
 
 export async function applyChoiceFilters(
@@ -347,7 +418,11 @@ commsRouter.post(
 
       const existing = await loadThread(userId, characterId);
       if (existing) {
-        const tree = await findDialogueTreeForCharacter(characterId);
+        const tree = await findDialogueTreeForCharacter(
+          characterId,
+          userId,
+          existing.current_node_id
+        );
         const node = tree && existing.current_node_id ? tree.nodes[existing.current_node_id] : null;
         const isEnd = !node || node.is_end === true || !node.choices || node.choices.length === 0;
         const choices = node
@@ -356,7 +431,7 @@ commsRouter.post(
         return res.json(ok(toDetail(existing, choices, isEnd)));
       }
 
-      const tree = await findDialogueTreeForCharacter(characterId);
+      const tree = await findDialogueTreeForCharacter(characterId, userId);
       if (!tree) {
         return res.status(404).json(err('no_dialogue_for_character'));
       }
@@ -427,7 +502,11 @@ commsRouter.get(
         return res.status(404).json(err('thread_not_found'));
       }
 
-      const tree = await findDialogueTreeForCharacter(characterId);
+      const tree = await findDialogueTreeForCharacter(
+        characterId,
+        userId,
+        thread.current_node_id
+      );
       const node = tree && thread.current_node_id ? tree.nodes[thread.current_node_id] : null;
       const isEnd = !node || node.is_end === true || !node.choices || node.choices.length === 0;
       const choices = node

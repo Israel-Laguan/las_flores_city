@@ -6,7 +6,15 @@ district_lore: urban_core
 district_subzone: Central City
 background_url: s3://las-flores/backgrounds/la_casa_de_la_musica/la_casa_de_la_musica__default.png
 mood: energetic
-available_dialogues: []
+available_dialogues:
+  - "d7938377-a887-402b-b7ff-e121d8935c7e"
+  - "dac54bc7-f1cf-4026-be82-ba86ea7d927c"
+  - "df9bd13e-0625-4273-8999-3123d0f7d19d"
+  - "d75f1a08-935b-4fa1-a584-df79629df66b"
+  - "e8f4a9c2-5d1e-47b8-9c3d-6ef8e2b7c3d1"
+  - "c3e9808d-f55a-4f93-b8a5-d8b3cf94d809"
+  - "a7f3d02e-c81b-4e9a-b340-e1d9a5cf8b44"
+  - "b2e4f17a-9d3c-4b8e-a125-f3c7e8d09c55"
 metadata:
   type: entertainment
   accessible: true
@@ -27,6 +35,9 @@ metadata:
     - The bass frequencies from the sub-bass cabinets are leaking through the converted warehouse walls into the Central City street. I can measure them at forty-three metres from the building exterior. This is, technically, a noise ordinance violation. The ordinance has been logged fourteen times against this venue. It has never been enforced.
     - The bar counter is running at full capacity. Sliding-scale pricing is still in effect for the house ferments. Someone ordered the synthetic protein-malt without asking the price. Someone else checked before ordering. The venue does not make them feel different about this.
     - The ventilation scrubbers are cycling audibly above the crowd noise as body heat and exhalation push the atmospheric sensors into the yellow range. The scrubbers are working. The crowd is not concerned. This is the correct relationship to have with functional infrastructure.
+  npcs:
+    - "d9927cf6-cc6c-42d3-b39c-023e6252b453"
+    - "d1fc0275-af55-4fe0-8fc2-a36c42c264ae"
 lore_path: la_casa_de_la_musica.md
 asset_paths:
   background: la_casa_de_la_musica__default.png

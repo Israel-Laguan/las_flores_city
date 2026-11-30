@@ -1,7 +1,7 @@
 id: "f0000000-0000-0000-0000-000000000040"
 name: "Camila Reyes - VDM Approach"
 description: "A Van Der Meer corporate fixer intercepts the player while alone, offering a bribe to betray Camila before the upload."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "bd65f55f-3ae3-4f8d-b90c-87e9b854e890"
 character_id: "36375e33-3a5d-4290-891e-09f5530267e7"
 dialogue_scope: "character"
 start_node_id: "f0000000-0000-0000-0000-000000000041"
@@ -65,7 +65,10 @@ nodes:
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "They know? They already know?"
     thought: "(Expression: afraid -> determined. She cycles through panic then snaps into action.)"
-    next_node_id: "f0000000-0000-0000-0000-000000000046"
+    choices:
+      - id: "vdm_45_continue"
+        text: "[Continue]"
+        next_node_id: "f0000000-0000-0000-0000-000000000046"
 
   f0000000-0000-0000-0000-000000000046:
     id: "f0000000-0000-0000-0000-000000000046"
@@ -89,3 +92,7 @@ metadata:
     - "van_der_meer"
     - "betrayal_seed"
     - "act1c"
+  hidden_if:
+    vdm_approach_complete: true
+  required_flags:
+    camila_falsifier_complete: true

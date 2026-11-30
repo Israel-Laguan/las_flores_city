@@ -8,11 +8,16 @@ description: |
   at being unfair to her boyfriend. She apologises without words, with a
   peeled mandarin.
 character_id: c1000014-e29b-41d4-a716-446655440014
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567001"
 dialogue_scope: character
 start_node_id: zara_ct_start
 metadata:
   version: "1.0"
   author: "Las Flores Team"
+  required_flags:
+    zara_last_bus_done: true
+  hidden_if:
+    zara_camera_done: true
   required_relationship:
     status: ROMANTIC
   tags:
@@ -271,6 +276,7 @@ nodes:
     effects:
       flag_set:
         zara_mandarin_apology: true
+        zara_camera_done: true
       state_set:
         last_zara_encounter_at: NOW
     is_end: true

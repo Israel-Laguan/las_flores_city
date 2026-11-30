@@ -26,6 +26,10 @@ metadata:
     axes:
       trust: "gt:0"
 
+  hidden_if:
+    sofia_beat2_done: true
+  required_flags:
+    sofia_beat1_done: true
 nodes:
   node_sofia_contact:
     id: "node_sofia_contact"
@@ -94,6 +98,8 @@ nodes:
         alberto_status: "saved"
         last_sofia_encounter_at: NOW
       story_beat: "beat_sofia_alberto_risk"
+      flag_set:
+        sofia_beat2_done: true
 
   node_sell_out_path:
     id: "node_sell_out_path"
@@ -128,6 +134,8 @@ nodes:
         sofia_status: "disillusioned"
         last_sofia_encounter_at: NOW
       story_beat: "beat_sofia_alberto_risk"
+      flag_set:
+        sofia_beat2_done: true
     conditions:
       alberto_status: "gang_member"
 
@@ -142,3 +150,5 @@ nodes:
         alberto_status: "dead"
         sofia_status: "disillusioned"
       story_beat: "beat_sofia_alberto_risk"
+      flag_set:
+        sofia_beat2_done: true

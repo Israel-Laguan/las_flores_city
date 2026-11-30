@@ -1,6 +1,7 @@
 id: "f1e2d3c4-b5a6-7890-abcd-ef0123456789"
 name: "The Meta-Plot Finale"
 description: "Vance confronts the Handler with the truth about Project Synthesis. The Handler must choose: remain loyal to the corporation, or break free."
+scene_id: "55555555-6666-4777-8888-999999990001"
 start_node_id: "finale_root"
 character_id: "3b2b8000-e29b-41d4-a716-446655440001"
 dialogue_scope: "system"
@@ -82,3 +83,5 @@ metadata:
     - "alignment"
     - "loyalist"
     - "fugitive"
+  required_flags:
+    awakening_complete: true

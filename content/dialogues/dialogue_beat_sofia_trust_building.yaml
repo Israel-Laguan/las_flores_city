@@ -24,6 +24,10 @@ metadata:
     axes:
       trust: "gt:50"
 
+  hidden_if:
+    sofia_beat3_done: true
+  required_flags:
+    sofia_beat2_done: true
 nodes:
   node_food_stand_approach:
     id: "node_food_stand_approach"
@@ -61,6 +65,10 @@ nodes:
         text: "That's in the past. What matters is what you do now."
         next_node_id: "node_neutral_path"
 
+      - id: "choice_pull_away"
+        text: "I shouldn't be asking about this. Sorry to bring it up."
+        next_node_id: "node_pull_away"
+
   node_empathy_path:
     id: "node_empathy_path"
     type: "character"
@@ -87,6 +95,8 @@ nodes:
         axes:
           trust: 10
       story_beat: "beat_sofia_trust_building"
+      flag_set:
+        sofia_beat3_done: true
 
   node_neutral_path:
     id: "node_neutral_path"
@@ -102,6 +112,16 @@ nodes:
         axes:
           trust: 5
       story_beat: "beat_sofia_trust_building"
+      flag_set:
+        sofia_beat3_done: true
+
+  node_pull_away:
+    id: "node_pull_away"
+    type: "character"
+    speaker_id: "c3d4e5f6-a7b8-4012-8def-123456789012"
+    text: "No, it's okay. Not every story has to come out at a food stand. Another time."
+    thought: "She lets you off the hook gently. The door isn't closed; you just didn't walk through it today."
+    is_end: true
 
   node_insufficient_trust:
     id: "node_insufficient_trust"
@@ -112,3 +132,6 @@ nodes:
     conditions:
       axes:
         trust: "lte:50"
+    effects:
+      flag_set:
+        sofia_beat3_done: true

@@ -53,6 +53,8 @@ nodes:
           familiarity: 12
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_nm08_done: true
 
   adeyemi_nm08_buy:
     id: adeyemi_nm08_buy
@@ -67,6 +69,8 @@ nodes:
           familiarity: 5
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_nm08_done: true
 
   adeyemi_nm08_watch:
     id: adeyemi_nm08_watch
@@ -79,6 +83,10 @@ nodes:
           familiarity: 8
       state_set:
         last_adeyemi_encounter_at: NOW
+      flag_set:
+        adeyemi_nm08_done: true
 
 metadata:
   version: "1.0"
+  hidden_if:
+    adeyemi_nm08_done: true

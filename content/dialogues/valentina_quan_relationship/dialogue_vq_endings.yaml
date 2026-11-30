@@ -2,7 +2,7 @@ id: 9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e05
 name: "Valentina Quan - Act 5: Runways"
 description: "Her last night in town before a schedule change. Four endings selected by history: Grounded (she agrees to try staying — requires vq_gave_space, trust gte:40 AND romance gte:25, and never having pushed her away), Departure Gate (warm romance left open-ended; trust gte:15 AND romance gte:15), Runway Friends (honest and kind, always available), and Shut Out (if she was pushed, she transfers to an international route). A pacing fallback (branch_pacing) appears when her daily vibe is too raw."
 character_id: 670eea6f-3983-4d5a-8195-b08be6c81661
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "f007b9f2-7e50-48ee-9133-4ba2cb27af12"
 dialogue_scope: character
 start_node_id: vq_endings_start
 

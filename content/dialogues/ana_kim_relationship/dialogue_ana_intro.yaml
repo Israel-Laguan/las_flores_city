@@ -1,7 +1,7 @@
 id: "c1110000-0000-0000-0000-000000000001"
 name: "Ana Kim - Intro"
 description: "Organic introductory encounter with Ana in the university library. The player must choose the analytical response to trigger her interest."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567008"
 character_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
 dialogue_scope: "character"
 start_node_id: "c1110000-0000-0000-0000-000000000002"
@@ -27,6 +27,9 @@ nodes:
     text: "Down the hall, take a left. They close in twenty minutes."
     thought: "(Expression: default. She dismisses the player immediately, returning her focus to the screen.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_intro_done: true
 
   c1110000-0000-0000-0000-000000000003:
     id: "c1110000-0000-0000-0000-000000000003"
@@ -57,6 +60,9 @@ nodes:
     text: "I'm sure the mayor's office will issue a very sternly worded statement. If you'll excuse me, I really need to finish this reading."
     thought: "(Expression: default. She writes the player off as dangerously naive. Amateurs who want to be heroes get themselves killed.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_intro_done: true
 
   c1110000-0000-0000-0000-000000000006:
     id: "c1110000-0000-0000-0000-000000000006"
@@ -65,6 +71,9 @@ nodes:
     text: "Right. Excuse me, I need to get back to my work."
     thought: "(Expression: default. She writes the player off as apathetic and useless. She turns up the volume on her earbud to end the conversation.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_intro_done: true
 
   c1110000-0000-0000-0000-000000000007:
     id: "c1110000-0000-0000-0000-000000000007"
@@ -106,3 +115,11 @@ nodes:
     text: "Proof. Names. The actual architecture of who runs what in Las Flores, stripped of the PR. I build cases. You're going to help me finish one. Bring me the drives, and I'll share what I find."
     thought: "(Expression: default. She opens her laptop again, slipping back into her cover identity. The deal is struck.)"
     is_end: true
+    effects:
+      flag_set:
+        ana_intro_done: true
+
+metadata:
+  version: "1.0"
+  hidden_if:
+    ana_intro_done: true

@@ -31,6 +31,8 @@ nodes:
       state_set:
         awakening_path: "understood"
       story_beat: act1_awakening
+      flag_set:
+        awakening_complete: true
 
   7a1b8c0d-e2f3-4a5b-ac7d-8e9f0a1b2c3d:
     id: "7a1b8c0d-e2f3-4a5b-ac7d-8e9f0a1b2c3d"
@@ -43,6 +45,8 @@ nodes:
       state_set:
         awakening_path: "confused"
       story_beat: act1_awakening
+      flag_set:
+        awakening_complete: true
 metadata:
   version: "1.0"
   author: "Las Flores Team"
@@ -52,3 +56,5 @@ metadata:
     - "onboarding"
     - "new_player"
     - "handler"
+  hidden_if:
+    awakening_complete: true

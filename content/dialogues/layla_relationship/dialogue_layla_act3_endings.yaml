@@ -2,6 +2,7 @@ id: e8f4a9c2-5d1e-47b8-9c3d-6ef8e2b7c3d1
 name: "Layla Act 3 - Endings: The Experiment Concludes"
 description: "Act 3 endings for Layla's arc. Four possible resolutions: (1) Lovers - they discover how to continue being lovers as Layla embraces real romantic closeness; (2) Friends - they remain friends as Layla steps back from the emotional complexity; (3) Breakup - the experiment fails, Layla cannot reconcile performance with real feeling; (4) Stagnant - they never advance, stuck in awkward interactions as Layla overstepped but was never serious."
 character_id: d9927cf6-cc6c-42d3-b39c-023e6252b453
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: layla_act3_branch
 
@@ -106,12 +107,17 @@ nodes:
   layla_act3_loyalty_check:
     id: layla_act3_loyalty_check
     type: system
-    text: ""
+    text: "She takes a slow breath, looking at you without her usual guard."
     effects:
+      state_set:
+        last_layla_encounter_at: NOW
       relationship_effect:
         axes:
           visibility: 5
-    next_node_id: layla_ending_lovers_start
+    choices:
+      - id: layla_act3_loyalty_continue
+        text: "[Continue]"
+        next_node_id: layla_ending_lovers_start
 
   layla_ending_lovers_start:
     id: layla_ending_lovers_start
@@ -202,12 +208,17 @@ nodes:
   layla_act3_friendship_check:
     id: layla_act3_friendship_check
     type: system
-    text: ""
+    text: "She exhales quietly, the tension in her shoulders easing into something steadier."
     effects:
+      state_set:
+        last_layla_encounter_at: NOW
       relationship_effect:
         axes:
           visibility: 5
-    next_node_id: layla_ending_friends_start
+    choices:
+      - id: layla_act3_friendship_continue
+        text: "[Continue]"
+        next_node_id: layla_ending_friends_start
 
   layla_ending_friends_start:
     id: layla_ending_friends_start
@@ -295,12 +306,17 @@ nodes:
   layla_act3_breakup_check:
     id: layla_act3_breakup_check
     type: system
-    text: ""
+    text: "She pulls her hand back, her expression closing like a shutter."
     effects:
+      state_set:
+        last_layla_encounter_at: NOW
       relationship_effect:
         axes:
           visibility: 5
-    next_node_id: layla_ending_breakup_start
+    choices:
+      - id: layla_act3_breakup_continue
+        text: "[Continue]"
+        next_node_id: layla_ending_breakup_start
 
   layla_ending_breakup_start:
     id: layla_ending_breakup_start
@@ -388,12 +404,17 @@ nodes:
   layla_act3_stagnant_check:
     id: layla_act3_stagnant_check
     type: system
-    text: ""
+    text: "An awkward silence settles between you, neither of you quite able to bridge it."
     effects:
+      state_set:
+        last_layla_encounter_at: NOW
       relationship_effect:
         axes:
           visibility: 5
-    next_node_id: layla_ending_stagnant_start
+    choices:
+      - id: layla_act3_stagnant_continue
+        text: "[Continue]"
+        next_node_id: layla_ending_stagnant_start
 
   layla_ending_stagnant_start:
     id: layla_ending_stagnant_start
@@ -501,3 +522,5 @@ metadata:
     - Can she handle the emotional weight if she can't? (Friends)
     - Does the experiment collapse under its own contradictions? (Breakup)
     - Does she never actually commit to the experiment at all? (Stagnant)
+  hidden_if:
+    layla_relationship_resolved: true

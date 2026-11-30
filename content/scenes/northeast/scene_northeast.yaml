@@ -5,12 +5,17 @@ district: Northeast
 district_lore: northeast
 district_subzone: Northeast
 mood: transitional
-available_dialogues: []
+available_dialogues:
+  - "c1120000-0000-0000-0000-000000000001"
+  - "c1120000-0000-0000-0000-000000000020"
+  - "c1120000-0000-0000-0000-000000000040"
 metadata:
   idle_thoughts:
     - Construction equipment dominates the skyline. Development permits are flowing.
     - Old and new architecture clash at every corner. The aesthetic is chaotic but alive.
     - Property values are rising. Displacement pressure is building beneath the surface.
+  npcs:
+    - "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
 lore_path: northeast.md
 asset_paths:
   background: northeast__default.png

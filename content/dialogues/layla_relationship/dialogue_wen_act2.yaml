@@ -9,6 +9,7 @@ description: |
   here. NSFW content is implied and cut-away — the scene ends at the moment,
   the aftermath is shown.
 character_id: d1fc0275-af55-4fe0-8fc2-a36c42c264ae
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: wen_act2_start
 
@@ -294,9 +295,12 @@ nodes:
   wen_act2_nsfw_cutaway:
     id: wen_act2_nsfw_cutaway
     type: system
-    text: ""
+    text: "[The scene cuts. A quiet room somewhere — a friend's empty apartment, the dim warmth of it. Disarranged clothing on a chair. The distant sound of the city through a cracked window. Time passes. The city dims slightly and comes back. When the scene returns, it is later. Much later.]"
     thought: "[The scene cuts. A quiet room somewhere — a friend's empty apartment, the dim warmth of it. Disarranged clothing on a chair. The distant sound of the city through a cracked window. Time passes. The city dims slightly and comes back.]\n\n[When the scene returns, it is later. Much later.]"
-    next_node_id: wen_act2_aftermath
+    choices:
+      - id: wen_act2_nsfw_cutaway_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_aftermath
 
   wen_act2_aftermath:
     id: wen_act2_aftermath
@@ -369,7 +373,10 @@ nodes:
     thought: "The performance is back. She's grateful he didn't ask, because she would have had to answer. She stands up, smooths her top, checks her phone. The Wen who sat quietly for three seconds is already being edited out of the footage. She doesn't know he saw her."
     visual:
       expression: smirk
-    next_node_id: wen_act2_costume_pivot
+    choices:
+      - id: wen_act2_aftermath_cool_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_costume_pivot
 
   wen_act2_post_tender:
     id: wen_act2_post_tender
@@ -379,7 +386,10 @@ nodes:
     thought: "She leans back slightly, not quite against him but near enough. She doesn't know what to call this, so she doesn't call it anything. It's the most comfortable she's been in years and she doesn't have a script for it. She files it under 'good scene' to avoid naming it correctly."
     visual:
       expression: tender
-    next_node_id: wen_act2_costume_pivot
+    choices:
+      - id: wen_act2_post_tender_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_costume_pivot
 
   wen_act2_post_confronted:
     id: wen_act2_post_confronted
@@ -389,7 +399,10 @@ nodes:
     thought: "Her voice is harder, but she doesn't move away. The denial is automatic, defensive. But she's sitting completely still, which she never does, and her jaw is working like she's holding something back. He's right. She knows he's right. She can't say it yet."
     visual:
       expression: afraid
-    next_node_id: wen_act2_costume_pivot
+    choices:
+      - id: wen_act2_post_confronted_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_costume_pivot
 
   # ============================================
   # DARE REFUSED — She Cools
@@ -404,6 +417,8 @@ nodes:
       expression: calculating
     is_end: true
     effects:
+      flag_set:
+        wen_act2_done: true
       state_set:
         wen_act: "2_done_refused"
         last_wen_encounter_at: NOW
@@ -414,9 +429,12 @@ nodes:
   wen_act2_costume_pivot:
     id: wen_act2_costume_pivot
     type: system
-    text: ""
+    text: "[Later — a different day. The player spots Wen crossing toward the university gate, clearly on her way home. She's mid-transition: the cropped top has been swapped for a loose covered blouse, the confident posture straightening into something careful. She doesn't see the player yet.]"
     thought: "[Later — a different day. The player spots Wen crossing toward the university gate, clearly on her way home. She's mid-transition: the cropped top has been swapped for a loose covered blouse, the confident posture straightening into something careful. She doesn't see the player yet.]"
-    next_node_id: wen_act2_costume_reveal
+    choices:
+      - id: wen_act2_costume_pivot_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_costume_reveal
 
   wen_act2_costume_reveal:
     id: wen_act2_costume_reveal
@@ -455,7 +473,10 @@ nodes:
     thought: "The relief is visible and she immediately resents the relief. He's being kind, which means she owes him something, and she doesn't know how to be owed. She shifts the bag on her shoulder and looks away, already calculating how to reclaim control of the scene."
     visual:
       expression: afraid
-    next_node_id: wen_act2_layla_seed
+    choices:
+      - id: wen_act2_costume_defused_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_layla_seed
 
   wen_act2_costume_confronted:
     id: wen_act2_costume_confronted
@@ -465,7 +486,10 @@ nodes:
     thought: "The lie is reflexive and completely transparent. She knows it and he knows it. But she's angry enough that she doesn't care — the anger is the performance now, covering the humiliation, covering the fear of being seen. She's never let anyone see the transition before."
     visual:
       expression: angry
-    next_node_id: wen_act2_layla_seed
+    choices:
+      - id: wen_act2_costume_confronted_continue
+        text: "[Continue]"
+        next_node_id: wen_act2_layla_seed
 
   # ============================================
   # LAYLA MANIPULATION SEED
@@ -522,3 +546,5 @@ metadata:
       wen_post_intimate_honest → required for Lover ending
       wen_post_intimate_cool → required for Tragic ending
       wen_layla_manipulation_seed → confrontable in Act 3, required for Enemy ending
+  hidden_if:
+    wen_act2_done: true

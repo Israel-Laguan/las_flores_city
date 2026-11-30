@@ -120,6 +120,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_phone_call_declined: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           tension: 10
@@ -264,6 +265,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: false
         adeyemi_vulnerability_rejected: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           tension: 20
@@ -388,6 +390,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_daniels_story_revealed: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 20
@@ -444,6 +447,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_daniels_story_heard: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           trust: 8
@@ -559,6 +563,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_shared_anger: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 12
@@ -613,6 +618,7 @@ nodes:
         adeyemi_vulnerability_shared: true
         adeyemi_daniels_story_revealed: true
         adeyemi_partnership_implied: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 25
@@ -633,6 +639,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_vulnerability_shared: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 15
@@ -653,6 +660,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_daniels_notes_meeting_set: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 30
@@ -675,6 +683,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_daniels_notes_offered: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 12
@@ -725,6 +734,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_vulnerability_shared: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 15
@@ -745,6 +755,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_partnership_forged: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 35
@@ -767,6 +778,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_partnership_considering: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 18
@@ -787,6 +799,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_warning_serious_danger: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 15
@@ -807,6 +820,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_vulnerability_shared: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           trust: 5
@@ -826,6 +840,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_partnership_implied: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 22
@@ -847,6 +862,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_shared_senator_chen_theory: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 20
@@ -867,6 +883,7 @@ nodes:
     effects:
       flag_set:
         adeyemi_vulnerability_shared: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 20
@@ -887,6 +904,7 @@ nodes:
       flag_set:
         adeyemi_vulnerability_shared: true
         adeyemi_logic_challenged: true
+        adeyemi_act3_phone_done: true
       relationship_effect:
         axes:
           familiarity: 12
@@ -907,6 +925,7 @@ metadata:
       trust: "gte:20"
   hidden_if:
     adeyemi_publicly_denounced: true
+    adeyemi_act3_phone_done: true
   tags:
     - "adeyemi"
     - "relationship_building"

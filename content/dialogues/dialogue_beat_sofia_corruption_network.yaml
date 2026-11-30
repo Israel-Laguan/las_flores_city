@@ -25,6 +25,10 @@ metadata:
     axes:
       trust: "gt:0"
 
+  hidden_if:
+    sofia_beat4_done: true
+  required_flags:
+    sofia_beat3_done: true
 nodes:
   node_sofia_discovery:
     id: "node_sofia_discovery"
@@ -71,6 +75,8 @@ nodes:
       state_set:
         last_sofia_encounter_at: NOW
       story_beat: "beat_sofia_corruption_network"
+      flag_set:
+        sofia_beat4_done: true
 
   node_mercenary_path:
     id: "node_mercenary_path"
@@ -103,3 +109,5 @@ nodes:
         last_sofia_encounter_at: NOW
         sofia_status: "disillusioned"
       story_beat: "beat_sofia_corruption_network"
+      flag_set:
+        sofia_beat4_done: true

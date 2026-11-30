@@ -8,6 +8,7 @@ description: |
   easy". The joking "course" and "50% joking" open the door to what she really
   wants: a calm she doesn't have to earn.
 character_id: c1000014-e29b-41d4-a716-446655440014
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567001"
 dialogue_scope: character
 start_node_id: zara_ns_start
 metadata:
@@ -15,6 +16,8 @@ metadata:
   author: "Las Flores Team"
   required_flags:
     zara_linkpulse_connected: true
+  hidden_if:
+    zara_night_shift_done: true
   tags:
     - zara
     - phone_call
@@ -311,6 +314,12 @@ nodes:
         required_relationship:
           axes:
             familiarity: "gte:6"
+        effects:
+          state_set:
+            last_zara_encounter_at: NOW
+          relationship_effect:
+            romance: 5
+            status: ROMANTIC
       - id: ns_wait_shallow
         text: "[Wait]"
         next_node_id: zara_ns_other_half_short
@@ -442,6 +451,10 @@ nodes:
     text: "00:52. LinkPulse: Zara Liu replied in Job Search Las Flores (7 replies)."
     thought: "She did not wait for tomorrow."
     effects:
+      flag_set:
+        zara_night_shift_done: true
       state_set:
         last_zara_encounter_at: NOW
+      relationship_effect:
+        status: ROMANTIC
     is_end: true

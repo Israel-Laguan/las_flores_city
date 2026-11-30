@@ -13,6 +13,10 @@ background_and_role:
   - "Worked alongside Adeyemi's undercover investigator Ken in the building's vacant apartment (the fiancé cover was the unnamed police investigator's, not hers)"
   - "Stepped back from fieldwork after the City Hall archive break-in injuries; kept supplying information and contacts"
   - "Ran Ken as an informant, uncovered his double role and double-crossed him; distributed the evidence to the press through Lina Kim"
+available_dialogues:
+  - "c1110000-0000-0000-0000-000000000001"
+  - "c1110000-0000-0000-0000-000000000020"
+  - "c1110000-0000-0000-0000-000000000030"
 metadata:
   type: human
   role: npc

@@ -138,6 +138,7 @@ nodes:
     id: "explore_prompt"
     type: "narrator"
     text: "The Handler turns to leave, then pauses. \"One more thing. The cafe is a good place to start. Marco, the barista, is... friendly. Use the Travel menu to move between locations.\"\n\nShe disappears down the hallway."
+    is_end: true
     effects:
       flag_set:
         tutorial_welcome_complete: true

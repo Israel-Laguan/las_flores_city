@@ -9,6 +9,8 @@ background_and_role:
   - Eldest child of the Garcia family; fell into the poisoned river as a child
   - Lives with chronic respiratory problems
   - Struggling artist and writer
+available_dialogues:
+  - "b8f5a111-e29b-41d4-a716-446655440001"
 metadata:
   type: human
   role: npc

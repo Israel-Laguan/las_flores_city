@@ -2,6 +2,7 @@ id: d7938377-a887-402b-b7ff-e121d8935c7e
 name: "Layla Act 1 - First Contact"
 description: "First meeting at university. Layla performs her 'confident liberated woman' persona (Arabic-inflected Spanglish, hums, trailing off) and flirts back when the player is flirty. She uses the interaction as a scripted experiment, not asking personal questions, keeping it surface-level and ritualistic. Becoming 'girlfriend' is offered as a role to try on, but she already worries about secrecy and doesn't consider long-term."
 character_id: d9927cf6-cc6c-42d3-b39c-023e6252b453
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: layla_act1_start
 nodes:
@@ -259,3 +260,5 @@ metadata:
     - "act1"
     - "first_contact"
     - "accent"
+  hidden_if:
+    layla_first_contact_made: true

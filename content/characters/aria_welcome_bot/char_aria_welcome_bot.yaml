@@ -8,6 +8,8 @@ psychological_description: "Helpful and friendly, slightly too eager to please."
 background_and_role:
   - "Official AI welcome interface for new arrivals in Las Flores"
   - "Guides newcomers through initial dialogue"
+available_dialogues:
+  - "123e4567-e89b-12d3-a456-426614174002"
 metadata:
   type: ai
   role: guide

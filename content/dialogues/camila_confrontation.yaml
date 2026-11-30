@@ -1,7 +1,7 @@
 id: "f0000000-0000-0000-0000-000000000060"
 name: "Camila Reyes - The Confrontation"
 description: "Camila fails to introduce the player by name to her peers. If the player calls it out, the key emotional reckoning of her storyline unfolds."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "bd65f55f-3ae3-4f8d-b90c-87e9b854e890"
 character_id: "36375e33-3a5d-4290-891e-09f5530267e7"
 dialogue_scope: "character"
 start_node_id: "f0000000-0000-0000-0000-000000000061"
@@ -10,7 +10,10 @@ nodes:
     id: "f0000000-0000-0000-0000-000000000061"
     type: "narrator"
     text: "[Camila's Peer]: Camila! Who's this?"
-    next_node_id: "f0000000-0000-0000-0000-000000000062"
+    choices:
+      - id: "confront_open"
+        text: "[Continue]"
+        next_node_id: "f0000000-0000-0000-0000-000000000062"
 
   f0000000-0000-0000-0000-000000000062:
     id: "f0000000-0000-0000-0000-000000000062"
@@ -127,3 +130,7 @@ metadata:
     - "confrontation"
     - "act2b"
     - "romance_gate"
+  hidden_if:
+    camila_confrontation_complete: true
+  required_flags:
+    camila_upload_complete: true

@@ -1,11 +1,49 @@
 id: "f0000000-0000-0000-0000-000000000010"
 name: "Camila Reyes - Endings"
 description: "The five possible resolution scenes for Camila's storyline."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "bd65f55f-3ae3-4f8d-b90c-87e9b854e890"
 character_id: "36375e33-3a5d-4290-891e-09f5530267e7"
 dialogue_scope: "character"
-start_node_id: "lover_ending_node_1"
+start_node_id: "camila_ending_hub"
 nodes:
+  camila_ending_hub:
+    id: "camila_ending_hub"
+    type: "choice"
+    speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+    text: "After everything with Van Der Meer, Camila waits for your final word."
+    choices:
+      - id: "trigger_lover"
+        text: "[Lover Ending: The Mended Bond]"
+        next_node_id: "lover_ending_node_1"
+        required_flags:
+          camila_upload_success: true
+          camila_lover_path_unlocked: true
+        required_relationship:
+          romance: "gte:5"
+          friendship: "gte:8"
+      - id: "trigger_friend"
+        text: "[Friend Ending: The Academic Ally]"
+        next_node_id: "friend_ending_node_1"
+        required_flags:
+          camila_upload_success: true
+      - id: "trigger_ex"
+        text: "[Ex Ending: The Cynical Betrayal]"
+        next_node_id: "ex_ending_node_1"
+        required_flags:
+          camila_upload_betrayed: true
+        required_relationship:
+          friendship: "gte:3"
+      - id: "trigger_enemy"
+        text: "[Enemy Ending: The Radicalization]"
+        next_node_id: "enemy_ending_node_1"
+        required_flags:
+          camila_upload_betrayed: true
+        hidden_if_relationship:
+          friendship: "gte:3"
+      - id: "trigger_distant"
+        text: "[Continue]"
+        next_node_id: "distant_ending_node_1"
+
   # ---------------------------------------------------------
   # 1. LOVER ENDING (The Mended Bond)
   # ---------------------------------------------------------
@@ -142,3 +180,7 @@ metadata:
   tags:
     - "camila_reyes"
     - "endings"
+  hidden_if:
+    camila_story_complete: true
+  required_flags:
+    camila_confrontation_complete: true

@@ -2,6 +2,7 @@ id: d75f1a08-935b-4fa1-a584-df79629df66b
 name: "Wen - Intermediary for Layla"
 description: "Wen Zhao acts as Layla's intermediary: she messages/meets the player to relay Layla's feelings, vouch for her, and push the player to be bolder and more decisive with Layla, who is too sheltered to ask for what she wants. Unbeknownst to Wen, Layla sometimes uses these interactions to make Wen jealous, creating a subtle tension beneath the surface."
 character_id: d1fc0275-af55-4fe0-8fc2-a36c42c264ae
+scene_id: "a684d395-7778-4941-90b2-fce1b3265695"
 dialogue_scope: character
 start_node_id: wen_intermediary_start
 nodes:
@@ -126,6 +127,7 @@ nodes:
       flag_set:
         wen_intermediary_brokered: true
         layla_wen_intermediary_used: true
+        wen_intermediary_done: true
       state_set:
         last_layla_encounter_at: NOW
         last_wen_encounter_at: NOW
@@ -147,6 +149,7 @@ nodes:
     effects:
       flag_set:
         wen_intermediary_warned: true
+        wen_intermediary_done: true
       state_set:
         last_wen_encounter_at: NOW
       relationship_effect:
@@ -168,3 +171,5 @@ metadata:
     Only accessible after Layla's Act 2 (layla_act2_met_wen). Wen acts as
     Layla's intermediary, relaying her feelings and pushing the player to be
     bolder. Sets layla_wen_intermediary_used for cross-reference.
+  hidden_if:
+    wen_intermediary_done: true

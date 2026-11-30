@@ -1,7 +1,7 @@
 id: "f1000000-0000-0000-0000-000000000005"
 name: "Camila Santander - The Spree"
 description: "A night of vandalism and legal trickery against the developers, during which Camila reveals more of her misanthropy."
-scene_id: "00000000-0000-0000-0000-000000000000"
+scene_id: "67ecfcff-8da3-41bf-9f76-fc3d4483d28a"
 character_id: "66856547-525f-4d5d-8b3c-6a264134d868"
 dialogue_scope: "character"
 start_node_id: "spree_node_1"
@@ -102,6 +102,8 @@ nodes:
     is_end: true
     effects:
       story_beat: act2_camila_spree_complete
+      flag_set:
+        camila_santander_spree_done: true
 
   spree_node_5_soft:
     id: "spree_node_5_soft"
@@ -112,6 +114,8 @@ nodes:
     is_end: true
     effects:
       story_beat: act2_camila_spree_complete
+      flag_set:
+        camila_santander_spree_done: true
 
   spree_node_5_hard:
     id: "spree_node_5_hard"
@@ -122,6 +126,8 @@ nodes:
     is_end: true
     effects:
       story_beat: act2_camila_spree_complete
+      flag_set:
+        camila_santander_spree_done: true
 
 metadata:
   version: "1.0"
@@ -130,3 +136,7 @@ metadata:
     - "camila_santander"
     - "vandalism"
     - "spree"
+  required_flags:
+    camila_santander_hangout_done: true
+  hidden_if:
+    camila_santander_spree_done: true
