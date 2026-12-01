@@ -1,0 +1,120 @@
+id: "c1110000-0000-0000-0000-000000000025"
+name: "Ana Kim - Act 3: Scrubbing the Tracks"
+description: "Corporate legal teams close in on Ana's proxy servers. She tries to cut the player loose 'for their own safety,' testing whether her detachment holds under real pressure."
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567008"
+character_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+dialogue_scope: "character"
+start_node_id: "ana_friction_1"
+
+nodes:
+  ana_friction_1:
+    id: "ana_friction_1"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "Corporate compliance just served a subpoena on my university lab's relay. They don't have my real name yet, which means they're fishing. You need to wipe our thread and stay out of Southeast for a week."
+    thought: "(She's packing a go-bag with calm, practiced speed—already trying to erase me from the blast radius.)"
+    visual:
+      expression: "calculating"
+      position: "right"
+      mood: "tense"
+      transition: "fade"
+    choices:
+      - id: "friction_refuse"
+        text: "I'm not disappearing so you can take the hit alone. We finish the dump together."
+        next_node_id: "ana_friction_2"
+        time_block_cost:
+          amount: 2
+          description: "Standing ground with Ana Kim"
+        effects:
+          relationship_effect:
+            friendship: 5
+            axes:
+              trust: 6
+              tension: 4
+          state_set:
+            last_ana_encounter_at: NOW
+      - id: "friction_step_back"
+        text: "If they're fishing, I'll lay low until you signal clear."
+        next_node_id: "ana_friction_3"
+        time_block_cost:
+          amount: 2
+          description: "Coordinating cover with Ana Kim"
+        effects:
+          relationship_effect:
+            friendship: 2
+            axes:
+              alignment: 3
+          state_set:
+            last_ana_encounter_at: NOW
+
+  ana_friction_2:
+    id: "ana_friction_2"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "You don't get it—this isn't noble. When things get loud, people look for someone to trade. I'm giving you an exit before you become my collateral."
+    thought: "(Her voice cracks just enough to give away what she's actually afraid of.)"
+    visual:
+      expression: "angry"
+    choices:
+      - id: "friction_call_out"
+        text: "You're not protecting me, Ana. You're trying to leave before I can."
+        next_node_id: "ana_friction_4"
+        required_relationship:
+          friendship: "gte:15"
+        effects:
+          relationship_effect:
+            romance: 2
+            axes:
+              trust: 8
+              tension: 5
+          state_set:
+            last_ana_encounter_at: NOW
+      - id: "friction_steady"
+        text: "I'm not trading anyone. Let's mirror the files and split the risk."
+        next_node_id: "ana_friction_5"
+
+  ana_friction_3:
+    id: "ana_friction_3"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "Good. Keep your head down. When the arrests drop, I'll reach out."
+    thought: "(She zips the bag. Clean, distant, and exactly how she prefers it.)"
+    visual:
+      expression: "default"
+    is_end: true
+    effects:
+      flag_set:
+        ana_act3_friction_done: true
+
+  ana_friction_4:
+    id: "ana_friction_4"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "...Shut up. Just—give me your drive. If we're mirroring the release, we do it from two nodes at once."
+    thought: "(She doesn't argue. She hands me the cable instead.)"
+    visual:
+      expression: "vulnerable"
+    is_end: true
+    effects:
+      flag_set:
+        ana_act3_friction_done: true
+
+  ana_friction_5:
+    id: "ana_friction_5"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "Two nodes, staggered timestamps. Fine. Don't make me regret trusting your timing."
+    thought: "(Not warmth—an alliance forged under pressure.)"
+    visual:
+      expression: "determined"
+    is_end: true
+    effects:
+      flag_set:
+        ana_act3_friction_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_tacos_done: true
+  hidden_if:
+    ana_act3_friction_done: true

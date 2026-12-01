@@ -9,6 +9,10 @@ nodes:
     id: adeyemi_nm08_start
     type: system
     text: "Adeyemi wants something from a vending machine. The machine takes his money, clunks, and delivers nothing. He presses the button again. Nothing. He presses it a third time with a slightly different amount of pressure. Nothing."
+    visual:
+      expression: calculating
+      position: right
+      transition: fade
     choices:
       - id: watch_him
         text: "Watch him."
@@ -20,6 +24,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Give it back."
     thought: "He speaks to the machine quietly, with complete sincerity. The machine does not give it back."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: kick_machine
         text: "[Kick the machine]"
@@ -35,6 +42,9 @@ nodes:
     id: adeyemi_nm08_kick
     type: system
     text: "You kick the machine. It dispenses the snack."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: continue_kick
         text: "Continue."
@@ -46,6 +56,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Thank you."
     thought: "He looks at you. At the snack. At you. He means it."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:
@@ -62,6 +75,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "That's not the point."
     thought: "He presses the button one more time. Walks away."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:
@@ -76,6 +92,9 @@ nodes:
     id: adeyemi_nm08_watch
     type: system
     text: "He eventually walks away without the snack or his money, with the dignity of a man who will never speak of this again."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:

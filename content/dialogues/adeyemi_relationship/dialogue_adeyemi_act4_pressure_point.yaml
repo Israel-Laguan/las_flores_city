@@ -10,6 +10,10 @@ nodes:
     type: system
     text: "The industrial crane yard is dead quiet at this hour. You told Adeyemi to meet you here. He steps out from the shadows of a container, hands visible but tense."
     thought: "We're completely exposed."
+    visual:
+      expression: vulnerable
+      position: right
+      transition: fade
     choices:
       - id: approach_adeyemi
         text: "I got the Meridian file."
@@ -24,6 +28,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "You shouldn't have brought it here. Vega knows we're looking. We need to—"
     thought: "He stops. His eyes dart to the catwalk above me."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: look_up
         text: "[Look behind you]"
@@ -33,6 +40,9 @@ nodes:
     id: adeyemi_crane_solis_arrives
     type: system
     text: "Councilwoman Petra Solis descends the metal stairs. She is flanked by two private security contractors. She smiles warmly at you."
+    visual:
+      expression: happy
+      position: right
     choices:
       - id: react_solis
         text: "Petra? What are you doing here?"
@@ -44,6 +54,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000004
     text: "Collecting our hard work. You've done brilliantly, getting him to trust you. I'll take the file now."
     thought: "Adeyemi freezes. The betrayal hits him like a physical blow. He looks at me, calculating."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: defend_self
         text: "Adeyemi, it's a lie. I didn't set you up."
@@ -57,6 +70,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Did you tell her where we were meeting?"
+    visual:
+      expression: default
+      position: right
     choices:
       - id: admit_truth
         text: "Yes, but—"
@@ -69,6 +85,9 @@ nodes:
     id: adeyemi_crane_choice
     type: system
     text: "Solis's guards raise their weapons toward Adeyemi. The standoff is perfectly balanced. You are in the middle."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: step_to_adeyemi
         text: "[Step toward Adeyemi]"
@@ -114,6 +133,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Get down!"
     thought: "You move toward him. He grabs your arm, pulling you behind the container as the first shots ring out. He's protecting you."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       state_set:
@@ -127,6 +149,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "I see."
     thought: "You back away toward Solis. Adeyemi's expression goes completely blank. He drops a flashbang and vanishes into the yard."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       state_set:
@@ -140,6 +165,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "You can't have both."
     thought: "You freeze. Adeyemi doesn't wait for you to decide. He fires at the floodlights, plunging the yard into darkness, and disappears."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       state_set:

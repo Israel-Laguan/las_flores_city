@@ -1,0 +1,65 @@
+id: "f0000000-0000-0000-0000-000000000070"
+name: "Camila Van der Meer - Post-Aquarium Text (SMS)"
+description: "A quick encrypted text from Camila Van der Meer after the aquarium approach."
+scene_id: "bd65f55f-3ae3-4f8d-b90c-87e9b854e890"
+character_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+dialogue_scope: "character"
+start_node_id: "cvdm_sms_1"
+
+nodes:
+  cvdm_sms_1:
+    id: "cvdm_sms_1"
+    type: "character"
+    speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+    text: "You didn't look back when you left the tank room. Good—my cousin's guards were watching the cameras. Still on for the next drop?"
+    thought: "(She's already three steps ahead, but she checked to make sure I got out clean.)"
+    visual:
+      expression: "calculating"
+      mood: "night"
+    choices:
+      - id: "cvdm_sms_yes"
+        text: "Still on. Just tell me when."
+        next_node_id: "cvdm_sms_2"
+        effects:
+          relationship_effect:
+            friendship: 2
+            axes:
+              trust: 3
+          state_set:
+            last_camila_encounter_at: NOW
+      - id: "cvdm_sms_careful"
+        text: "I'm in, Camila. Just don't leave me holding the bag."
+        next_node_id: "cvdm_sms_3"
+
+  cvdm_sms_2:
+    id: "cvdm_sms_2"
+    type: "character"
+    speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+    text: "Soon. Stay sharp."
+    thought: "(Brief, electric, and gone.)"
+    visual:
+      expression: "happy"
+    is_end: true
+    effects:
+      flag_set:
+        camila_vdm_sms_done: true
+
+  cvdm_sms_3:
+    id: "cvdm_sms_3"
+    type: "character"
+    speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+    text: "Wouldn't dream of it. We move together."
+    thought: "(She means it—at least for tonight.)"
+    visual:
+      expression: "determined"
+    is_end: true
+    effects:
+      flag_set:
+        camila_vdm_sms_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    camila_vdm_approach_done: true
+  hidden_if:
+    camila_vdm_sms_done: true

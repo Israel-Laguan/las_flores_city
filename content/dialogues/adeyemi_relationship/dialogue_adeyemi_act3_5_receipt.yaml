@@ -10,6 +10,10 @@ nodes:
     type: system
     text: "Your phone buzzes. 2:14 AM. Encrypted text from an unknown number."
     thought: "Who is messaging me at this hour?"
+    visual:
+      expression: calculating
+      position: right
+      transition: fade
     choices:
       - id: open_message
         text: "Read the message"
@@ -24,6 +28,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "You awake?"
     thought: "It's Adeyemi."
+    visual:
+      expression: calculating
+      position: right
     choices:
       - id: reply_awake
         text: "Yes. What's wrong?"
@@ -46,6 +53,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "My brother used to do that thing where he'd call at 2am and then act surprised when I picked up. Like he wasn't hoping I would.\n\nI found one of his old report drafts this week. He was better at this than I am."
+    visual:
+      expression: calculating
+      position: right
     choices:
       - id: reply_fine
         text: "You're doing fine."
@@ -66,6 +76,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Never mind. Get some sleep."
     thought: "He's retreating again. But he reached out."
+    visual:
+      expression: calculating
+      position: right
     is_end: true
     effects:
       state_set:
@@ -77,6 +90,9 @@ nodes:
     id: adeyemi_receipt_end_ignored
     type: system
     text: "You put the phone down and go back to sleep. There are no further messages."
+    visual:
+      expression: calculating
+      position: right
     is_end: true
     effects:
       flag_set:

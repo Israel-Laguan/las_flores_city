@@ -1,0 +1,120 @@
+id: "c1120000-0000-0000-0000-000000000035"
+name: "Ana Villanueva - Act 3: The Lease Hike"
+description: "Right before opening day, the landlord doubles the storefront deposit. Ana is ready to burn herself out on a 48-hour livestream unless the player grounds her."
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567006"
+character_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+dialogue_scope: "character"
+start_node_id: "av_lease_1"
+
+nodes:
+  av_lease_1:
+    id: "av_lease_1"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "The landlord just tacked on a 'commercial security surcharge.' Three thousand credits by Friday or he gives the corner unit to a chain. I'm setting up a forty-eight-hour flash-sale stream."
+    thought: "(She's already taped the ring light to a milk crate, eyes bright and wired.)"
+    visual:
+      expression: "calculating"
+      position: "right"
+      mood: "tense"
+      transition: "fade"
+    choices:
+      - id: "lease_ground"
+        text: "You'll pass out before hour thirty. Let's look at the contract first—half those 'surcharges' aren't legal."
+        next_node_id: "av_lease_2"
+        time_block_cost:
+          amount: 2
+          description: "Helping Ana Villanueva with the lease crisis"
+        effects:
+          relationship_effect:
+            friendship: 5
+            axes:
+              trust: 6
+              tension: 3
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+      - id: "lease_hype"
+        text: "Forty-eight hours? Tell me what you need—I'll run the chat and pack orders."
+        next_node_id: "av_lease_3"
+        time_block_cost:
+          amount: 2
+          description: "Running the flash-sale stream with Ana"
+        effects:
+          relationship_effect:
+            friendship: 3
+            axes:
+              familiarity: 3
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+
+  av_lease_2:
+    id: "av_lease_2"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Even if it's illegal, fighting it takes months. I don't have months. I have until Friday."
+    thought: "(She's terrified of losing the door she's been counting down to for two years.)"
+    visual:
+      expression: "afraid"
+    choices:
+      - id: "lease_split"
+        text: "Then we do a six-hour launch tonight, not forty-eight. And I'll walk the contract down to the municipal clerk tomorrow."
+        next_node_id: "av_lease_4"
+        required_relationship:
+          friendship: "gte:10"
+        effects:
+          relationship_effect:
+            romance: 1
+            axes:
+              trust: 6
+              familiarity: 5
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+      - id: "lease_steady"
+        text: "Fair. Six hours tonight, then sleep. We'll make the number."
+        next_node_id: "av_lease_5"
+
+  av_lease_3:
+    id: "av_lease_3"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Now you're talking. Grab the spare charger—we're going live in five."
+    thought: "(She's in her element, though her hands are shaking slightly as she adjusts the lens.)"
+    visual:
+      expression: "determined"
+    is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_lease_crisis_done: true
+
+  av_lease_4:
+    id: "av_lease_4"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "...Six hours. And you're coming back after? No camera?"
+    thought: "(She turns off the ring light for a second, just to see my face without the glare.)"
+    visual:
+      expression: "vulnerable"
+    is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_lease_crisis_done: true
+
+  av_lease_5:
+    id: "av_lease_5"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Deal. Six hours, then we count the register."
+    thought: "(She nods, steadier now that she isn't doing the math alone.)"
+    visual:
+      expression: "happy"
+    is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_lease_crisis_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_villanueva_date_done: true
+  hidden_if:
+    ana_villanueva_lease_crisis_done: true

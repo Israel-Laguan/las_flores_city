@@ -9,6 +9,10 @@ nodes:
     id: adeyemi_meridian_file_start
     type: system
     text: "You arrive at Adeyemi's apartment late in the evening. He asked you to come. His apartment is functional, almost impersonal, except for one wall covered in Daniel's things. Drafts, maps, a printed photograph."
+    visual:
+      expression: default
+      position: right
+      transition: fade
     choices:
       - id: look_at_wall
         text: "Look at the wall."
@@ -23,6 +27,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "He was trying to name the people in the Meridian compound chain. He got four of them. The fifth one is — I think you've met her."
     thought: "Solis. He means Solis. He already knew she was involved."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: ask_about_photo
         text: "Look at the photograph. Who is the woman with him?"
@@ -36,6 +43,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "His fiancée. She left after. I don't blame her."
+    visual:
+      expression: default
+      position: right
     effects:
       relationship_effect:
         axes:
@@ -53,6 +63,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Because if something goes wrong at Vega's estate, someone else should know where this is.\n\nAnd because I trust you. Which I should probably stop finding surprising."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: hold_gaze
         text: "[Look at him]"
@@ -68,6 +81,9 @@ nodes:
     id: adeyemi_meridian_file_moment
     type: system
     text: "There is a natural pause. You are both close. The scene holds for a beat longer than necessary."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: move_closer
         text: "[Move closer]"
@@ -104,6 +120,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Be careful out there."
     thought: "He walks me to the door and holds it open a moment after I've passed through. He speaks quietly, to the door frame as much as to me."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       flag_set:

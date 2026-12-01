@@ -94,5 +94,6 @@ metadata:
   version: "1.0"
   required_flags:
     ana_tacos_done: true
+    ana_act3_friction_done: true
   hidden_if:
     ana_story_complete: true

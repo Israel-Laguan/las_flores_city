@@ -10,28 +10,41 @@ nodes:
     id: "intro_node_1"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
-    text: "So, what do you think? Beautiful, right? You can't get air this clean down in the city. Just breathe it in."
-    thought: "(She gives a flawless, infectious smile. She's laying on the charm thick.)"
+    text: "And if you look left of the ridge, you can still see the old pine line before the smog rolls in—alright, folks, bus leaves in ten! ...Hey. You're not with my tour group, are you? You've been standing by the overlook rail for twenty minutes."
+    thought: "(She clips her tour-guide mic to her collar, switching from crowd-pleaser to sharp appraisal in half a second.)"
     visual:
       expression: happy
+      position: right
+      transition: fade
     choices:
       - id: "reply_beautiful"
-        text: "It's amazing. Thanks for bringing me up here."
+        text: "Just catching the breeze. You run a tight tour—even if half of them were staring at their phones."
         next_node_id: "intro_node_2"
         time_block_cost:
-          amount: 1
-          description: "Walking the mountain trail with Camila Santander"
+          amount: 2
+          description: "Meeting Camila Santander at the overlook"
         effects:
           relationship_effect:
-            friendship: 1
+            friendship: 2
+            axes:
+              familiarity: 4
+              trust: 2
           state_set:
             last_camila_santander_encounter_at: NOW
       - id: "reply_suspicious"
-        text: "It's nice. But I know you didn't bring me all the way out here just for the fresh air."
+        text: "Not with the group. I was watching the ridge—and the survey drones circling it."
         next_node_id: "intro_node_2"
         time_block_cost:
-          amount: 1
-          description: "Walking the mountain trail with Camila Santander"
+          amount: 2
+          description: "Meeting Camila Santander at the overlook"
+        effects:
+          relationship_effect:
+            friendship: 1
+            axes:
+              familiarity: 3
+              tension: 4
+          state_set:
+            last_camila_santander_encounter_at: NOW
 
   intro_node_2:
     id: "intro_node_2"

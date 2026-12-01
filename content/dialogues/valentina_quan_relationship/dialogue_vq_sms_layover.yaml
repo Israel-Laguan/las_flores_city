@@ -1,0 +1,65 @@
+id: "9c2e6a10-8f4d-4b7a-9c3e-1a2b3c4d5e06"
+name: "Valentina Quan - Layover Text (SMS)"
+description: "A late-night message from Valentina Quan from a layover hotel room, testing whether she can keep a thread open across time zones."
+scene_id: "f007b9f2-7e50-48ee-9133-4ba2cb27af12"
+character_id: "670eea6f-3983-4d5a-8195-b08be6c81661"
+dialogue_scope: "character"
+start_node_id: "vq_sms_1"
+
+nodes:
+  vq_sms_1:
+    id: "vq_sms_1"
+    type: "character"
+    speaker_id: "670eea6f-3983-4d5a-8195-b08be6c81661"
+    text: "Landed in Bogota twenty minutes ago. Hotel AC sounds like a turbine. You still in Las Flores, or did you finally take a flight?"
+    thought: "(She never texts without an excuse—even a noisy air conditioner.)"
+    visual:
+      expression: "default"
+      mood: "night"
+    choices:
+      - id: "vq_sms_warm"
+        text: "Still here. Get some sleep before your turn-around."
+        next_node_id: "vq_sms_2"
+        effects:
+          relationship_effect:
+            romance: 1
+            axes:
+              familiarity: 3
+          state_set:
+            last_vq_encounter_at: NOW
+      - id: "vq_sms_dry"
+        text: "Still grounded. Send a postcard from gate C12."
+        next_node_id: "vq_sms_3"
+
+  vq_sms_2:
+    id: "vq_sms_2"
+    type: "character"
+    speaker_id: "670eea6f-3983-4d5a-8195-b08be6c81661"
+    text: "Trying. See you when the roster swings back."
+    thought: "(Short, unhurried, and warmer than she lets on.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        vq_sms_done: true
+
+  vq_sms_3:
+    id: "vq_sms_3"
+    type: "character"
+    speaker_id: "670eea6f-3983-4d5a-8195-b08be6c81661"
+    text: "Ha. Careful, I might actually mail one."
+    thought: "(Light deflection, but she didn't close the thread.)"
+    visual:
+      expression: "smirk"
+    is_end: true
+    effects:
+      flag_set:
+        vq_sms_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    vq_layover_done: true
+  hidden_if:
+    vq_sms_done: true

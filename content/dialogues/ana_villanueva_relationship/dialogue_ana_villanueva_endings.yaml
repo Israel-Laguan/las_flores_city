@@ -94,5 +94,6 @@ metadata:
   version: "1.0"
   required_flags:
     ana_villanueva_date_done: true
+    ana_villanueva_lease_crisis_done: true
   hidden_if:
     ana_villanueva_story_complete: true

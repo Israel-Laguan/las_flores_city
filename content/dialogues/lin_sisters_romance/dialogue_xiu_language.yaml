@@ -112,6 +112,8 @@ nodes:
         lin_xiu_romance_status: "confessed_slang"
 metadata:
   version: "1.0"
+  required_flags:
+    lin_first_date_done: true
   author: "Las Flores Team"
   tags:
     - "lin_xiu"

@@ -1,0 +1,66 @@
+id: "f1000000-0000-0000-0000-000000000007"
+name: "Camila Santander - Trailhead Text (SMS)"
+description: "A late-night message from Camila Santander after hanging out, half-joking about their next move."
+scene_id: "67ecfcff-8da3-41bf-9f76-fc3d4483d28a"
+character_id: "66856547-525f-4d5d-8b3c-6a264134d868"
+dialogue_scope: "character"
+start_node_id: "cs_sms_1"
+
+nodes:
+  cs_sms_1:
+    id: "cs_sms_1"
+    type: "character"
+    speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
+    text: "Horizon's permit office is still scrambling over that camera blind spot lol. Anyway—you free tomorrow afternoon? I owe you a real drink that isn't from a thermos."
+    thought: "(She's testing whether I'm still game—and maybe whether I'll show up without a job attached.)"
+    visual:
+      expression: "happy"
+      mood: "night"
+    choices:
+      - id: "cs_sms_yes"
+        text: "Only if you leave the tour-guide script at home."
+        next_node_id: "cs_sms_2"
+        effects:
+          relationship_effect:
+            friendship: 2
+            axes:
+              familiarity: 3
+              trust: 2
+          state_set:
+            last_camila_santander_encounter_at: NOW
+      - id: "cs_sms_cautious"
+        text: "Depends—is this another 'scenic walk' with a crowbar?"
+        next_node_id: "cs_sms_3"
+
+  cs_sms_2:
+    id: "cs_sms_2"
+    type: "character"
+    speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
+    text: "Deal. No mic, no script. Meet me by the park gate."
+    thought: "(Short, bright, and unusually direct.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        camila_santander_sms_done: true
+
+  cs_sms_3:
+    id: "cs_sms_3"
+    type: "character"
+    speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
+    text: "Haha, no crowbars! Just bring your wallet if you want street corn."
+    thought: "(She laughs it off, keeping things light.)"
+    visual:
+      expression: "happy"
+    is_end: true
+    effects:
+      flag_set:
+        camila_santander_sms_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    camila_santander_hangout_done: true
+  hidden_if:
+    camila_santander_sms_done: true

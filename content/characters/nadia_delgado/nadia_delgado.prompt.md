@@ -10,15 +10,15 @@ consumer: portrait
 
 # Prompt: Nadia Delgado
 
-NOTE: PNG shows a broad smile rather than a neutral face, fair skin and plain dark-brown hair without sun-bleached highlights (lore: warm tan, sun-bleached highlights). Medium-priority regen of the base; stall wardrobe lives in the outfit variant.
+NOTE: PNG shows a broad smile rather than a neutral face, fair skin and plain dark-brown hair without sun-bleached highlights (lore: warm tan, sun-bleached highlights). Character is curvy/full-figured. Medium-priority regen of the base; stall wardrobe lives in the outfit variant.
 
 ## Prompt (Draft)
 
-slender Latina woman of 25, warm tan skin with light freckles across the cheeks, bright warm brown eyes, strong dark brows, full lips, long wavy dark brown hair with sun-bleached highlights worn loose, plain light gray crew-neck t-shirt, plain flat grey background. Neutral relaxed expression, mouth closed, eyes to camera, front-facing, arms relaxed. premium contemporary graphic novel realism, refined editorial line art illustration, grounded anatomy, natural asymmetry, clean confident linework, painterly soft shading, muted natural palette, 8k.
+curvy full-figured Latina woman of 25, warm tan skin with light freckles across the cheeks, bright warm brown eyes, strong dark brows, full lips, long wavy dark brown hair with sun-bleached highlights worn loose, plain light gray crew-neck t-shirt, plain flat grey background. Neutral relaxed expression, mouth closed, eyes to camera, front-facing, arms relaxed. premium contemporary graphic novel realism, refined editorial line art illustration, grounded anatomy, natural asymmetry, clean confident linework, painterly soft shading, muted natural palette, 8k.
 
 ## Prompt
 
-Premium contemporary graphic novel realism, refined editorial line art illustration, waist-up portrait of a slender Latina woman of 25. Warm sun-tan skin with a scatter of light freckles across the cheeks and nose, bright warm brown eyes with long lashes, strong dark brows, a straight nose and full lips. Long wavy dark brown hair with sun-bleached highlights worn loose past the shoulders. Plain light gray crew-neck t-shirt. Neutral relaxed resting expression with the mouth closed and relaxed, brows unfurrowed, eyes looking straight at the camera, facing front with level shoulders and arms hanging relaxed at the sides. Plain flat neutral light-grey background. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette, zero conventional beauty templates, grounded human anatomy with natural asymmetry, 8k.
+Premium contemporary graphic novel realism, refined editorial line art illustration, waist-up portrait of a curvy full-figured Latina woman of 25. Warm sun-tan skin with a scatter of light freckles across the cheeks and nose, bright warm brown eyes with long lashes, strong dark brows, a straight nose and full lips. Long wavy dark brown hair with sun-bleached highlights worn loose past the shoulders. Plain light gray crew-neck t-shirt. Neutral relaxed resting expression with the mouth closed and relaxed, brows unfurrowed, eyes looking straight at the camera, facing front with level shoulders and arms hanging relaxed at the sides. Plain flat neutral light-grey background. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette, zero conventional beauty templates, grounded human anatomy with natural asymmetry, 8k.
 
 ## Negative Prompt
 

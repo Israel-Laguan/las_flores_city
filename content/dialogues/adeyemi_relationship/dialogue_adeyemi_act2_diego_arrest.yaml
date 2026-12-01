@@ -9,6 +9,10 @@ nodes:
     id: adeyemi_act2_start
     type: system
     text: "At the protest outside the Meridian-adjacent facility, the crowd is dense. You watch as Chief Inspector Adeyemi moves through the people without force. Someone stumbles near you in the crowd surge; Adeyemi's arm extends automatically to brace them, then drops immediately. He reaches labor activist Diego Reyes and speaks quietly. Reyes doesn't resist. He is cuffed. Two officers take Reyes away, but Adeyemi stays at the edge of the scene."
+    visual:
+      expression: vulnerable
+      position: right
+      transition: fade
     choices:
       - id: act2_confront
         text: "Confront Adeyemi directly. Reyes did nothing wrong."
@@ -59,6 +63,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "I know."
     thought: "He says 'I know' and walks away. Does he mean he knows Reyes is innocent? Or he knows I'm upset? Or he knows more than I do?"
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:
@@ -75,6 +82,9 @@ nodes:
     id: adeyemi_act2_watch
     type: system
     text: "Adeyemi sees you watching. He doesn't acknowledge it, but he definitely clocked you."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:
@@ -93,6 +103,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Don't. Not here."
     thought: "He moves to intercept me. Not a physical block, but he's suddenly between me and the arrest."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: act2_intervene_stop
         text: "[Stop]"
@@ -105,6 +118,9 @@ nodes:
     id: adeyemi_act2_intervene_stop
     type: system
     text: "You stop. He nods slightly, then walks away."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:
@@ -122,6 +138,9 @@ nodes:
     id: adeyemi_act2_intervene_push
     type: system
     text: "You push past him. His expression tightens. The other officers warn you to step back, and Adeyemi watches you with a hard look before leaving."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       relationship_effect:
@@ -139,6 +158,9 @@ nodes:
     id: adeyemi_act2_help_after
     type: system
     text: "You decide not to make a scene now, but you start making calls to find legal representation for Reyes."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       flag_set:
@@ -157,6 +179,9 @@ nodes:
     id: adeyemi_act2_public_statement
     type: system
     text: "You take to the public channels and denounce Adeyemi's arrest of Reyes as unjust. Your statement gains traction, putting pressure on the police department."
+    visual:
+      expression: angry
+      position: right
     is_end: true
     effects:
       flag_set:
@@ -175,6 +200,9 @@ nodes:
     id: adeyemi_act2_do_nothing
     type: system
     text: "You treat it as background noise and move on with your day."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       state_set:
@@ -188,6 +216,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "I wasn't expecting you to use that number."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: call_ask_why
         text: "Why did you arrest him?"
@@ -199,6 +230,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "You want to know why. Most people do. The answer is more complicated than you probably want it to be."
     thought: "He doesn't explain further, but he acknowledges the complexity without defending himself."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       flag_set:

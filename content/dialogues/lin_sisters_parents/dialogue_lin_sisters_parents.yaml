@@ -12,7 +12,26 @@ nodes:
     speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
     text: "My mother saw us talking near the university. She spent an hour questioning me last night, asking why I was spending my time with a local instead of studying. She thinks a Latino boy is just a distraction from the family business."
     thought: "Lin Mei leans against a cargo crate outside the family warehouse. Her arms are crossed, but her tapping is slow and contemplative, revealing worry rather than anger."
+    visual:
+      expression: "calculating"
+      position: "right"
     choices:
+      - id: "reply_focus_xiu"
+        text: "Tell your mother I care about Xiu—and I'm not trying to pull her away from her family."
+        next_node_id: "d3333333-4444-4555-8666-777777770001"
+        required_state:
+          lin_preferred_sister: "xiu"
+        time_block_cost:
+          amount: 2
+          description: "Talking with the Lin sisters about their parents"
+      - id: "reply_focus_mei"
+        text: "She saw us together, Mei. If anyone can handle your mother's questions, it's you—and I'll back you up."
+        next_node_id: "d2222222-4444-5555-6666-777777777777"
+        required_state:
+          lin_preferred_sister: "mei"
+        time_block_cost:
+          amount: 2
+          description: "Talking with the Lin sisters about their parents"
       - id: "reply_pragmatic"
         text: "I might not be from your community, but I respect the hustle. Tell your father I'm happy to help pull weight around the warehouse to prove it."
         next_node_id: "d2222222-4444-5555-6666-777777777777"

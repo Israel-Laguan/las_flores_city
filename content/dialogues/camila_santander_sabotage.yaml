@@ -33,10 +33,30 @@ nodes:
     choices:
       - id: "agree_enthusiastic"
         text: "Say less. I'll make sure it's offline permanently."
-        next_node_id: "sabotage_node_3"
+        next_node_id: "sabotage_node_2c"
+        effects:
+          relationship_effect:
+            axes:
+              alignment: 4
+              tension: 3
+          state_set:
+            last_camila_santander_encounter_at: NOW
       - id: "point_out_hiding"
         text: "You sound really enthusiastic for someone hiding behind a rock."
         next_node_id: "sabotage_node_2a"
+
+  sabotage_node_2c:
+    id: "sabotage_node_2c"
+    type: "character"
+    speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
+    text: "Wait—before you scramble up there, watch the gravel on the east side. Security sweeps that ridge every forty minutes, and I'd rather not have to explain a stranger in cuffs."
+    thought: "(Practical, fast, and checking the blind spots.)"
+    visual:
+      expression: calculating
+    choices:
+      - id: "go_east"
+        text: "Got it. Forty-minute window—plenty of time."
+        next_node_id: "sabotage_node_3"
 
   sabotage_node_2a:
     id: "sabotage_node_2a"
