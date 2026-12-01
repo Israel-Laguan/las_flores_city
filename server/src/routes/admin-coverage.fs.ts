@@ -14,7 +14,10 @@ export async function listMdFiles(baseDir: string): Promise<string[]> {
   for (const dirent of dirents) {
     if (!dirent.isFile()) continue;
     if (!dirent.name.endsWith('.md') || dirent.name.endsWith('.prompt.md')) continue;
-    const absolutePath = path.join(dirent.path, dirent.name);
+    // When using recursive readdir, Dirent objects have parentPath (not path)
+    // Type assertion to access the parentPath property
+    const direntRecursive = dirent as { parentPath: string; name: string } & fs.Dirent;
+    const absolutePath = path.join(baseDir, direntRecursive.parentPath, direntRecursive.name);
     const relativePath = path.relative(baseDir, absolutePath).split(path.sep).join('/');
     results.push(relativePath);
   }
