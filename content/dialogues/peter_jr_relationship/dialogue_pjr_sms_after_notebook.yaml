@@ -2,7 +2,7 @@ id: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c06"
 name: "Peter Jr - Late-Night Text (SMS)"
 description: "A quiet text from Peter van der Meer Jr. after the notebook scene, testing whether he can talk without his handlers listening."
 scene_id: "696f4dc1-3bc7-4c52-a4f5-247aa8f5e468"
-character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
 dialogue_scope: "character"
 start_node_id: "pjr_sms_1"
 
@@ -10,7 +10,7 @@ nodes:
   pjr_sms_1:
     id: "pjr_sms_1"
     type: "character"
-    speaker_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+    speaker_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
     text: "Anna finally left for the night. The atrium is completely quiet. Thanks for not treating the notebook like a joke."
     thought: "(No PR polish—just a kid writing from a glass tower.)"
     visual:
@@ -34,7 +34,7 @@ nodes:
   pjr_sms_2:
     id: "pjr_sms_2"
     type: "character"
-    speaker_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+    speaker_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
     text: "I'll try. See you at the rally."
     thought: "(Simple, unguarded.)"
     visual:
@@ -47,7 +47,7 @@ nodes:
   pjr_sms_3:
     id: "pjr_sms_3"
     type: "character"
-    speaker_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+    speaker_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
     text: "Right. Good point. Night."
     thought: "(He pulls the visor right back down.)"
     visual:

@@ -37,6 +37,19 @@ nodes:
             friendship: -5
           state_set:
             last_isabella_encounter_at: NOW
+      - id: "leave_quietly"
+        text: "Sorry to bother you. I'll head out."
+        next_node_id: "b8f5a111-e29b-41d4-a716-446655440008"
+
+  b8f5a111-e29b-41d4-a716-446655440008:
+    id: "b8f5a111-e29b-41d4-a716-446655440008"
+    type: "character"
+    speaker_id: "c2000004-e29b-41d4-a716-446655440004"
+    text: "Good. Close the door on your way out."
+    thought: "(She turns back to her cracked tablet before the latch even clicks.)"
+    visual:
+      expression: "default"
+    is_end: true
 
   b8f5a111-e29b-41d4-a716-446655440003:
     id: "b8f5a111-e29b-41d4-a716-446655440003"

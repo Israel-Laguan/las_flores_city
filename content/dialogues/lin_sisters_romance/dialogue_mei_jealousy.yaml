@@ -49,6 +49,8 @@ nodes:
           description: "Talking with Lin Mei between classes"
         required_state:
           lin_preferred_sister: "mei"
+        required_relationship:
+          friendship: "gte:5"
         effects:
           relationship_effect:
             romance: 2

@@ -96,6 +96,14 @@ nodes:
             romance: 2
           state_set:
             last_lin_mei_encounter_at: NOW
+      - id: "xiu_cultural_friendly"
+        text: "I'd like to learn, whenever you have time to show me."
+        next_node_id: "d5555555-4444-5555-6666-777777777777"
+        effects:
+          relationship_effect:
+            friendship: 2
+          state_set:
+            last_lin_xiu_encounter_at: NOW
 
   d6666666-4444-5555-6666-777777777777:
     id: "d6666666-4444-5555-6666-777777777777"

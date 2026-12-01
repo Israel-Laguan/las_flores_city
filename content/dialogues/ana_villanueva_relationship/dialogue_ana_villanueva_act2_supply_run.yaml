@@ -46,6 +46,19 @@ nodes:
               tension: 3
           state_set:
             last_ana_villanueva_encounter_at: NOW
+      - id: "supply_raincheck"
+        text: "I'm short on time right now—catch you later."
+        next_node_id: "av_supply_later"
+
+  av_supply_later:
+    id: "av_supply_later"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "No sweat, these boxes aren't going anywhere. Ping me when you've got a couple hours free."
+    thought: "(She waves me off with her tape gun, already back on the next shipping label.)"
+    visual:
+      expression: "default"
+    is_end: true
 
   av_supply_2:
     id: "av_supply_2"

@@ -118,6 +118,8 @@ nodes:
     effects:
       flag_set:
         ana_act3_friction_done: true
+      state_set:
+        last_ana_encounter_at: NOW
 
 metadata:
   version: "1.0"

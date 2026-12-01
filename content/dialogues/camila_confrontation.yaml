@@ -24,6 +24,19 @@ nodes:
         time_block_cost:
           amount: 2
           description: "Confronting Camila in the plaza"
+      - id: "confront_step_back"
+        text: "I'll catch up with you later, Camila."
+        next_node_id: "f0000000-0000-0000-0000-000000000069"
+
+  f0000000-0000-0000-0000-000000000069:
+    id: "f0000000-0000-0000-0000-000000000069"
+    type: "character"
+    speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+    text: "Yeah—find me when you have a minute."
+    thought: "(She's already turning back to her peer before I finish the sentence.)"
+    visual:
+      expression: "default"
+    is_end: true
 
   f0000000-0000-0000-0000-000000000062:
     id: "f0000000-0000-0000-0000-000000000062"

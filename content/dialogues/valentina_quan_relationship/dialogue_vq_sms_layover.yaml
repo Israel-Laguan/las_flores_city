@@ -20,6 +20,9 @@ nodes:
       - id: "vq_sms_warm"
         text: "Still here. Get some sleep before your turn-around."
         next_node_id: "vq_sms_2"
+        required_relationship:
+          axes:
+            trust: "gte:10"
         effects:
           relationship_effect:
             romance: 1

@@ -40,6 +40,19 @@ nodes:
         time_block_cost:
           amount: 1
           description: "Meeting the Lin sisters at the cafe"
+      - id: "reply_leave"
+        text: "Actually, I just came in for a coffee. Sorry to interrupt your studying."
+        next_node_id: "k1111111-2222-3333-4444-555555555555"
+
+  k1111111-2222-3333-4444-555555555555:
+    id: "k1111111-2222-3333-4444-555555555555"
+    type: "character"
+    speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    text: "Right. Have a good coffee."
+    thought: "(She goes back to her notes without another glance.)"
+    visual:
+      expression: "default"
+    is_end: true
 
   b2222222-2222-3333-4444-555555555555:
     id: "b2222222-2222-3333-4444-555555555555"
@@ -120,11 +133,13 @@ nodes:
     id: "h8888888-2222-3333-4444-555555555555"
     type: "character"
     speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
-    text: "Imperial court? Please. You've been watching too many historical holodramas. Our family built their lives here as Straits Chinese migrants hauling actual cargo crates on these docks, and we spent our childhoods helping in the warehouse. We're built on port sweat, not silk fans and court poetry."
-    thought: "Her sharp swallow-tail eyebrows knit together. She is proud of their real working-class roots and dislikes the delicate, idealized stereotype."
+    text: "Port-merchant composure? Careful—half the city hears 'port merchant' and pictures silk-lined boardrooms instead of Straits Chinese families hauling crates at 5 a.m. We grew up in the warehouse, not above it."
+    thought: "Her sharp swallow-tail eyebrows knit together. She is proud of their working-class dockside roots and wary of anyone dressing them up."
+    visual:
+      expression: "calculating"
     choices:
       - id: "imperial_apology"
-        text: "My mistake. I respect the real hustle—the port is what keeps this city alive anyway."
+        text: "Fair point—I meant the discipline. Running warehouse shifts at dawn takes real grit."
         next_node_id: "i9999999-2222-3333-4444-555555555555"
         effects:
           relationship_effect:
@@ -132,7 +147,7 @@ nodes:
           state_set:
             last_lin_mei_encounter_at: NOW
       - id: "imperial_dismissive"
-        text: "Just trying to pay a compliment. No need to be so defensive."
+        text: "I was paying you a compliment. No need to turn it into a lecture."
         next_node_id: "j0000000-2222-3333-4444-555555555555"
         effects:
           relationship_effect:
@@ -144,10 +159,14 @@ nodes:
     id: "i9999999-2222-3333-4444-555555555555"
     type: "character"
     speaker_id: "33333333-4444-4555-8666-777777770001"
-    text: "See, Mei? They get it. Besides, I still wouldn't mind a few designer silk gowns! But yeah, we're university students with dockside roots, not dynastic princesses. I'm Xiu, by the way."
+    text: "See, Mei? They get it. Yeah, we're university students with dockside roots—and five-a.m. calluses to prove it. I'm Xiu, by the way."
     thought: "Lin Xiu laughs, completely relaxed. Lin Mei crosses her arms again, but her tense expression softens slightly. She looks at you with a new level of genuine respect."
+    visual:
+      expression: "happy"
     is_end: true
     effects:
+      flag_set:
+        lin_sisters_met: true
       state_set:
         lin_sisters_dynamic: "respected_roots"
 

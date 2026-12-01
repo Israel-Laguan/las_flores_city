@@ -8,6 +8,7 @@ nodes:
   adeyemi_nm08_start:
     id: adeyemi_nm08_start
     type: system
+    speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Adeyemi wants something from a vending machine. The machine takes his money, clunks, and delivers nothing. He presses the button again. Nothing. He presses it a third time with a slightly different amount of pressure. Nothing."
     visual:
       expression: calculating

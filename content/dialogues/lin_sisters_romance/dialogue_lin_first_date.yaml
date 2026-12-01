@@ -21,6 +21,8 @@ nodes:
       - id: "date_xiu_solo"
         text: "Just us today. Show me your favorite spot by the water."
         next_node_id: "lin_date_2"
+        required_relationship:
+          friendship: "gte:5"
         time_block_cost:
           amount: 2
           description: "Harbor walk with Lin Xiu"
@@ -31,6 +33,21 @@ nodes:
             axes:
               familiarity: 6
               trust: 4
+          state_set:
+            lin_preferred_sister: "xiu"
+            last_lin_xiu_encounter_at: NOW
+      - id: "date_xiu_friendly"
+        text: "Just us—let's take a quick walk by the piers and clear our heads."
+        next_node_id: "lin_date_2"
+        time_block_cost:
+          amount: 2
+          description: "Harbor walk with Lin Xiu"
+        effects:
+          relationship_effect:
+            friendship: 4
+            axes:
+              familiarity: 5
+              trust: 3
           state_set:
             lin_preferred_sister: "xiu"
             last_lin_xiu_encounter_at: NOW

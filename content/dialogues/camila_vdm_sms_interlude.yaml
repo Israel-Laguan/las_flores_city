@@ -60,6 +60,6 @@ nodes:
 metadata:
   version: "1.0"
   required_flags:
-    camila_vdm_approach_done: true
+    vdm_approach_complete: true
   hidden_if:
     camila_vdm_sms_done: true

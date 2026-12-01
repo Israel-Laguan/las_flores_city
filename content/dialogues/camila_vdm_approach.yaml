@@ -47,7 +47,7 @@ nodes:
     is_end: true
     effects:
       relationship_effect:
-        target_character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+        target_character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
         axes:
           visibility: 5
       flag_set:
@@ -63,7 +63,7 @@ nodes:
     is_end: true
     effects:
       relationship_effect:
-        target_character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+        target_character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
         axes:
           visibility: 5
       flag_set:
@@ -95,7 +95,7 @@ nodes:
     is_end: true
     effects:
       relationship_effect:
-        target_character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+        target_character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
         axes:
           visibility: 5
       flag_set:
