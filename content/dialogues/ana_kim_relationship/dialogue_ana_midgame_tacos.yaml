@@ -13,6 +13,7 @@ nodes:
     text: "I confirmed it. Corporate security grabbed Beto an hour ago. They've taken him to the holding facility at the docks."
     thought: "(She is eating a taco at a late-night street stand, seemingly entirely unbothered that their informant was just captured.)"
     visual:
+      mood: "night"
       expression: default
     choices:
       - id: "react_save"

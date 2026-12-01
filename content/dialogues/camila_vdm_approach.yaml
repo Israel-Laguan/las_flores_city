@@ -37,6 +37,7 @@ nodes:
             friendship: 2
           state_set:
             last_camila_encounter_at: NOW
+            last_pjr_encounter_at: NOW
 
   f0000000-0000-0000-0000-000000000043:
     id: "f0000000-0000-0000-0000-000000000043"
@@ -45,6 +46,10 @@ nodes:
     thought: "He leaves. The player now knows Van Der Meer is fully aware — and has to decide whether to tell Camila."
     is_end: true
     effects:
+      relationship_effect:
+        target_character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+        axes:
+          visibility: 5
       flag_set:
         vdm_approach_complete: true
         vdm_offer_refused: true
@@ -57,6 +62,10 @@ nodes:
     thought: "The player has days to sit with this. The betrayal path on upload night is now unlocked."
     is_end: true
     effects:
+      relationship_effect:
+        target_character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+        axes:
+          visibility: 5
       flag_set:
         vdm_approach_complete: true
         vdm_offer_considered: true
@@ -85,6 +94,10 @@ nodes:
       expression: determined
     is_end: true
     effects:
+      relationship_effect:
+        target_character_id: "41b9f11a-b952-4bf8-ad1f-5ba42cf25750"
+        axes:
+          visibility: 5
       flag_set:
         vdm_approach_complete: true
         vdm_offer_reported: true

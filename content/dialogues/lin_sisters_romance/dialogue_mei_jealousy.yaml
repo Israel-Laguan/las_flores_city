@@ -19,6 +19,13 @@ nodes:
       mood: "tense"
       transition: "fade"
     choices:
+      - id: "mei_guarded"
+        text: "You don't have to corner me in the hall, Mei. Just ask what you want to ask."
+        next_node_id: "mei_jealousy_4"
+        required_posture: GUARDED
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: "mei_reassure_xiu"
         text: "No angle, Mei. I genuinely like spending time with Xiu."
         next_node_id: "mei_jealousy_2"

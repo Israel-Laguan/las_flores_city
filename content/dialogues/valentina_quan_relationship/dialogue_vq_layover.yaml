@@ -18,6 +18,13 @@ nodes:
       position: right
       transition: fade
     choices:
+      - id: "layover_guarded"
+        text: "You're keeping me at arm's length even from across an ocean, aren't you?"
+        next_node_id: "vq_layover_flings"
+        required_posture: GUARDED
+        time_block_cost:
+          amount: 1
+          description: "Posture-reactive beat"
       - id: layover_markets
         text: "'Convince me. Best market in this whole circuit.'"
         next_node_id: vq_layover_markets

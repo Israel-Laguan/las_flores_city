@@ -57,6 +57,13 @@ nodes:
       - id: "ask_isabella"
         text: "I met your sister, Isabella. She seems to be struggling."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440016"
+        effects:
+          relationship_effect:
+            target_character_id: "c2000004-e29b-41d4-a716-446655440004"
+            axes:
+              trust: 3
+          state_set:
+            last_isabella_encounter_at: NOW
 
   b8f5a111-e29b-41d4-a716-446655440015:
     id: "b8f5a111-e29b-41d4-a716-446655440015"

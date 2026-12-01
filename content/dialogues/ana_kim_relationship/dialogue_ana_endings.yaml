@@ -18,6 +18,7 @@ nodes:
       - id: "trigger_lover"
         text: "You put your name on it. Was that for me?"
         next_node_id: "c1110000-0000-0000-0000-000000000032"
+        vault_unlock: "c9000000-0000-4000-8000-000000000006"
         required_state:
           ana_tacos_outcome: "lover"
         required_relationship:
@@ -45,6 +46,7 @@ nodes:
     text: "I sent a draft of the follow-up piece to your secure drive. I... actually put my real name on this one. And yours. I wrote about what you did for Beto. What you did for me."
     thought: "(The armor is gone. For the first time since the library, she isn't hiding behind an alias or a screen.)"
     visual:
+      mood: "soft_bloom"
       expression: "happy"
     is_end: true
     effects:

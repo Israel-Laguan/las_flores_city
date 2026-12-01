@@ -15,6 +15,7 @@ nodes:
       - id: "trigger_lover"
         text: "[Lover Ending: The Mended Bond]"
         next_node_id: "lover_ending_node_1"
+        vault_unlock: "c9000000-0000-4000-8000-000000000009"
         required_flags:
           camila_upload_success: true
           camila_lover_path_unlocked: true

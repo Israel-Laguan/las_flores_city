@@ -15,6 +15,13 @@ nodes:
       position: right
       transition: fade
     choices:
+      - id: "approach_reconcile"
+        text: "Adeyemi. We don't have to do this as enemies."
+        next_node_id: "adeyemi_crane_adeyemi_speaks"
+        required_posture: RECONCILIATORY
+        time_block_cost:
+          amount: 1
+          description: "Posture-reactive beat"
       - id: approach_adeyemi
         text: "I got the Meridian file."
         next_node_id: adeyemi_crane_adeyemi_speaks

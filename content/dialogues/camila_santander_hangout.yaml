@@ -15,6 +15,13 @@ nodes:
     visual:
       expression: calculating
     choices:
+      - id: "hangout_warm"
+        text: "Forget the tour script for an hour—tell me what you actually want."
+        next_node_id: "hangout_node_2"
+        required_posture: WARM
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: "ask_about_money"
         text: "You really keep track of every credit, don't you?"
         next_node_id: "hangout_node_2"

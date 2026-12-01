@@ -17,6 +17,7 @@ nodes:
       - id: assess_covered
         text: "[If he protected you at the Crane]"
         next_node_id: adeyemi_act5_covered_branch
+        vault_unlock: "c9000000-0000-4000-8000-000000000005"
         required_flags:
           COVERED: true
       - id: assess_witnessed

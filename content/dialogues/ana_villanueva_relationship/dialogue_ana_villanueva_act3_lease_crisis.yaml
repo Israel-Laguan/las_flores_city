@@ -19,6 +19,13 @@ nodes:
       mood: "tense"
       transition: "fade"
     choices:
+      - id: "lease_warm"
+        text: "Breathe, Ana. We'll figure out the deposit together."
+        next_node_id: "av_lease_2"
+        required_posture: WARM
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: "lease_ground"
         text: "You'll pass out before hour thirty. Let's look at the contract first—half those 'surcharges' aren't legal."
         next_node_id: "av_lease_2"

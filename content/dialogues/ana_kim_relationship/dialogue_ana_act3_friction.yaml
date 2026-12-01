@@ -19,6 +19,13 @@ nodes:
       mood: "tense"
       transition: "fade"
     choices:
+      - id: "friction_warm"
+        text: "Ana, look at me. You don't have to carry this alone anymore."
+        next_node_id: "ana_friction_2"
+        required_posture: WARM
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: "friction_refuse"
         text: "I'm not disappearing so you can take the hit alone. We finish the dump together."
         next_node_id: "ana_friction_2"

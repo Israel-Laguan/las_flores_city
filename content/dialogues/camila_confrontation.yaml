@@ -11,6 +11,13 @@ nodes:
     type: "narrator"
     text: "[Camila's Peer]: Camila! Who's this?"
     choices:
+      - id: "confront_volatile"
+        text: "Stop running, Camila. Every time we get close, you light another fire."
+        next_node_id: "f0000000-0000-0000-0000-000000000062"
+        required_posture: VOLATILE_ROMANCE
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: "confront_open"
         text: "[Continue]"
         next_node_id: "f0000000-0000-0000-0000-000000000062"

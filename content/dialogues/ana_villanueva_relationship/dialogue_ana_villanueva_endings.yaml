@@ -18,6 +18,7 @@ nodes:
       - id: "trigger_lover"
         text: "You finally put a lock on the door."
         next_node_id: "c1120000-0000-0000-0000-000000000042"
+        vault_unlock: "c9000000-0000-4000-8000-000000000007"
         required_state:
           ana_date_outcome: "lover"
         required_relationship:
@@ -45,6 +46,7 @@ nodes:
     text: "There's a sign on the door: 'Closing hours, 6 p.m. sharp.' I put it there myself. I made a reservation for after. No tripod. No ring light. ...Come hungry?"
     thought: "(She turns the key in the deadbolt with both hands. A real closing hour, and someone she actually wants on the other side of it.)"
     visual:
+      mood: "soft_bloom"
       expression: "happy"
     is_end: true
     effects:

@@ -66,6 +66,13 @@ nodes:
       - id: "defend_sofia"
         text: "She's deaf and walks with a cane. She didn't exactly have it easy either."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440006"
+        effects:
+          relationship_effect:
+            target_character_id: "c2000005-e29b-41d4-a716-446655440005"
+            axes:
+              trust: 3
+          state_set:
+            last_sofia_encounter_at: NOW
       - id: "agree_isabella"
         text: "It's incredibly unfair. You lost your life to that river, and you're the one holding the family together in the shadows."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440007"

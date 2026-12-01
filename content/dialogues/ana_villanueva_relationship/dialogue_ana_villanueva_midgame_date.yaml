@@ -13,6 +13,7 @@ nodes:
     text: "Okay, sit on the left, the neon is better on your left. Don't look at the lens, look at the food. When I point, say 'mmm'. Natural!"
     thought: "(She has set up a tripod and a ring light before the first plate arrived. She has turned the date into a shoot before it started, and she is thrilled with the framing.)"
     visual:
+      mood: "night"
       expression: happy
     choices:
       - id: "play_prop"

@@ -22,6 +22,7 @@ nodes:
       - id: "teach_endearment"
         text: "Only if you teach me a term of endearment."
         next_node_id: "e3333333-4444-5555-6666-777777777777"
+        vault_unlock: "c9000000-0000-4000-8000-000000000008"
         time_block_cost:
           amount: 2
           description: "Spending a quiet evening with Lin Xiu"
@@ -43,6 +44,8 @@ nodes:
     speaker_id: "33333333-4444-4555-8666-777777770001"
     text: "A term of endearment? You're too bold. Fine, listen closely: 'Li si wa e sim-koa.'"
     thought: "She blushes, dropping her gaze for a split second before looking back up with a playful smirk."
+    visual:
+      mood: "soft_bloom"
     choices:
       - id: "ask_meaning"
         text: "What does that mean?"

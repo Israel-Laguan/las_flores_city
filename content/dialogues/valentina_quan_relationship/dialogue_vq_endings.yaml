@@ -21,6 +21,7 @@ nodes:
       - id: branch_grounded
         text: "[Ask her to stay — she has room to try]"
         next_node_id: vq_end_grounded_start
+        vault_unlock: "c9000000-0000-4000-8000-000000000001"
         required_flags:
           vq_gave_space: true
         hidden_if:
@@ -72,6 +73,7 @@ nodes:
     text: "They gave me the long-haul. Different base. It's the best thing that could've happened to my career and I've been staring at the acceptance screen for an hour trying to remember why I used to want it."
     thought: "(She already knows the answer and is terrified of it. For the first time in her life, leaving feels like the smaller life.)"
     visual:
+      mood: "soft_bloom"
       expression: vulnerable
       position: right
       transition: fade

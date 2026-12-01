@@ -15,6 +15,7 @@ nodes:
       - id: "trigger_lover"
         text: "[Trigger Lover Ending: The Shared Silence]"
         next_node_id: "ending_lover_setup"
+        vault_unlock: "c9000000-0000-4000-8000-000000000010"
         # LOVER: the romance flag from the confrontation arc.
         required_flags:
           camila_romanced: true
