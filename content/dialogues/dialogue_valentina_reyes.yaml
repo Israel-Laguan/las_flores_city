@@ -30,9 +30,6 @@ nodes:
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   observe_val:
     id: "observe_val"
@@ -43,15 +40,9 @@ nodes:
       - id: "approach_val"
         text: "Say hello"
         next_node_id: "val_greeting"
-        time_block_cost:
-          amount: 1
-          description: "Approaching Val"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_greeting:
     id: "val_greeting"
@@ -66,21 +57,12 @@ nodes:
       - id: "introduce_self"
         text: "I'm [Player Name]. New here myself."
         next_node_id: "val_relief"
-        time_block_cost:
-          amount: 1
-          description: "Introducing yourself"
       - id: "ask_about_notebook"
         text: "I noticed your notebook—are you studying for a class?"
         next_node_id: "val_studying"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her studies"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_relief:
     id: "val_relief"
@@ -92,21 +74,12 @@ nodes:
       - id: "ask_about_origin"
         text: "Where are you from, Val?"
         next_node_id: "val_origin"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her background"
       - id: "ask_about_notebook"
         text: "What are you studying?"
         next_node_id: "val_studying"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her studies"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_studying:
     id: "val_studying"
@@ -118,21 +91,12 @@ nodes:
       - id: "encourage_val"
         text: "That sounds really ambitious. Social work is important work."
         next_node_id: "val_motivation"
-        time_block_cost:
-          amount: 1
-          description: "Encouraging Val"
       - id: "ask_about_motivation"
         text: "What made you want to become a social worker?"
         next_node_id: "val_motivation"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her motivation"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_motivation:
     id: "val_motivation"
@@ -148,21 +112,12 @@ nodes:
       - id: "ask_about_dad"
         text: "How's your dad doing with you being so far away?"
         next_node_id: "val_family"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her family"
       - id: "ask_about_challenges"
         text: "What has been the hardest part of the transition?"
         next_node_id: "val_challenges"
-        time_block_cost:
-          amount: 1
-          description: "Asking about challenges"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_origin:
     id: "val_origin"
@@ -177,21 +132,12 @@ nodes:
       - id: "ask_about_dad"
         text: "It sounds like you and your dad are close."
         next_node_id: "val_family"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her father"
       - id: "ask_about_challenges"
         text: "Moving to the city must have been a big change."
         next_node_id: "val_challenges"
-        time_block_cost:
-          amount: 1
-          description: "Asking about challenges"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_family:
     id: "val_family"
@@ -206,21 +152,12 @@ nodes:
       - id: "ask_about_calls"
         text: "What do you and your mom talk about?"
         next_node_id: "val_mom_calls"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her mother"
       - id: "ask_about_challenges"
         text: "How do you balance everything?"
         next_node_id: "val_challenges"
-        time_block_cost:
-          amount: 1
-          description: "Asking about challenges"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_mom_calls:
     id: "val_mom_calls"
@@ -235,21 +172,12 @@ nodes:
       - id: "ask_about_challenges"
         text: "It sounds like you have a strong support system. What about here?"
         next_node_id: "val_challenges"
-        time_block_cost:
-          amount: 1
-          description: "Asking about local challenges"
       - id: "offer_friendship"
         text: "If you ever want someone to study with or grab coffee, I'm here."
         next_node_id: "val_friendship"
-        time_block_cost:
-          amount: 1
-          description: "Offering friendship"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_challenges:
     id: "val_challenges"
@@ -276,9 +204,6 @@ nodes:
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_inner_strength:
     id: "val_inner_strength"
@@ -293,21 +218,12 @@ nodes:
       - id: "admire_determination"
         text: "That's really admirable, Val."
         next_node_id: "val_determination"
-        time_block_cost:
-          amount: 1
-          description: "Admiring her determination"
       - id: "ask_about_goals"
         text: "What do you hope to do after graduation?"
         next_node_id: "val_goals"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her goals"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_determination:
     id: "val_determination"
@@ -322,21 +238,12 @@ nodes:
       - id: "offer_encouragement"
         text: "You're doing something incredible. Don't forget that."
         next_node_id: "val_encouragement_response"
-        time_block_cost:
-          amount: 1
-          description: "Offering encouragement"
       - id: "ask_about_goals"
         text: "What kind of social work do you want to do?"
         next_node_id: "val_goals"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her goals"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_goals:
     id: "val_goals"
@@ -351,21 +258,12 @@ nodes:
       - id: "wish_luck"
         text: "I hope you achieve everything you're working toward, Val."
         next_node_id: "val_warm_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Wishing her luck"
       - id: "offer_support"
         text: "If there's ever anything I can help with, let me know."
         next_node_id: "val_friendship"
-        time_block_cost:
-          amount: 1
-          description: "Offering support"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_encouragement_response:
     id: "val_encouragement_response"
@@ -377,15 +275,9 @@ nodes:
       - id: "exchange_contact"
         text: "Would you like to exchange numbers? Maybe study together sometime?"
         next_node_id: "val_friendship"
-        time_block_cost:
-          amount: 1
-          description: "Exchanging contact info"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_friendship:
     id: "val_friendship"
@@ -400,15 +292,9 @@ nodes:
       - id: "close_conversation"
         text: "I'll see you around, Val. Good luck with everything."
         next_node_id: "val_warm_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending the conversation"
       - id: "reject_val"
         text: "I should go. Good luck with your studies."
         next_node_id: "node_val_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   val_warm_farewell:
     id: "val_warm_farewell"

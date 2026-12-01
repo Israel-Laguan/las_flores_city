@@ -11,18 +11,25 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "I confirmed it. Corporate security grabbed Beto an hour ago. They've taken him to the holding facility at the docks."
-    thought: "(Expression: default. She is eating a taco at a late-night street stand, seemingly entirely unbothered that their informant was just captured.)"
+    thought: "(She is eating a taco at a late-night street stand, seemingly entirely unbothered that their informant was just captured.)"
+    visual:
+      expression: default
     choices:
       - id: "react_save"
         text: "We need to hit the docks right now. Get your gear."
         next_node_id: "c1110000-0000-0000-0000-000000000022"
+        time_block_cost:
+          amount: 2
+          description: "Late-night meetup with Ana Kim at the taco stand"
 
   c1110000-0000-0000-0000-000000000022:
     id: "c1110000-0000-0000-0000-000000000022"
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "No. Security is mobilized at the docks. That means the server farm uptown is running on a skeleton crew. Beto bought us a window. We are hitting the servers."
-    thought: "(Expression: calculating. She calculates human tragedy purely as a logistical advantage. She expects the player to follow the logic.)"
+    thought: "(She calculates human tragedy purely as a logistical advantage. She expects the player to follow the logic.)"
+    visual:
+      expression: calculating
     choices:
       - id: "agree_cold"
         text: "You're right. Beto knew the risks. Let's take the servers."
@@ -51,13 +58,39 @@ nodes:
             romance: 1
           state_set:
             last_ana_encounter_at: NOW
+      - id: "burn_cover"
+        text: "Forget the servers—I'm leaking the docks raid under your press cover tonight and cashing out while they scramble."
+        next_node_id: "c1110000-0000-0000-0000-000000000028"
+        effects:
+          relationship_effect:
+            friendship: -5
+            romance: -5
+          state_set:
+            last_ana_encounter_at: NOW
+
+  c1110000-0000-0000-0000-000000000028:
+    id: "c1110000-0000-0000-0000-000000000028"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "You do that and you burn every source I spent three years building. If you publish early on my name, don't expect me to be here when the fallout hits."
+    thought: "(She freezes mid-bite, eyes flat. I just traded months of careful cover—and whatever trust was left between us—for a quick headline.)"
+    visual:
+      expression: "angry"
+    is_end: true
+    effects:
+      flag_set:
+        ana_tacos_done: true
+      state_set:
+        ana_tacos_outcome: "ex"
 
   c1110000-0000-0000-0000-000000000023:
     id: "c1110000-0000-0000-0000-000000000023"
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "Good. I'm glad we're on the same page. Let's move."
-    thought: "(Expression: determined. She respects the player's pragmatism, but the player has missed the chance to heal her core flaw. This locks out the Lover ending.)"
+    thought: "(She takes my pragmatism at face value, satisfied—and pulls that wall right back up between us.)"
+    visual:
+      expression: determined
     is_end: true
     effects:
       flag_set:
@@ -70,7 +103,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "Do what you want. But if you get caught, I will burn your files and deny I ever knew you."
-    thought: "(Expression: angry. She is furious that the player is letting emotion ruin the operation. Path to Enemy/Ex ending initiated.)"
+    thought: "(She's furious, already cutting ties before I can even walk away.)"
+    visual:
+      expression: angry
     is_end: true
     effects:
       flag_set:
@@ -83,7 +118,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "..."
-    thought: "(Expression: vulnerable. The player's words hit exactly the armor she built after Ken's betrayal. She looks away, gripping her coffee cup so hard her knuckles go white.)"
+    thought: "(The player's words hit exactly the armor she built after Ken's betrayal. She looks away, gripping her coffee cup so hard her knuckles go white.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "wait_vulnerable"
         text: "I know what Ken did to you. I'm not him. But I'm not leaving Beto."
@@ -94,7 +131,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "If we go to the docks, we lose the window on the servers. The entire case gets delayed by a month."
-    thought: "(Expression: sad. She isn't arguing logistics anymore; she's asking for reassurance.)"
+    thought: "(She isn't arguing logistics anymore; she's asking for reassurance.)"
+    visual:
+      expression: sad
     choices:
       - id: "reassure"
         text: "Then we spend another month building it. Together. Let's go get our guy."
@@ -105,7 +144,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "...Alright. I have the security patrol schedules for the docks. Give me two minutes to slice their comms."
-    thought: "(Expression: tender. A profound shift. She realizes the player is reliable in a way she hasn't experienced in years. Lover/Friend path secured.)"
+    thought: "(Something shifts behind her eyes. For once, she isn't running the numbers alone.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       flag_set:

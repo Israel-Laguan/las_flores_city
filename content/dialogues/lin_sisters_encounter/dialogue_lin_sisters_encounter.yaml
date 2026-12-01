@@ -16,15 +16,27 @@ nodes:
       - id: "reply_friendly"
         text: "Sorry, I was just noticing the intricate beadwork on your outfits. It's beautiful."
         next_node_id: "b2222222-2222-3333-4444-555555555555"
+        time_block_cost:
+          amount: 1
+          description: "Meeting the Lin sisters at the cafe"
       - id: "reply_imperial"
         text: "You both carry yourselves with a very classic elegance. Like ladies from an ancient imperial court."
         next_node_id: "h8888888-2222-3333-4444-555555555555"
+        time_block_cost:
+          amount: 1
+          description: "Meeting the Lin sisters at the cafe"
       - id: "reply_flirt_mei"
         text: "Actually, I was staring at you. I couldn't help myself."
         next_node_id: "e5555555-2222-3333-4444-555555555555"
+        time_block_cost:
+          amount: 1
+          description: "Meeting the Lin sisters at the cafe"
       - id: "reply_hostile"
         text: "Just wondering why you two look so aggressively defensive over a couple of lattes."
         next_node_id: "f6666666-2222-3333-4444-555555555555"
+        time_block_cost:
+          amount: 1
+          description: "Meeting the Lin sisters at the cafe"
 
   b2222222-2222-3333-4444-555555555555:
     id: "b2222222-2222-3333-4444-555555555555"

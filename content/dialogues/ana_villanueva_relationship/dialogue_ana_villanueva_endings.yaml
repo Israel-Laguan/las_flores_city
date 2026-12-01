@@ -11,25 +11,29 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "The shop opens at nine tomorrow. Whatever happens, the first day's ledger is balanced."
-    thought: "(Expression: default. The culmination of the arc. Her reaction depends on whether the player ever helped her step away from the hustle.)"
+    thought: "(She looks over the counter like she's already opening the register—unless she finally remembers how to clock out.)"
+    visual:
+      expression: "default"
     choices:
       - id: "trigger_lover"
-        text: "[Trigger Lover Ending: You showed her she could rest without earning it.]"
+        text: "You finally put a lock on the door."
         next_node_id: "c1120000-0000-0000-0000-000000000042"
         required_state:
           ana_date_outcome: "lover"
+        required_relationship:
+          romance: "gte:1"
       - id: "trigger_friend"
-        text: "[Trigger Friend Ending: You gave her a place where the numbers stop.]"
+        text: "Balanced ledgers and a real storefront. You made it."
         next_node_id: "c1120000-0000-0000-0000-000000000043"
         required_state:
           ana_date_outcome: "friend"
       - id: "trigger_ex"
-        text: "[Trigger Ex/Tragic Ending: You kept being her content.]"
+        text: "Four hundred thousand followers, and it still feels quiet in here."
         next_node_id: "c1120000-0000-0000-0000-000000000044"
         required_state:
           ana_date_outcome: "ex"
       - id: "trigger_enemy"
-        text: "[Trigger Enemy Ending: You shamed her ambition.]"
+        text: "Ana... wait. About the night market—"
         next_node_id: "c1120000-0000-0000-0000-000000000045"
         required_state:
           ana_date_outcome: "enemy_path"
@@ -39,7 +43,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "There's a sign on the door: 'Closing hours, 6 p.m. sharp.' I put it there myself. I made a reservation for after. No tripod. No ring light. ...Come hungry?"
-    thought: "(Expression: happy. The Lover Ending. Her hustle has a door she can lock, and she locks it to be with the player.)"
+    thought: "(She turns the key in the deadbolt with both hands. A real closing hour, and someone she actually wants on the other side of it.)"
+    visual:
+      expression: "happy"
     is_end: true
     effects:
       flag_set:
@@ -50,7 +56,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Thirty percent off for friends, a hundred for you. Don't tell my accountant. And first Fridays, phones in the bag. Deal?"
-    thought: "(Expression: tender. The Friend Ending. A warm, steady partnership with one protected evening a month.)"
+    thought: "(No pitch, no camera—just one protected evening a month where the numbers stop.)"
+    visual:
+      expression: "tender"
     is_end: true
     effects:
       flag_set:
@@ -61,7 +69,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Four hundred thousand followers and I ate dinner alone, filming it. You were right and you let me do it anyway. I'm moving to the capital to scale. Don't follow my page."
-    thought: "(Expression: sad. The Ex/Tragic Ending. She became the brand and lost the person. She is professional and tired, and she does not blame the player out loud.)"
+    thought: "(She is polished, tired, and already packed. She never blames me out loud, which somehow hurts worse.)"
+    visual:
+      expression: "sad"
     is_end: true
     effects:
       flag_set:
@@ -72,7 +82,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "You made my dream a joke in front of the only people I ever cared to impress. I'm taking my business where it's respected. Reviews are public, by the way. Two stars."
-    thought: "(Expression: angry. The Enemy Ending. She keeps the shop and her pride, and loses her trust in the player.)"
+    thought: "(She keeps the shop and her pride, and locks the door behind her with a polite, sharp sting.)"
+    visual:
+      expression: "angry"
     is_end: true
     effects:
       flag_set:

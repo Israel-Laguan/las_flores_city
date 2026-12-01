@@ -14,6 +14,9 @@ nodes:
       - id: "vdm_small_fry"
         text: "Then you know I'm just a lookout. Small fry."
         next_node_id: "f0000000-0000-0000-0000-000000000042"
+        time_block_cost:
+          amount: 1
+          description: "Talking with Camila at the aquarium"
 
   f0000000-0000-0000-0000-000000000042:
     id: "f0000000-0000-0000-0000-000000000042"
@@ -64,7 +67,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "They know? They already know?"
-    thought: "(Expression: afraid -> determined. She cycles through panic then snaps into action.)"
+    thought: "(She cycles through panic then snaps into action.)"
+    visual:
+      expression: determined
     choices:
       - id: "vdm_45_continue"
         text: "[Continue]"
@@ -75,7 +80,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Then we move the upload to tonight. Can you call the falsifier? We need to accelerate everything."
-    thought: "(Expression: determined. No time for warmth; pure mission-mode.)"
+    thought: "(No time for warmth; pure mission-mode.)"
+    visual:
+      expression: determined
     is_end: true
     effects:
       flag_set:

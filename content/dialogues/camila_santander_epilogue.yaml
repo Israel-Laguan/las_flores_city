@@ -42,7 +42,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "There you are. I was just about to lock the gate. The tourists are finally gone for the day, and I saved the good bottle of wine for us. Come sit."
-    thought: "(Expression: tender. She is at the fully constructed rural lodge, looking entirely at peace. The misanthropic armor is nowhere to be seen when it's just the two of you.)"
+    thought: "(She is at the fully constructed rural lodge, looking entirely at peace. The misanthropic armor is nowhere to be seen when it's just the two of you.)"
+    visual:
+      expression: tender
     choices:
       - id: "lover_sit"
         text: "Don't mind if I do. How was the business today?"
@@ -53,7 +55,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Profitable, exhausting, and exactly why I need you here to keep me sane. Now turn off your comms. You're on mountain time now."
-    thought: "(Expression: happy. She pours two glasses, entirely content.)"
+    thought: "(She pours two glasses, entirely content.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       flag_set:
@@ -64,7 +68,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Hey! Keep your voice down, I'm briefing a VIP tour group. But since you're here—take this. Found a sweet salvage spot near the old ridge. It's yours. Call it a partner dividend."
-    thought: "(Expression: calculating -> happy. She drops her 'tour guide' voice for a second, slipping a set of coordinates to the player with a wink.)"
+    thought: "(She drops her 'tour guide' voice for a second, slipping a set of coordinates to the player with a wink.)"
+    visual:
+      expression: happy
     choices:
       - id: "friend_thanks"
         text: "Thanks, partner. Don't let me interrupt the hustle."
@@ -75,7 +81,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Never. See you on the trails."
-    thought: "(Expression: determined. She turns back to her group, instantly switching her flawless customer-service smile back on.)"
+    thought: "(She turns back to her group, instantly switching her flawless customer-service smile back on.)"
+    visual:
+      expression: determined
     is_end: true
     effects:
       flag_set:
@@ -86,7 +94,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Oh. It's you. Listen, I have a board meeting with Horizon in ten minutes. I really can't be seen talking to... well. People from the old neighborhood. I have a reputation to maintain."
-    thought: "(Expression: calculating -> vulnerable. She is wearing a stiff corporate suit in the high-end district. She looks incredibly wealthy, but exhausted and cornered by her own success.)"
+    thought: "(She is wearing a stiff corporate suit in the high-end district. She looks incredibly wealthy, but exhausted and cornered by her own success.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "tragic_leave"
         text: "Right. Wouldn't want to ruin your image. See you around, Camila."
@@ -97,7 +107,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Yeah. See you."
-    thought: "(Expression: sad. She watches the player leave for a second too long before adjusting her collar and walking into the glass building.)"
+    thought: "(She watches the player leave for a second too long before adjusting her collar and walking into the glass building.)"
+    visual:
+      expression: sad
     is_end: true
     effects:
       flag_set:
@@ -108,7 +120,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "You. How did you survive the drop-bear snare? ...Never mind. Back off. I have three armed private security guards on speed dial, and this is a public street. You touch me, you go to a blacksite."
-    thought: "(Expression: shocked -> angry. She spots the player and visibly pales, taking a defensive step backward. The confident tour guide is replaced by cornered prey.)"
+    thought: "(She spots the player and visibly pales, taking a defensive step backward. The confident tour guide is replaced by cornered prey.)"
+    visual:
+      expression: angry
     choices:
       - id: "enemy_warn"
         text: "Just reminding you that I'm still here. Sleep with one eye open."
@@ -119,7 +133,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Stay away from me!"
-    thought: "(Expression: afraid. She practically runs in the opposite direction, abandoning whatever business she had in the area.)"
+    thought: "(She practically runs in the opposite direction, abandoning whatever business she had in the area.)"
+    visual:
+      expression: afraid
     is_end: true
     effects:
       flag_set:

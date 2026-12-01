@@ -11,18 +11,25 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "This is the place? It smells like burned circuit boards."
-    thought: "(Expression: determined. She surveys the forger's back-alley shop with nervous energy.)"
+    thought: "(She surveys the forger's back-alley shop with nervous energy.)"
+    visual:
+      expression: determined
     choices:
       - id: "falsifier_player_talks"
         text: "It usually does. Let me do the talking."
         next_node_id: "f0000000-0000-0000-0000-000000000022"
+        time_block_cost:
+          amount: 2
+          description: "Working with Camila on the falsifier run"
 
   f0000000-0000-0000-0000-000000000022:
     id: "f0000000-0000-0000-0000-000000000022"
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Actually, I prepared a brief on the exact level of access we need. I have it right here — the technical specifications for a Tier-2 Van Der Meer administrative subnet badge, the biometric spoofing requirements, and a cost breakdown I found in a university—"
-    thought: "(Expression: focused. She immediately overrides the player's lead, pulling out a document folder.)"
+    thought: "(She immediately overrides the player's lead, pulling out a document folder.)"
+    visual:
+      expression: focused
     choices:
       - id: "falsifier_responds"
         text: "..."
@@ -42,7 +49,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "What? Why?"
-    thought: "(Expression: shocked. She genuinely doesn't understand.)"
+    thought: "(She genuinely doesn't understand.)"
+    visual:
+      expression: shocked
     choices:
       - id: "falsifier_idealist"
         text: "[Falsifier]: Because it means I'm doing the job for an idealist, and idealists get nervous, and nervous clients talk to people they shouldn't."
@@ -70,7 +79,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Thank you. I would have argued with him for an hour."
-    thought: "(Expression: tender. A rare, quiet moment of genuine gratitude.)"
+    thought: "(A rare, quiet moment of genuine gratitude.)"
+    visual:
+      expression: tender
     choices:
       - id: "falsifier_26_continue"
         text: "[Continue]"
@@ -81,7 +92,8 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I'm standing right here. I can handle pressure."
-    thought: "(Expression: angry.)"
+    visual:
+      expression: angry
     choices:
       - id: "falsifier_27_continue"
         text: "[Continue]"
@@ -92,7 +104,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "...Can you tell him I can handle pressure?"
-    thought: "(Expression: vulnerable. A small, involuntary concession.)"
+    thought: "(A small, involuntary concession.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "falsifier_28_continue"
         text: "[Continue]"
@@ -112,7 +126,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Crystal. Let's talk delivery timeline."
-    thought: "(Expression: determined. She steps forward and immediately cuts the player out of the negotiation she just made them facilitate.)"
+    thought: "(She steps forward and immediately cuts the player out of the negotiation she just made them facilitate.)"
+    visual:
+      expression: determined
     is_end: true
     effects:
       flag_set:

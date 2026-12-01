@@ -84,6 +84,25 @@ describe('validateContentString', () => {
     expect(result.valid).toBe(false);
     expect(result.errors.some(e => e.message.includes('YAML parse error'))).toBe(true);
   });
+
+  test('warns when dialogue thought contains Expression or Ending author meta', async () => {
+    const yamlWithMetaThought = `
+id: 66666666-6666-6666-6666-666666666666
+name: Meta Thought Dialogue
+start_node_id: start
+nodes:
+  start:
+    id: start
+    type: character
+    text: Hello.
+    thought: "(Expression: happy. The Lover Ending.)"
+    is_end: true
+`;
+    const result = await validateContentString(yamlWithMetaThought, 'dialogue');
+    expect(result.valid).toBe(true);
+    expect(result.warnings.some(w => w.includes('Expression:'))).toBe(true);
+    expect(result.warnings.some(w => w.includes('Ending.'))).toBe(true);
+  });
 });
 
 describe('validateContentByType (now exported)', () => {

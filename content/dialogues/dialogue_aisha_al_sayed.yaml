@@ -30,9 +30,6 @@ nodes:
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   observe_aisha:
     id: "observe_aisha"
@@ -43,15 +40,9 @@ nodes:
       - id: "approach_aisha"
         text: "Approach her"
         next_node_id: "aisha_greeting"
-        time_block_cost:
-          amount: 1
-          description: "Approaching Aisha"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_greeting:
     id: "aisha_greeting"
@@ -66,21 +57,12 @@ nodes:
       - id: "introduce_yourself"
         text: "I'm [Player Name]. Just stopping by for a coffee."
         next_node_id: "aisha_response"
-        time_block_cost:
-          amount: 1
-          description: "Introducing yourself"
       - id: "ask_about_work"
         text: "I noticed you're reviewing some technical documents. Are you an engineer?"
         next_node_id: "aisha_work"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her work"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_response:
     id: "aisha_response"
@@ -92,21 +74,12 @@ nodes:
       - id: "ask_about_work"
         text: "What do you do for work?"
         next_node_id: "aisha_work"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her work"
       - id: "comment_on_cafe"
         text: "Yes, Marco does a great job with the coffee."
         next_node_id: "aisha_cafe_comment"
-        time_block_cost:
-          amount: 1
-          description: "Commenting on the cafe"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_cafe_comment:
     id: "aisha_cafe_comment"
@@ -118,21 +91,12 @@ nodes:
       - id: "ask_about_work"
         text: "Well, I'm glad you have a place to unwind. What do you do for work?"
         next_node_id: "aisha_work"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her work"
       - id: "end_conversation"
         text: "I should let you get back to your coffee."
         next_node_id: "farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending the conversation"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_work:
     id: "aisha_work"
@@ -162,9 +126,6 @@ nodes:
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_minera_estrella:
     id: "aisha_minera_estrella"
@@ -179,23 +140,14 @@ nodes:
       - id: "ask_about_challenges"
         text: "It sounds intense. Do you face many challenges there?"
         next_node_id: "aisha_challenges"
-        time_block_cost:
-          amount: 1
-          description: "Asking about challenges"
         hidden_if:
           adeyemi_publicly_defended: true
       - id: "ask_about_goals"
         text: "What are your long-term goals at the company?"
         next_node_id: "aisha_goals"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her goals"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_challenges:
     id: "aisha_challenges"
@@ -210,21 +162,12 @@ nodes:
       - id: "ask_about_favoritism"
         text: "Have you experienced any favoritism yourself?"
         next_node_id: "aisha_favoritism"
-        time_block_cost:
-          amount: 1
-          description: "Asking about favoritism"
       - id: "offer_support"
         text: "That sounds tough. If you ever need someone to talk to, I'm here."
         next_node_id: "aisha_support"
-        time_block_cost:
-          amount: 1
-          description: "Offering support"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_support:
     id: "aisha_support"
@@ -239,21 +182,12 @@ nodes:
       - id: "ask_about_documentation"
         text: "If you need to talk more, I'm here. Have you documented any of these issues?"
         next_node_id: "aisha_documentation"
-        time_block_cost:
-          amount: 1
-          description: "Asking about documentation"
       - id: "ask_about_favoritism"
         text: "You mentioned favoritism — can you tell me more?"
         next_node_id: "aisha_favoritism"
-        time_block_cost:
-          amount: 1
-          description: "Asking about favoritism"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_favoritism:
     id: "aisha_favoritism"
@@ -268,21 +202,12 @@ nodes:
       - id: "ask_about_documentation"
         text: "Have you documented any of these patterns?"
         next_node_id: "aisha_documentation"
-        time_block_cost:
-          amount: 1
-          description: "Asking about documentation"
       - id: "ask_about_goals"
         text: "What are your goals at Minera Estrella?"
         next_node_id: "aisha_goals"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her goals"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_documentation:
     id: "aisha_documentation"
@@ -298,15 +223,9 @@ nodes:
       - id: "offer_help"
         text: "If there's anything I can do to help, just let me know."
         next_node_id: "aisha_help"
-        time_block_cost:
-          amount: 1
-          description: "Offering help"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_help:
     id: "aisha_help"
@@ -321,21 +240,12 @@ nodes:
       - id: "ask_about_neptunes_haven"
         text: "Tell me more about Neptunes Haven."
         next_node_id: "aisha_goals"
-        time_block_cost:
-          amount: 1
-          description: "Asking about Neptunes Haven"
       - id: "ask_about_greenwatch"
         text: "What about Greenwatch?"
         next_node_id: "aisha_personal_life"
-        time_block_cost:
-          amount: 1
-          description: "Asking about Greenwatch"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_goals:
     id: "aisha_goals"
@@ -350,21 +260,12 @@ nodes:
       - id: "wish_luck"
         text: "I wish you the best of luck with your goals."
         next_node_id: "aisha_luck"
-        time_block_cost:
-          amount: 1
-          description: "Wishing her luck"
       - id: "ask_about_personal_life"
         text: "What do you like to do outside of work?"
         next_node_id: "aisha_personal_life"
-        time_block_cost:
-          amount: 1
-          description: "Asking about her personal life"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_luck:
     id: "aisha_luck"
@@ -376,15 +277,9 @@ nodes:
       - id: "end_conversation"
         text: "Take care, Aisha. It was nice meeting you."
         next_node_id: "farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending the conversation"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   aisha_personal_life:
     id: "aisha_personal_life"
@@ -399,15 +294,9 @@ nodes:
       - id: "end_conversation"
         text: "That sounds like a good balance. Take care, Aisha."
         next_node_id: "farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending the conversation"
       - id: "reject_aisha"
         text: "Actually, I need to go. This isn't my concern."
         next_node_id: "node_aisha_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
 
   node_aisha_rejection:

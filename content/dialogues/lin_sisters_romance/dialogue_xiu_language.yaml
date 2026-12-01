@@ -16,9 +16,15 @@ nodes:
       - id: "teach_useful"
         text: "Sure. Teach me something I can use when I visit the docks."
         next_node_id: "e2222222-4444-5555-6666-777777777777"
+        time_block_cost:
+          amount: 2
+          description: "Spending a quiet evening with Lin Xiu"
       - id: "teach_endearment"
         text: "Only if you teach me a term of endearment."
         next_node_id: "e3333333-4444-5555-6666-777777777777"
+        time_block_cost:
+          amount: 2
+          description: "Spending a quiet evening with Lin Xiu"
 
   e2222222-4444-5555-6666-777777777777:
     id: "e2222222-4444-5555-6666-777777777777"

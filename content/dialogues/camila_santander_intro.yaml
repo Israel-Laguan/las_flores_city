@@ -11,26 +11,36 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "So, what do you think? Beautiful, right? You can't get air this clean down in the city. Just breathe it in."
-    thought: "(Expression: happy. She gives a flawless, infectious smile. She's laying on the charm thick.)"
+    thought: "(She gives a flawless, infectious smile. She's laying on the charm thick.)"
+    visual:
+      expression: happy
     choices:
       - id: "reply_beautiful"
         text: "It's amazing. Thanks for bringing me up here."
         next_node_id: "intro_node_2"
+        time_block_cost:
+          amount: 1
+          description: "Walking the mountain trail with Camila Santander"
         effects:
           relationship_effect:
             friendship: 1
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "reply_suspicious"
         text: "It's nice. But I know you didn't bring me all the way out here just for the fresh air."
         next_node_id: "intro_node_2"
+        time_block_cost:
+          amount: 1
+          description: "Walking the mountain trail with Camila Santander"
 
   intro_node_2:
     id: "intro_node_2"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Anytime! Though... enjoy it while you can. This whole ridge? Might be paved over by next year. Horizon Development wants to build a massive resort right on top of this trail."
-    thought: "(Expression: sad. She smoothly transitions from cheerful to concerned, baiting the hook.)"
+    thought: "(She smoothly transitions from cheerful to concerned, baiting the hook.)"
+    visual:
+      expression: sad
     choices:
       - id: "sympathize_nature"
         text: "That's terrible. The ecosystem will be devastated."
@@ -44,7 +54,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Exactly. It's a tragedy. Look—up there. Another one of their surveying drones. They buzz around all day, scaring the wildlife and mapping the terrain."
-    thought: "(Expression: angry. She points up at a small, sleek drone hovering near the treeline, genuine annoyance cracking her facade.)"
+    thought: "(She points up at a small, sleek drone hovering near the treeline, genuine annoyance cracking her facade.)"
+    visual:
+      expression: angry
     choices:
       - id: "hack_drone"
         text: "[Hack the drone's navigation protocol to send it crashing into the trees.]"
@@ -53,7 +65,7 @@ nodes:
           relationship_effect:
             friendship: 2
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "throw_rock"
         text: "[Pick up a heavy rock and smash the drone out of the air.]"
         next_node_id: "intro_node_trust_gained"
@@ -61,7 +73,7 @@ nodes:
           relationship_effect:
             friendship: 2
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "ignore_drone"
         text: "That sucks. Well, I should probably head back down to the city."
         next_node_id: "intro_node_part_ways"
@@ -71,7 +83,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Whoa. You didn't even hesitate... I like that. You know, I could actually use someone with your lack of restraint. I need to delay their main surveying team tomorrow, and I can't be seen doing it. Help me out, and I'll make sure you're very well compensated."
-    thought: "(Expression: surprised -> calculating. She assesses the player's quick action and immediately recognizes their utility.)"
+    thought: "(She assesses the player's quick action and immediately recognizes their utility.)"
+    visual:
+      expression: calculating
     is_end: true
     effects:
       flag_set:
@@ -84,7 +98,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Right. The city. Well, watch your step on the way down. The trails are getting more crowded every day."
-    thought: "(Expression: neutral. Her smile turns professional and polite. The player isn't useful to her right now, so she drops the hook.)"
+    thought: "(Her smile turns professional and polite. The player isn't useful to her right now, so she drops the hook.)"
+    visual:
+      expression: neutral
     is_end: true
     effects:
       flag_set:

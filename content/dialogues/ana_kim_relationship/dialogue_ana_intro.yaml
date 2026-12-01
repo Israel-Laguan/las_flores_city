@@ -11,21 +11,31 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "Can I help you? I'm in the middle of preparing a rather extensive research review."
-    thought: "(Expression: default. She doesn't look up from her laptop, projecting the perfect image of a stressed grad student. She is actually running a background check on a corporate proxy.)"
+    thought: "(She doesn't look up from her laptop, projecting the perfect image of a stressed grad student. She is actually running a background check on a corporate proxy.)"
+    visual:
+      expression: default
     choices:
       - id: "ask_news"
         text: "Just taking a break. Did you see the news about the 'gas leak' explosion in the industrial district this morning?"
         next_node_id: "c1110000-0000-0000-0000-000000000003"
+        time_block_cost:
+          amount: 1
+          description: "Talking with Ana Kim at the library"
       - id: "ask_directions"
         text: "Just looking for the archives. Sorry to bother you."
         next_node_id: "c1110000-0000-0000-0000-000000000004"
+        time_block_cost:
+          amount: 1
+          description: "Talking with Ana Kim at the library"
 
   c1110000-0000-0000-0000-000000000004:
     id: "c1110000-0000-0000-0000-000000000004"
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "Down the hall, take a left. They close in twenty minutes."
-    thought: "(Expression: default. She dismisses the player immediately, returning her focus to the screen.)"
+    thought: "(She dismisses the player immediately, returning her focus to the screen.)"
+    visual:
+      expression: default
     is_end: true
     effects:
       flag_set:
@@ -36,7 +46,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "I saw the headline. Tragic accident. The city infrastructure has been failing for years. It's a miracle it doesn't happen more often."
-    thought: "(Expression: calculating. She gives a perfectly generic, non-committal answer, waiting to see if the player is just making small talk or if they actually see what's happening.)"
+    thought: "(She gives a perfectly generic, non-committal answer, waiting to see if the player is just making small talk or if they actually see what's happening.)"
+    visual:
+      expression: calculating
     choices:
       - id: "reply_heroic"
         text: "Someone needs to do something. The city needs to be held accountable so these accidents stop happening to innocent people."
@@ -58,7 +70,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "I'm sure the mayor's office will issue a very sternly worded statement. If you'll excuse me, I really need to finish this reading."
-    thought: "(Expression: default. She writes the player off as dangerously naive. Amateurs who want to be heroes get themselves killed.)"
+    thought: "(She writes the player off as dangerously naive. Amateurs who want to be heroes get themselves killed.)"
+    visual:
+      expression: default
     is_end: true
     effects:
       flag_set:
@@ -69,7 +83,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "Right. Excuse me, I need to get back to my work."
-    thought: "(Expression: default. She writes the player off as apathetic and useless. She turns up the volume on her earbud to end the conversation.)"
+    thought: "(She writes the player off as apathetic and useless. She turns up the volume on her earbud to end the conversation.)"
+    visual:
+      expression: default
     is_end: true
     effects:
       flag_set:
@@ -80,7 +96,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "..."
-    thought: "(Expression: surprised. She stops typing. The left, more-hooded eyelid twitches slightly as she processes that the player actually pays attention.)"
+    thought: "(She stops typing. The left, more-hooded eyelid twitches slightly as she processes that the player actually pays attention.)"
+    visual:
+      expression: surprised
     choices:
       - id: "wait_for_response"
         text: "[Wait for her response]"
@@ -91,7 +109,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "You pay attention. That's a rare trait in this city. Sit down."
-    thought: "(Expression: calculating. She closes her laptop slightly, dropping the 'bored student' act entirely. She's assessing the player's utility.)"
+    thought: "(She closes her laptop slightly, dropping the 'bored student' act entirely. She's assessing the player's utility.)"
+    visual:
+      expression: calculating
     choices:
       - id: "sit_down"
         text: "[Sit down across from her]"
@@ -102,7 +122,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "If you know they were scrubbing servers, you also know they missed the physical backups at the transit hub. I can't get in there without drawing the wrong kind of attention. You don't look like you care about drawing attention."
-    thought: "(Expression: determined. She offers a transaction. This is a test to see if the player is competent enough to survive doing her dirty work.)"
+    thought: "(She offers a transaction. This is a test to see if the player is competent enough to survive doing her dirty work.)"
+    visual:
+      expression: determined
     choices:
       - id: "accept_mission"
         text: "You want me to pull the physical drives for you. What's in it for me?"
@@ -113,7 +135,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "Proof. Names. The actual architecture of who runs what in Las Flores, stripped of the PR. I build cases. You're going to help me finish one. Bring me the drives, and I'll share what I find."
-    thought: "(Expression: default. She opens her laptop again, slipping back into her cover identity. The deal is struck.)"
+    thought: "(She opens her laptop again, slipping back into her cover identity. The deal is struck.)"
+    visual:
+      expression: default
     is_end: true
     effects:
       flag_set:

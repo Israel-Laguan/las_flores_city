@@ -11,25 +11,29 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "The data has been published. The arrests are happening as we speak. It's over."
-    thought: "(Expression: default. The culmination of the entire game's investigation. Her reaction depends entirely on the player's past choices.)"
+    thought: "(Her voice is steady, but her eyes stay on mine—waiting to see what I make of the wreckage.)"
+    visual:
+      expression: "default"
     choices:
       - id: "trigger_lover"
-        text: "[Trigger Lover Ending: You confronted her flaw and protected her.]"
+        text: "You put your name on it. Was that for me?"
         next_node_id: "c1110000-0000-0000-0000-000000000032"
         required_state:
           ana_tacos_outcome: "lover"
+        required_relationship:
+          romance: "gte:1"
       - id: "trigger_friend"
-        text: "[Trigger Friend Ending: You maintained a steady, professional relationship.]"
+        text: "We did good work."
         next_node_id: "c1110000-0000-0000-0000-000000000033"
         required_state:
           ana_tacos_outcome: "friend"
       - id: "trigger_ex"
-        text: "[Trigger Ex/Tragic Ending: You used her cover for a quick win.]"
+        text: "...I know what I did with your cover."
         next_node_id: "c1110000-0000-0000-0000-000000000034"
         required_state:
           ana_tacos_outcome: "ex"
       - id: "trigger_enemy"
-        text: "[Trigger Enemy Ending: You blocked her investigation to protect a faction.]"
+        text: "You're not going to thank me, are you."
         next_node_id: "c1110000-0000-0000-0000-000000000035"
         required_state:
           ana_tacos_outcome: "enemy"
@@ -39,7 +43,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "I sent a draft of the follow-up piece to your secure drive. I... actually put my real name on this one. And yours. I wrote about what you did for Beto. What you did for me."
-    thought: "(Expression: happy. The Lover Ending. She has dropped her armor entirely. The player wakes to find she has finally stepped out of the shadows, and brought them with her.)"
+    thought: "(The armor is gone. For the first time since the library, she isn't hiding behind an alias or a screen.)"
+    visual:
+      expression: "happy"
     is_end: true
     effects:
       flag_set:
@@ -50,7 +56,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "The article dropped under a pseudonym, but Lina Kim is verifying it publicly. We did good work. You're a good source. Don't get yourself killed on the next one."
-    thought: "(Expression: determined. The Friend Ending. A solid, respectful conclusion. She remains in the shadows, but considers the player a trusted ally.)"
+    thought: "(Still operating from the shadows, still careful—but there's real respect behind the warning.)"
+    visual:
+      expression: "determined"
     is_end: true
     effects:
       flag_set:
@@ -61,7 +69,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "I survived the raid, no thanks to you acting early. The investigation is burnt. I'm leaving for the north tonight. Don't contact me again."
-    thought: "(Expression: sad. The Ex/Tragic Ending. The player burned her cover for a short-term win. She offers precise, undramatic closure and leaves the city.)"
+    thought: "(No raised voice, no speech. Just clean, cold closure before she walks out.)"
+    visual:
+      expression: "sad"
     is_end: true
     effects:
       flag_set:
@@ -72,7 +82,9 @@ nodes:
     type: "character"
     speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
     text: "You think you buried it. But I published the account anyway. Your name is in the third paragraph. You made your choice, now live with it."
-    thought: "(Expression: angry. The Enemy Ending. She caught the player protecting the corrupt factions. She destroys them with meticulous, fair journalism.)"
+    thought: "(Not a threat—a published fact. She built the case with the same precision she used to bring me in.)"
+    visual:
+      expression: "angry"
     is_end: true
     effects:
       flag_set:

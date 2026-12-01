@@ -12,7 +12,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "She sits alone at the far end of the half-empty lounge bar — street clothes, dark hair in a loose bun, one earbud in, thumb hovering over the same flight rebooked three times already. She catches you looking. 'Can I help you, or is this terminal people-watching?' You've seen her around the terminal in uniform. Off-duty, she looks like a different person."
-    thought: "(Expression: default. Off-duty, unguarded by the uniform, she still scans the room like she's working a cabin — warmth on standby, doors accounted for.)"
+    thought: "(Off-duty, unguarded by the uniform, she still scans the room like she's working a cabin — warmth on standby, doors accounted for.)"
     visual:
       expression: default
       position: right
@@ -43,7 +43,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Mm? Oh — no, not flying tonight. Just... waiting. Sorry, long day. You fly often? You look familiar. Terminal-familiar, I mean. That's usually all people here are to each other."
-    thought: "(Expression: default. The smile is automatic, cabin-crew warm and completely weightless. She answers exactly as much as politeness requires and nothing more.)"
+    thought: "(The smile is automatic, cabin-crew warm and completely weightless. She answers exactly as much as politeness requires and nothing more.)"
     visual:
       expression: default
       position: right
@@ -58,7 +58,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "From? Ha — everywhere. That's the job. You pick up cities like stamps. Lima one week, Amsterdam the next. Home is gate C12, honestly."
-    thought: "(Expression: focused. The answer is smooth because it has been delivered before — a script worn smooth. Her thumb goes still on the phone screen for half a second too long.)"
+    thought: "(The answer is smooth because it has been delivered before — a script worn smooth. Her thumb goes still on the phone screen for half a second too long.)"
     visual:
       expression: focused
     choices:
@@ -71,7 +71,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...You know what, it's getting late, and I have an early sign-in. It was nice talking to you. Really. Enjoy your drink."
-    thought: "(Expression: default. The warmth switches off like a cabin light. Whatever door he knocked on, she has decided he knocked too hard.)"
+    thought: "(The warmth switches off like a cabin light. Whatever door he knocked on, she has decided he knocked too hard.)"
     visual:
       expression: default
     is_end: true
@@ -93,7 +93,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "A queue. That's cute. No queue. But let's get something straight — I decide when someone buys me a drink. Tonight I'll allow it. Bourbon. Neat. Sit if you can keep up."
-    thought: "(Expression: smirk. He flirted; she took the wheel within one sentence. This is her home turf — charming strangers is a skill she sharpened at a dinner table that never felt safe.)"
+    thought: "(He flirted; she took the wheel within one sentence. This is her home turf — charming strangers is a skill she sharpened at a dinner table that never felt safe.)"
     visual:
       expression: smirk
       position: right
@@ -127,7 +127,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Oh, I finished laughing at you before you sat down. Fine — topic's yours. Spend it well."
-    thought: "(Expression: happy. She's genuinely enjoying herself, which for her is the same thing as being in control. The earbud stays out. That's rare.)"
+    thought: "(She's genuinely enjoying herself, which for her is the same thing as being in control. The earbud stays out. That's rare.)"
     visual:
       expression: happy
     choices:
@@ -140,7 +140,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Bold first spend. ...Layover deals. I'm from wherever the layover deals are good. Ask me something cheaper, guapo."
-    thought: "(Expression: calculating. Deflection number one, wrapped in a wink so he doesn't feel it land wrong. Nobody ever does. That's the point.)"
+    thought: "(Deflection number one, wrapped in a wink so he doesn't feel it land wrong. Nobody ever does. That's the point.)"
     visual:
       expression: calculating
     is_end: true
@@ -159,7 +159,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...I'm sorry, what did you just say?"
-    thought: "(Expression: shocked. The phone dips below the bar. Nobody watches her closely enough to count rebookings — she makes sure of it. For one unguarded second she just stares.)"
+    thought: "(The phone dips below the bar. Nobody watches her closely enough to count rebookings — she makes sure of it. For one unguarded second she just stares.)"
     visual:
       expression: shocked
       position: right
@@ -174,7 +174,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "That's... a strange thing to notice about a stranger. What else have you noticed, exactly?"
-    thought: "(Expression: contemplative. It sounds like a challenge but it isn't — it's an audit. She is deciding whether being seen is dangerous or interesting. It has never once been the second thing.)"
+    thought: "(It sounds like a challenge but it isn't — it's an audit. She is deciding whether being seen is dangerous or interesting. It has never once been the second thing.)"
     visual:
       expression: contemplative
     choices:
@@ -187,7 +187,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "I mention home all the— I'm from— ...Huh. Apparently I don't. Okay. You win. Sit down before I change my mind about you."
-    thought: "(Expression: vulnerable. The second deflection died halfway out of her mouth and now there's nowhere to put it. She should be annoyed. She's fascinated instead, and that frightens her more than being noticed did.)"
+    thought: "(The second deflection died halfway out of her mouth and now there's nowhere to put it. She should be annoyed. She's fascinated instead, and that frightens her more than being noticed did.)"
     visual:
       expression: vulnerable
     choices:
@@ -217,7 +217,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Valentina. And don't make it weird if I fall asleep standing up — red-eyes ruin me. ...Most people watch my face, you know. You watched my hands. That's new."
-    thought: "(Expression: tender. A real name, given voluntarily, which by her private accounting is worth more than a phone number. She still didn't say where she's from. But for the first time in months, the lounge feels less like waiting.)"
+    thought: "(A real name, given voluntarily, which by her private accounting is worth more than a phone number. She still didn't say where she's from. But for the first time in months, the lounge feels less like waiting.)"
     visual:
       expression: tender
     is_end: true

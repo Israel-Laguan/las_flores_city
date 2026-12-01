@@ -27,9 +27,6 @@ nodes:
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   observe_debate:
     id: "observe_debate"
@@ -40,15 +37,9 @@ nodes:
       - id: "join_debate"
         text: "Join the conversation"
         next_node_id: "elena_opening"
-        time_block_cost:
-          amount: 1
-          description: "Engaging in debate"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_opening:
     id: "elena_opening"
@@ -81,9 +72,6 @@ nodes:
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_agreement:
     id: "elena_agreement"
@@ -98,21 +86,12 @@ nodes:
       - id: "ask_about_examples"
         text: "Give me an example of this heroism."
         next_node_id: "elena_example"
-        time_block_cost:
-          amount: 1
-          description: "Seeking proof"
       - id: "challenge_again"
         text: "But what about the ones who get crushed?"
         next_node_id: "elena_concede"
-        time_block_cost:
-          amount: 1
-          description: "Playing devil's advocate"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_example:
     id: "elena_example"
@@ -127,21 +106,12 @@ nodes:
       - id: "admire"
         text: "That's genuinely inspiring."
         next_node_id: "elena_thanks"
-        time_block_cost:
-          amount: 1
-          description: "Expressing admiration"
       - id: "javier_rebuttal"
         text: "Javier, what do you think about that?"
         next_node_id: "javier_counter_example"
-        time_block_cost:
-          amount: 1
-          description: "Bringing Javier in"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_thanks:
     id: "elena_thanks"
@@ -156,21 +126,12 @@ nodes:
       - id: "ask_javier_final"
         text: "Javier, any final thoughts?"
         next_node_id: "javier_final"
-        time_block_cost:
-          amount: 1
-          description: "Seeking balance"
       - id: "end_conversation"
         text: "You've given me a lot to think about."
         next_node_id: "superhero_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending debate"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_concede:
     id: "elena_concede"
@@ -185,21 +146,12 @@ nodes:
       - id: "ask_javier_final"
         text: "Javier, any final thoughts?"
         next_node_id: "javier_final"
-        time_block_cost:
-          amount: 1
-          description: "Seeking balance"
       - id: "end_conversation"
         text: "You've given me a lot to think about."
         next_node_id: "superhero_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending debate"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   javier_cynicism:
     id: "javier_cynicism"
@@ -214,21 +166,12 @@ nodes:
       - id: "agree_with_javier"
         text: "Unfortunately, he's not wrong."
         next_node_id: "javier_agreement"
-        time_block_cost:
-          amount: 1
-          description: "Validating cynicism"
       - id: "challenge_javier"
         text: "That's a self-fulfilling prophecy."
         next_node_id: "elena_rebuttal"
-        time_block_cost:
-          amount: 1
-          description: "Defending hope"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   javier_counter:
     id: "javier_counter"
@@ -243,21 +186,12 @@ nodes:
       - id: "defend_elena"
         text: "Survival with dignity is still heroism."
         next_node_id: "elena_rebuttal"
-        time_block_cost:
-          amount: 1
-          description: "Supporting Elena"
       - id: "ask_for_solution"
         text: "So what's your solution, then?"
         next_node_id: "javier_solution"
-        time_block_cost:
-          amount: 1
-          description: "Seeking answers"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   javier_counter_example:
     id: "javier_counter_example"
@@ -272,21 +206,12 @@ nodes:
       - id: "defend_small_acts"
         text: "Small acts still matter."
         next_node_id: "elena_rebuttal"
-        time_block_cost:
-          amount: 1
-          description: "Defending incrementalism"
       - id: "ask_javier_solution"
         text: "So what would you do differently?"
         next_node_id: "javier_solution"
-        time_block_cost:
-          amount: 1
-          description: "Seeking alternatives"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   javier_agreement:
     id: "javier_agreement"
@@ -301,21 +226,12 @@ nodes:
       - id: "end_conversation"
         text: "I need to think about this."
         next_node_id: "superhero_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending debate"
       - id: "ask_javier_final"
         text: "Elena, what do you think about that?"
         next_node_id: "elena_final"
-        time_block_cost:
-          amount: 1
-          description: "Seeking Elena's response"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   javier_solution:
     id: "javier_solution"
@@ -330,21 +246,12 @@ nodes:
       - id: "end_conversation"
         text: "That's... depressing."
         next_node_id: "superhero_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending debate"
       - id: "ask_elena_response"
         text: "Elena, respond to that?"
         next_node_id: "elena_final"
-        time_block_cost:
-          amount: 1
-          description: "Seeking hope"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   javier_final:
     id: "javier_final"
@@ -359,15 +266,9 @@ nodes:
       - id: "thank_both"
         text: "Thanks for the discussion. I need to think about this."
         next_node_id: "superhero_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending debate"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_rebuttal:
     id: "elena_rebuttal"
@@ -382,21 +283,12 @@ nodes:
       - id: "agree"
         text: "I like that. Candles in the dark."
         next_node_id: "elena_thanks"
-        time_block_cost:
-          amount: 1
-          description: "Appreciating wisdom"
       - id: "javier_final"
         text: "Javier, final word?"
         next_node_id: "javier_final"
-        time_block_cost:
-          amount: 1
-          description: "Seeking balance"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   elena_final:
     id: "elena_final"
@@ -411,15 +303,9 @@ nodes:
       - id: "end_conversation"
         text: "Well said, Elena."
         next_node_id: "superhero_farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending debate"
       - id: "reject_debate"
         text: "This isn't my concern."
         next_node_id: "node_superhero_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Avoiding the debate"
 
   superhero_farewell:
     id: "superhero_farewell"

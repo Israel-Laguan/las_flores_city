@@ -11,21 +11,31 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Forty-five... fifty... fifty-five thousand. Not a bad haul for the week, considering we had to reroute three tours around those developer drones."
-    thought: "(Expression: calculating. She is sitting by a campfire outside her half-built rural lodge, flipping through a stack of physical cash. The charismatic 'tour guide' smile is completely gone.)"
+    thought: "(She is sitting by a campfire outside her half-built rural lodge, flipping through a stack of physical cash. The charismatic 'tour guide' smile is completely gone.)"
+    visual:
+      expression: calculating
     choices:
       - id: "ask_about_money"
         text: "You really keep track of every credit, don't you?"
         next_node_id: "hangout_node_2"
+        time_block_cost:
+          amount: 2
+          description: "Hanging out with Camila Santander"
       - id: "ask_about_facade"
         text: "It's weird seeing you without the giant fake smile."
         next_node_id: "hangout_node_2"
+        time_block_cost:
+          amount: 2
+          description: "Hanging out with Camila Santander"
 
   hangout_node_2:
     id: "hangout_node_2"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "The smile is for paying customers. You're not a customer. And yes, I track the money. Because money is the only thing in this city that doesn't lie to you."
-    thought: "(Expression: vulnerable. She doesn't look up from the cash. For a moment, the guarded, misanthropic wall cracks just a fraction.)"
+    thought: "(She doesn't look up from the cash. For a moment, the guarded, misanthropic wall cracks just a fraction.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "dig_deeper"
         text: "Who lied to you to make you this cynical?"
@@ -39,7 +49,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Everyone. My first business partner ran off with the seed money. The city council promised environmental protections and then sold our river rights to the highest bidder. People are just... exhausting. They always want something. Up here? The mountain doesn't want anything from me."
-    thought: "(Expression: sad. She finally looks at the player, the firelight catching the genuine exhaustion in her eyes.)"
+    thought: "(She finally looks at the player, the firelight catching the genuine exhaustion in her eyes.)"
+    visual:
+      expression: sad
     choices:
       - id: "push_romance"
         text: "I'm up here, and I don't want anything from you. Just your company."
@@ -48,7 +60,7 @@ nodes:
           relationship_effect:
             friendship: 3
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "push_friend"
         text: "That's rough. But you don't have to fight the developers entirely alone."
         next_node_id: "hangout_node_friend"
@@ -56,7 +68,7 @@ nodes:
           relationship_effect:
             friendship: 2
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "push_tragic"
         text: "If you hate people so much, why not just take the developers' buyout and disappear?"
         next_node_id: "hangout_node_tragic"
@@ -64,14 +76,16 @@ nodes:
           relationship_effect:
             friendship: -1
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
 
   hangout_node_3a:
     id: "hangout_node_3a"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Exactly. That's why we work well together. We both know the score. You help me protect my territory, I cut you in. Clean, simple, no messy emotions."
-    thought: "(Expression: determined. She nods approvingly, locking her emotional walls back firmly in place.)"
+    thought: "(She nods approvingly, locking her emotional walls back firmly in place.)"
+    visual:
+      expression: determined
     choices:
       - id: "push_friend_2"
         text: "I've got your back. As a partner."
@@ -80,7 +94,7 @@ nodes:
           relationship_effect:
             friendship: 2
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "push_enemy"
         text: "Just make sure my cut is always on time, or we'll have a problem."
         next_node_id: "hangout_node_enemy"
@@ -88,14 +102,16 @@ nodes:
           relationship_effect:
             friendship: -4
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
 
   hangout_node_lover:
     id: "hangout_node_lover"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "You... really mean that, don't you? Careful. You're going to ruin my perfectly cultivated hatred for humanity if you keep talking like that."
-    thought: "(Expression: tender. She offers a small, entirely genuine smile, putting the money away.)"
+    thought: "(She offers a small, entirely genuine smile, putting the money away.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       flag_set:
@@ -107,7 +123,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "I appreciate that. Truly. It's nice to have someone watching my six out here for once."
-    thought: "(Expression: happy. A solid, grounded nod of respect. The foundation of a real partnership.)"
+    thought: "(A solid, grounded nod of respect. The foundation of a real partnership.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       flag_set:
@@ -118,7 +136,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "The buyout... yeah. Horizon offered me a blank check yesterday. It would be enough to buy a private island. Never have to deal with another tourist again. It's tempting. Very tempting."
-    thought: "(Expression: calculating. The seed of selling out takes root in her mind as she stares into the fire.)"
+    thought: "(The seed of selling out takes root in her mind as she stares into the fire.)"
+    visual:
+      expression: calculating
     is_end: true
     effects:
       flag_set:
@@ -130,7 +150,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Is that a threat? Because you really don't want to threaten me on my own mountain. Let's just stick to the arrangement."
-    thought: "(Expression: angry. Her eyes narrow into a cold glare. The fragile trust shatters instantly.)"
+    thought: "(Her eyes narrow into a cold glare. The fragile trust shatters instantly.)"
+    visual:
+      expression: angry
     is_end: true
     effects:
       flag_set:

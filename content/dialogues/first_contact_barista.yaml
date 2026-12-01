@@ -29,9 +29,6 @@ nodes:
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   observe_cafe:
     id: "observe_cafe"
@@ -42,15 +39,9 @@ nodes:
       - id: "approach_counter"
         text: "Approach the counter"
         next_node_id: "marco_greeting"
-        time_block_cost:
-          amount: 1
-          description: "Approaching the counter"
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   marco_greeting:
     id: "marco_greeting"
@@ -88,9 +79,6 @@ nodes:
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   water_conversation:
     id: "water_conversation"
@@ -105,21 +93,12 @@ nodes:
       - id: "ask_about_districts"
         text: "What's good around here?"
         next_node_id: "district_tips"
-        time_block_cost:
-          amount: 1
-          description: "Getting recommendations"
       - id: "ask_about_him"
         text: "How long have you been here?"
         next_node_id: "marco_background"
-        time_block_cost:
-          amount: 1
-          description: "Getting to know Marco"
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   coffee_conversation:
     id: "coffee_conversation"
@@ -134,9 +113,6 @@ nodes:
       - id: "ask_about_nnm"
         text: "You know about N&M LTD?"
         next_node_id: "nnm_knowledge"
-        time_block_cost:
-          amount: 1
-          description: "Learning about N&M LTD"
         effects:
           relationship_effect:
             friendship: 3
@@ -145,15 +121,9 @@ nodes:
       - id: "ask_about_districts"
         text: "What's good around here?"
         next_node_id: "district_tips"
-        time_block_cost:
-          amount: 1
-          description: "Getting recommendations"
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   city_advice:
     id: "city_advice"
@@ -168,21 +138,12 @@ nodes:
       - id: "ask_about_districts"
         text: "Tell me more about the districts"
         next_node_id: "district_tips"
-        time_block_cost:
-          amount: 1
-          description: "Learning more"
       - id: "ask_about_him"
         text: "What about you?"
         next_node_id: "marco_background"
-        time_block_cost:
-          amount: 1
-          description: "Getting personal"
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   district_tips:
     id: "district_tips"
@@ -209,9 +170,6 @@ nodes:
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   marco_background:
     id: "marco_background"
@@ -226,9 +184,6 @@ nodes:
       - id: "ask_about_nnm"
         text: "What do you know about N&M LTD?"
         next_node_id: "nnm_knowledge"
-        time_block_cost:
-          amount: 1
-          description: "Investigating"
       - id: "thank_him"
         text: "Thanks for the story, Marco."
         next_node_id: "farewell"
@@ -240,9 +195,6 @@ nodes:
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   nnm_knowledge:
     id: "nnm_knowledge"
@@ -258,18 +210,12 @@ nodes:
       - id: "what_experiment"
         text: "What kind of experiment?"
         next_node_id: "experiment_details"
-        time_block_cost:
-          amount: 1
-          description: "Digging deeper"
       - id: "thank_him"
         text: "Interesting. Thanks, Marco."
         next_node_id: "farewell"
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   experiment_details:
     id: "experiment_details"
@@ -284,15 +230,9 @@ nodes:
       - id: "thank_him"
         text: "Thanks for the information."
         next_node_id: "farewell"
-        time_block_cost:
-          amount: 1
-          description: "Ending conversation"
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   additional_tips:
     id: "additional_tips"
@@ -316,9 +256,6 @@ nodes:
       - id: "reject_marco"
         text: "Actually, I need to go."
         next_node_id: "node_marco_rejection"
-        time_block_cost:
-          amount: 1
-          description: "Rejecting conversation"
 
   farewell:
     id: "farewell"

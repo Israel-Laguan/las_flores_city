@@ -11,18 +11,25 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "You made it! Perfect timing. Okay, look up at the ridge near the old pine. See that blinking red light? Horizon Development just installed a security camera to monitor 'unauthorized hikers'."
-    thought: "(Expression: calculating. She's standing deliberately behind a large boulder, completely out of the camera's line of sight.)"
+    thought: "(She's standing deliberately behind a large boulder, completely out of the camera's line of sight.)"
+    visual:
+      expression: calculating
     choices:
       - id: "ask_plan"
         text: "I see it. What's the plan?"
         next_node_id: "sabotage_node_2"
+        time_block_cost:
+          amount: 2
+          description: "Scouting the trail with Camila Santander"
 
   sabotage_node_2:
     id: "sabotage_node_2"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "The plan? You're going to take down that camera! Smash it, hack it, spray paint it—whatever you want. Teach those evil bastards a lesson, haha! Make it fun!"
-    thought: "(Expression: happy. She laughs, framing the felony destruction of property as a fun, spontaneous game between friends.)"
+    thought: "(She laughs, framing the felony destruction of property as a fun, spontaneous game between friends.)"
+    visual:
+      expression: happy
     choices:
       - id: "agree_enthusiastic"
         text: "Say less. I'll make sure it's offline permanently."
@@ -36,7 +43,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Hey, I have a tourism license to protect! If they catch me on tape, they pull my permit. But if they just catch some... unruly hiker they don't know? Well, I can't be held responsible for every random vandal on the mountain, can I?"
-    thought: "(Expression: calculating -> happy. She openly admits to using the player as a scapegoat, but delivers it with a playful wink.)"
+    thought: "(She openly admits to using the player as a scapegoat, but delivers it with a playful wink.)"
+    visual:
+      expression: happy
     choices:
       - id: "accept_logic"
         text: "Fair point. Plausible deniability. I'll take care of it."
@@ -50,7 +59,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Ooh, a tough negotiator. I like it. Fine, 20% bonus if you take it out without triggering the silent alarm. Now go get 'em, tiger."
-    thought: "(Expression: surprised -> determined. She respects the hustle, since it mirrors her own greed.)"
+    thought: "(She respects the hustle, since it mirrors her own greed.)"
+    visual:
+      expression: determined
     choices:
       - id: "go_do_it"
         text: "[Approach the camera.]"
@@ -61,7 +72,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "I'll be right here 'enjoying the scenery.' Let me know when the coast is clear!"
-    thought: "(Expression: tender. She gives an encouraging wave from her perfectly safe hiding spot.)"
+    thought: "(She gives an encouraging wave from her perfectly safe hiding spot.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       flag_set:

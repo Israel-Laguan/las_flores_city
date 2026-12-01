@@ -12,7 +12,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "A storm cell has the whole airport on ground stop. She's in the dim, half-deserted crew lounge with a cold tea she isn't drinking, watching nothing out the window."
-    thought: "(Expression: contemplative. She heard him come in and didn't perform a greeting — that alone says how heavy tonight is.)"
+    thought: "(She heard him come in and didn't perform a greeting — that alone says how heavy tonight is.)"
     visual:
       expression: contemplative
       position: right
@@ -42,7 +42,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Rough something. Sit if you want. I keep deciding not to say things and then almost saying them. It's exhausting. Maybe tonight I skip to the end."
-    thought: "(Expression: contemplative. She is negotiating with herself in real time. The story has never been told because telling it makes it real, and real things have to be survived.)"
+    thought: "(She is negotiating with herself in real time. The story has never been told because telling it makes it real, and real things have to be survived.)"
     visual:
       expression: contemplative
       position: right
@@ -57,7 +57,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "You know how I keep saying the long version isn't for layovers? The airport's closed, my flight's cancelled, and I'm tired of carrying the short one. So. Long version."
-    thought: "(Expression: vulnerable. She chose him on purpose this time — checked the trust like fuel quantity before committing. That's as close to a leap as she gets.)"
+    thought: "(She chose him on purpose this time — checked the trust like fuel quantity before committing. That's as close to a leap as she gets.)"
     visual:
       expression: vulnerable
     effects:
@@ -76,7 +76,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "You didn't push, that night at the bar. I've been thinking about it for weeks. Nobody's ever... Anyway. You once said you wanted the long version. Tonight the airline grounded me into generosity. Take my hand and don't let go while I do this."
-    thought: "(Expression: tender. She asked for contact instead of bracing against it — a first. Her hand is cold and her grip is too tight, and both of those are the most honest things she's offered anyone.)"
+    thought: "(She asked for contact instead of bracing against it — a first. Her hand is cold and her grip is too tight, and both of those are the most honest things she's offered anyone.)"
     visual:
       expression: tender
     effects:
@@ -95,7 +95,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "My father works for the Dragon Head. Not a soldier — don't picture guns. A manager. Middle of the ladder, quiet shirts, good watch. He was never married to my mother. He got her pregnant and then he was a weather pattern: an envelope of cash, a warning about who she wasn't allowed to see, a night of drinking until he was someone else. Money and jealousy. Never anything you'd call intimacy."
-    thought: "(Expression: sad. She recites it flat, the way crew read emergency exits — this happened, this happens. Saying 'the Dragon Head' out loud costs her something every time.)"
+    thought: "(She recites it flat, the way crew read emergency exits — this happened, this happens. Saying 'the Dragon Head' out loud costs her something every time.)"
     visual:
       expression: sad
     choices:
@@ -111,7 +111,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "She chased him. Through his handlers, can you believe it — a working-class girl from the outer districts sitting across from his bosses, vouching for herself, asking them to make him answer her calls. And it worked. Technically. My last name is proof. But his influence followed her everywhere. No one would hire her. She became a housewife without a wedding, waiting for envelopes. Somewhere in all that chasing she learned to hate him. There was no door out."
-    thought: "(Expression: afraid. This is the part she's ashamed of on her mother's behalf and furious about on her own. Her voice does the cabin-announcement steadiness thing when it might otherwise break.)"
+    thought: "(This is the part she's ashamed of on her mother's behalf and furious about on her own. Her voice does the cabin-announcement steadiness thing when it might otherwise break.)"
     visual:
       expression: afraid
     choices:
@@ -124,7 +124,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "I grew up learning that money is weather. Nice things appeared, then didn't. When tuition came due, I chased him myself — some months paid, some months left on read for weeks. His one real gift was connections. They landed me this uniform. Now that I earn my own keep? Payments stopped completely. Other cities, other women. Mom scrapes by and refuses my transfers — she keeps one script: buy your own house, don't end up waiting by a phone like me. I send it anyway. She sends back lectures. It's the only language we have left that doesn't hurt."
-    thought: "(Expression: calculating, going soft. The ledger voice comes naturally — she learned accounting before she learned attachment. Then the last line cracks the ledger open and she lets it stay cracked.)"
+    thought: "(The ledger voice comes naturally — she learned accounting before she learned attachment. Then the last line cracks the ledger open and she lets it stay cracked.)"
     visual:
       expression: calculating
     choices:
@@ -147,7 +147,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...That's not— "
-    thought: "(Expression: shocked. Every denial she owns lines up and refuses to deploy, because he didn't accuse her — he read her own logbook back to her. Her eyes are wet and furious about being wet. Nobody has ever connected the two ledgers before, including her.)"
+    thought: "(Every denial she owns lines up and refuses to deploy, because he didn't accuse her — he read her own logbook back to her. Her eyes are wet and furious about being wet. Nobody has ever connected the two ledgers before, including her.)"
     visual:
       expression: shocked
     choices:
@@ -160,7 +160,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...Okay. Okay, yes. Fine. He taught me the arithmetic without ever teaching it to me on purpose. Love arrives like his envelopes did — unpredictable, transactional, gone. So I leave first. Being left is unbearable. Leaving is just... scheduling. I don't know any other way to live. I genuinely don't. Is that what you wanted to hear?"
-    thought: "(Expression: vulnerable. It came out raw and unpolished, no deflection attached, which for Valentina is a confession delivered kneeling. The last question isn't hostility — it's terror, wearing sarcasm's jacket.)"
+    thought: "(It came out raw and unpolished, no deflection attached, which for Valentina is a confession delivered kneeling. The last question isn't hostility — it's terror, wearing sarcasm's jacket.)"
     visual:
       expression: vulnerable
     effects:
@@ -180,7 +180,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...What did you just ask me?"
-    thought: "(Expression: afraid. Everything warm in the room shuts off at once. Family is hers to give; the business is the other country — the one that eats curious people. He just planted a flag on the wrong side of the border.)"
+    thought: "(Everything warm in the room shuts off at once. Family is hers to give; the business is the other country — the one that eats curious people. He just planted a flag on the wrong side of the border.)"
     visual:
       expression: afraid
     effects:
@@ -202,7 +202,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...Don't do that again. Please. Not because it scares me. Because I can't have two worlds, and if you make me choose which one you get to be safe in, I'll choose wrong every time. ...The rest of what I said stands. All of it. Just — the business stays a locked door. Even from you."
-    thought: "(Expression: guarded. The panic settles back down into something like trust, bruised but breathing. She re-drew one boundary and left every other door she opened tonight still open. That took more forgiveness than she'll admit.)"
+    thought: "(The panic settles back down into something like trust, bruised but breathing. She re-drew one boundary and left every other door she opened tonight still open. That took more forgiveness than she'll admit.)"
     visual:
       expression: contemplative
     effects:
@@ -221,7 +221,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "This conversation is over. You don't get the family story AND the business tour, guapo. One of those is mine to give and one of those gets people's fingernails pulled out. ...Go home. Please. Before I remember that I liked you."
-    thought: "(Expression: angry. Underneath the fury is fear with its coat off — fear for him, though she'd rather swallow glass than say so. The hand she held is now a liability she regrets wanting.)"
+    thought: "(Underneath the fury is fear with its coat off — fear for him, though she'd rather swallow glass than say so. The hand she held is now a liability she regrets wanting.)"
     visual:
       expression: angry
     is_end: true
@@ -235,7 +235,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...You're not going to ask me anything? Analyze it? Fix it? You're just going to sit there holding my hand like the story is allowed to just exist? ...God. Okay. I need a minute with that. Stay there."
-    thought: "(Expression: tender. Silence, for her, has always been either punishment or ambush. This one is shelter. She files the sensation carefully, the way she'd stow something fragile in an overhead bin.)"
+    thought: "(Silence, for her, has always been either punishment or ambush. This one is shelter. She files the sensation carefully, the way she'd stow something fragile in an overhead bin.)"
     visual:
       expression: tender
     effects:
@@ -255,7 +255,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Ground stop's lifting. They'll call my flight. ...Thank you. For tonight. I have spent twenty-five years being a well-kept secret on both sides of my own family, and you just sat there and made room for all of it. I don't know what to call you yet. But you're in the long version now. Permanently. That's rarer than you think."
-    thought: "(Expression: determined. Exhausted, wrung-out determination — she told the whole story and the ceiling held. Whatever comes next, the secret is out of her body, and she is not putting it back.)"
+    thought: "(Exhausted, wrung-out determination — she told the whole story and the ceiling held. Whatever comes next, the secret is out of her body, and she is not putting it back.)"
     visual:
       expression: determined
     is_end: true

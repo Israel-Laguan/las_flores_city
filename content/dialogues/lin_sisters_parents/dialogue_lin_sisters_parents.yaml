@@ -16,12 +16,21 @@ nodes:
       - id: "reply_pragmatic"
         text: "I might not be from your community, but I respect the hustle. Tell your father I'm happy to help pull weight around the warehouse to prove it."
         next_node_id: "d2222222-4444-5555-6666-777777777777"
+        time_block_cost:
+          amount: 2
+          description: "Talking with the Lin sisters about their parents"
       - id: "reply_cultural"
         text: "It must be tough trying to preserve your Peranakan culture in a massive city like Las Flores. I want to learn about your traditions, not erase them."
         next_node_id: "d3333333-4444-4555-8666-777777770001"
+        time_block_cost:
+          amount: 2
+          description: "Talking with the Lin sisters about their parents"
       - id: "reply_rebellious"
         text: "It's 2077, not ancient Malacca. Your parents are living in the past—we should decide who we spend time with, not them."
         next_node_id: "d4444444-4444-5555-6666-777777777777"
+        time_block_cost:
+          amount: 2
+          description: "Talking with the Lin sisters about their parents"
 
   d2222222-4444-5555-6666-777777777777:
     id: "d2222222-4444-5555-6666-777777777777"
