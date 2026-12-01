@@ -162,6 +162,6 @@ nodes:
 metadata:
   version: "1.0"
   required_flags:
-    ana_drives_retrieved: true
+    ana_intro_deal_accepted: true
   hidden_if:
     ana_act2_coffee_done: true

@@ -142,7 +142,7 @@ nodes:
     effects:
       flag_set:
         ana_intro_done: true
-        ana_drives_retrieved: true
+        ana_intro_deal_accepted: true
 
 metadata:
   version: "1.0"

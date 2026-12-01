@@ -232,6 +232,12 @@ async function handleStartFallback(userId: string, dialogue: any, pinnedRevision
 
   const availableChoices = await filterChoices(rootNode.choices || [], userId, rootNode.speaker_id);
   const isEnd = rootNode.is_end === true || availableChoices.length === 0;
+  if (isEnd) {
+    await queryOLTP(
+      `UPDATE player_states SET current_node_id = NULL, active_dialogue_id = NULL, updated_at = NOW() WHERE user_id = $1 AND active_dialogue_id = $2`,
+      [userId, dialogue.id]
+    );
+  }
 
   const chunkPayload: ChunkPayload = {
     id: dialogue.id,
@@ -360,6 +366,12 @@ async function handleStartChunk(userId: string, dialogue: any, startChunkId: str
   const finalRootNode = finalResolved.mergedNodes[finalRootNodeId] || {};
   const availableChoices = await filterChoices(finalRootNode.choices || [], userId, finalRootNode.speaker_id);
   const isEnd = finalRootNode.is_end === true || availableChoices.length === 0;
+  if (isEnd) {
+    await queryOLTP(
+      `UPDATE player_states SET current_node_id = NULL, active_dialogue_id = NULL, updated_at = NOW() WHERE user_id = $1 AND active_dialogue_id = $2`,
+      [userId, dialogue.id]
+    );
+  }
   const tbCursor = await PlayerStateRepository.getDialogueCursor(userId);
 
   const chunkPayload: ChunkPayload = {
