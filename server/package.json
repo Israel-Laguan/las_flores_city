@@ -65,7 +65,7 @@
     "@types/jest": "~30.0.0",
     "@types/js-yaml": "~4.0.9",
     "@types/jsonwebtoken": "~9.0.10",
-    "@types/node": "~20.19.43",
+    "@types/node": "~26.6.11",
     "@types/pg": "~8.23.1",
     "@types/supertest": "~7.2.1",
     "fast-check": "~4.11.0",
