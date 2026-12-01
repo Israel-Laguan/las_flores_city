@@ -54,6 +54,8 @@ export {
   POSTURE_THRESHOLDS,
   POSTURES,
   PostureSchema,
+  isRelationshipDistant,
+  computeVibeDecay,
 } from './relationshipPostures.js';
 export type { Posture } from './relationshipPostures.js';
 

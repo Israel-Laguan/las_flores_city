@@ -30,6 +30,7 @@ nodes:
       - id: pjr5_branch_lover
         text: "[He's wearing a pin you haven't seen before - and it's for you]"
         next_node_id: pjr5_lover_start
+        vault_unlock: "c9000000-0000-4000-8000-000000000003"
         required_flags:
           pjr_lover_path: true
         required_relationship:
@@ -454,6 +455,7 @@ nodes:
     text: "For you. For me. For whatever this is. I wrote my name in it. Just my name. Not Peter Jr., not the brand. Just Peter. And then I left the rest blank. Because I don't know what comes next. And that's okay. The notebook doesn't have to be full. Neither do I. Look. No pin. He touches his bare collar, where the rainbow pin used to be."
     thought: "He takes a breath that seems to have been building for weeks. His hand finds the player's under the table, fingers lacing together like they've been waiting to do exactly this. The notebook between them is open, empty, full of possibility. The absence of the pin speaks louder than its presence ever could."
     visual:
+      mood: "soft_bloom"
       expression: happy
       position: right
     is_end: true

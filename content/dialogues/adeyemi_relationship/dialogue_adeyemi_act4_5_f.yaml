@@ -9,6 +9,10 @@ nodes:
     id: adeyemi_ord_hours_start
     type: system
     text: "You walk into a small, low-key noodle counter near the district office. You spot Adeyemi sitting alone, eating."
+    visual:
+      expression: default
+      position: right
+      transition: fade
     choices:
       - id: approach_adeyemi
         text: "Approach him."
@@ -23,6 +27,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "You look like you haven't eaten."
     thought: "He didn't invite me, but he's not dismissing me either."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: sit_down
         text: "Sit down."
@@ -32,6 +39,9 @@ nodes:
     id: adeyemi_ord_hours_order
     type: system
     text: "Adeyemi orders a second bowl without asking you what you want. He mentions a small theft case from years ago. A kid who got out."
+    visual:
+      expression: calculating
+      position: right
     choices:
       - id: ask_about_case
         text: "What happened to the kid?"
@@ -51,6 +61,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "He stayed out. That's all."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: continue_kid
         text: "Continue listening."
@@ -62,6 +75,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "What do you do when you're not doing... this?"
     thought: "It's an awkward question for him. He knows it."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: answer_honestly
         text: "[Answer honestly about your life]"
@@ -85,6 +101,9 @@ nodes:
     type: character
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "I used to run. I don't anymore."
+    visual:
+      expression: default
+      position: right
     choices:
       - id: nod
         text: "Nod."
@@ -96,6 +115,9 @@ nodes:
     speaker_id: a0000001-0000-4000-8000-000000000003
     text: "Same time next week doesn't have to mean anything."
     thought: "He paid for the food before I could even reach for my credits. He's standing up now."
+    visual:
+      expression: default
+      position: right
     is_end: true
     effects:
       flag_set:

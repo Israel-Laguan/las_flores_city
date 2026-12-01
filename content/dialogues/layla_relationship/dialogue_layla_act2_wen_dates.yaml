@@ -20,6 +20,13 @@ nodes:
       flag_set:
         layla_act2_met_wen: true
     choices:
+      - id: "act2_volatile"
+        text: "You're looking at me like you want to start a fight just to feel something."
+        next_node_id: "layla_act2_wen_intro"
+        required_posture: VOLATILE_ROMANCE
+        time_block_cost:
+          amount: 1
+          description: "Posture-reactive beat"
       - id: act2_wave
         text: "Nice to meet you, Wen."
         next_node_id: layla_act2_wen_intro

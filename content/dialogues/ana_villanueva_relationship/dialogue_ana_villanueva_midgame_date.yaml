@@ -11,11 +11,17 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Okay, sit on the left, the neon is better on your left. Don't look at the lens, look at the food. When I point, say 'mmm'. Natural!"
-    thought: "(Expression: happy. She has set up a tripod and a ring light before the first plate arrived. She has turned the date into a shoot before it started, and she is thrilled with the framing.)"
+    thought: "(She has set up a tripod and a ring light before the first plate arrived. She has turned the date into a shoot before it started, and she is thrilled with the framing.)"
+    visual:
+      mood: "night"
+      expression: happy
     choices:
       - id: "play_prop"
         text: "[Play along and be her scenery]"
         next_node_id: "c1120000-0000-0000-0000-000000000022"
+        time_block_cost:
+          amount: 2
+          description: "Night market date with Ana Villanueva"
         effects:
           relationship_effect:
             friendship: 3
@@ -25,6 +31,9 @@ nodes:
       - id: "take_phone"
         text: "Ana. Phone. Down. Now."
         next_node_id: "c1120000-0000-0000-0000-000000000023"
+        time_block_cost:
+          amount: 2
+          description: "Night market date with Ana Villanueva"
         effects:
           relationship_effect:
             friendship: -8
@@ -34,6 +43,9 @@ nodes:
       - id: "make_deal"
         text: "Every shop has closing hours. Give me ninety minutes. Treat it as a business decision."
         next_node_id: "c1120000-0000-0000-0000-000000000024"
+        time_block_cost:
+          amount: 2
+          description: "Night market date with Ana Villanueva"
         required_relationship:
           friendship: "gte:5"
         effects:
@@ -47,7 +59,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Perfect! That's a month of content from one dinner. You're a natural. We should do this every week."
-    thought: "(Expression: happy. She had a great day at work. She did not rest, she did not eat anything warm, and she did not notice. This locks out the Lover ending.)"
+    thought: "(She had a great shift. She didn't rest, didn't eat anything warm, and didn't notice I was barely here.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       flag_set:
@@ -58,7 +72,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Do not take my phone. You think this is a hobby? Rent is not a hobby. My parents counting coins every month is not a hobby."
-    thought: "(Expression: angry. The player has called her ambition frivolous in front of her own mirror. This starts the path toward the Enemy ending.)"
+    thought: "(Wrong nerve. Her jaw sets, and the whole table turns into a mirror of every doubt she's ever fought.)"
+    visual:
+      expression: angry
     is_end: true
     effects:
       flag_set:
@@ -69,7 +85,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Ninety minutes of dead feed costs me reach. Reach is revenue. So what do I get?"
-    thought: "(Expression: calculating. She is not offended; she is negotiating, and the player has finally spoken her language. The deal is a real one to her.)"
+    thought: "(She is not offended; she is negotiating, and the player has finally spoken her language. The deal is a real one to her.)"
+    visual:
+      expression: calculating
     choices:
       - id: "offer_post"
         text: "One photo at the end of the night. Your pick, your caption. It costs you nothing."
@@ -93,7 +111,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "...Ninety minutes. But if an order comes in, I take it. That's not up for negotiation."
-    thought: "(Expression: vulnerable. She hands over the phone and her hands do not know what to do. They keep drifting toward a pocket that is no longer there.)"
+    thought: "(She hands over the phone and her hands do not know what to do. They keep drifting toward a pocket that is no longer there.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "give_game"
         text: "Then give your hands something else. Guess what spice is in this one."
@@ -107,7 +127,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Tamarind? No, smoke. Wait, don't tell me. ...I haven't eaten something without photographing it in two years."
-    thought: "(Expression: happy. She laughs, really laughs, and guesses wrong on purpose just to be corrected. The salesperson is off duty.)"
+    thought: "(She laughs, really laughs, and guesses wrong on purpose just to be corrected. The salesperson is off duty.)"
+    visual:
+      expression: happy
     choices:
       - id: "ask_why_game"
         text: "Why two years?"
@@ -118,7 +140,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "This is the longest I've been still since the bank quoted me the loan. It's awful. ...It's also kind of nice?"
-    thought: "(Expression: sad. She tolerates the silence with visible discomfort and slowly learns it does not bite.)"
+    thought: "(She tolerates the silence with visible discomfort and slowly learns it does not bite.)"
+    visual:
+      expression: sad
     choices:
       - id: "ask_why_still"
         text: "What are you afraid will happen if you stop?"
@@ -129,7 +153,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "My parents taught for thirty years and still count coins at the end of the month. I decided nobody was ever going to hold my payroll over me. The thing is... I don't know who I am when nothing is for sale."
-    thought: "(Expression: vulnerable. The deepest thing she has said in the arc. She is not asking to be fixed; she is checking whether the player will stay.)"
+    thought: "(The deepest thing she has said in the arc. She is not asking to be fixed; she is checking whether the player will stay.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "lover_line"
         text: "You're not a storefront, Ana. You're allowed to be here without earning it."
@@ -167,7 +193,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "Okay. The phone stays face down. Tomorrow I'll review the dessert for my followers. Tonight it isn't for sale."
-    thought: "(Expression: tender. She leans her head on the player's shoulder for the first time. Lover path secured. The ring light is still on, and nobody turns it off.)"
+    thought: "(She leans her head against my shoulder. The ring light is still humming on the table, and neither of us bothers to turn it off.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       flag_set:
@@ -178,7 +206,9 @@ nodes:
     type: "character"
     speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
     text: "I'm not promising to log off. But that was the best ninety minutes I've had in a year. Same time next month? Phones in the bag."
-    thought: "(Expression: happy. Friend path secured. She has found something she did not know she was shopping for: a place where the numbers stop.)"
+    thought: "(For once, nobody is pitching anything. Just ninety quiet minutes where the numbers stop.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       flag_set:

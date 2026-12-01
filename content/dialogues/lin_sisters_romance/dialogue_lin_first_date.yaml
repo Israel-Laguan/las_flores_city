@@ -1,0 +1,128 @@
+id: "e0f3b4c5-d6e7-4890-8901-234567890210"
+name: "Lin Xiu - First Date by the Harbor"
+description: "An on-screen first date walking from the cafe toward the harbor with Lin Xiu, with an option to keep it one-on-one or invite Lin Mei along."
+scene_id: "123e4567-e89b-12d3-a456-426614174001"
+character_id: "33333333-4444-4555-8666-777777770001"
+dialogue_scope: "character"
+start_node_id: "lin_date_1"
+
+nodes:
+  lin_date_1:
+    id: "lin_date_1"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "You actually showed up! Mei said you'd flake after seeing how much studying we have. I grabbed two iced teas—do you want to walk down by the piers, or should I text Mei to join us?"
+    thought: "(She's holding two cups with condensed water already dripping onto her wrist, bouncing slightly on her heels.)"
+    visual:
+      expression: "happy"
+      position: "right"
+      transition: "fade"
+    choices:
+      - id: "date_xiu_solo"
+        text: "Just us today. Show me your favorite spot by the water."
+        next_node_id: "lin_date_2"
+        required_relationship:
+          friendship: "gte:5"
+        time_block_cost:
+          amount: 2
+          description: "Harbor walk with Lin Xiu"
+        effects:
+          relationship_effect:
+            friendship: 5
+            romance: 2
+            axes:
+              familiarity: 6
+              trust: 4
+          state_set:
+            lin_preferred_sister: "xiu"
+            last_lin_xiu_encounter_at: NOW
+      - id: "date_xiu_friendly"
+        text: "Just us—let's take a quick walk by the piers and clear our heads."
+        next_node_id: "lin_date_2"
+        time_block_cost:
+          amount: 2
+          description: "Harbor walk with Lin Xiu"
+        effects:
+          relationship_effect:
+            friendship: 4
+            axes:
+              familiarity: 5
+              trust: 3
+          state_set:
+            lin_preferred_sister: "xiu"
+            last_lin_xiu_encounter_at: NOW
+      - id: "date_invite_mei"
+        text: "Text Mei if she wants a break—she looked like she needed air."
+        next_node_id: "lin_date_3"
+        time_block_cost:
+          amount: 2
+          description: "Harbor walk with the Lin sisters"
+        effects:
+          relationship_effect:
+            target_character_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+            friendship: 5
+            axes:
+              familiarity: 5
+              trust: 4
+          state_set:
+            lin_preferred_sister: "mei"
+            last_lin_mei_encounter_at: NOW
+
+  lin_date_2:
+    id: "lin_date_2"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "Just us. Okay! Come on—there's an old crane pier where you can still smell the salt over the diesel."
+    thought: "(She falls into step beside me, swinging the extra straw between her fingers.)"
+    visual:
+      expression: "happy"
+    choices:
+      - id: "date_ask_beads"
+        text: "You still making those earrings? You've got a good eye."
+        next_node_id: "lin_date_4"
+
+  lin_date_3:
+    id: "lin_date_3"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "Aww, look at you worrying about my sister. Wait—she's already walking over with her notebook. Mei, over here!"
+    thought: "(Xiu waves cheerfully, though Mei's eyes narrow slightly as she spots us together.)"
+    visual:
+      expression: "happy"
+    choices:
+      - id: "date_mei_arrives"
+        text: "Hey, Mei. Thought you could use a break from the warehouse."
+        next_node_id: "lin_date_5"
+
+  lin_date_4:
+    id: "lin_date_4"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "When I can afford the glass beads, yeah. Mom says it's a waste of time compared to logistics, but... it's the one thing I do just because it's pretty."
+    thought: "(She stops by the railing, watching the ferries cross the bay.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        lin_first_date_done: true
+
+  lin_date_5:
+    id: "lin_date_5"
+    type: "character"
+    speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    text: "I don't take breaks. I just came down to check the tide tables. ...Thanks for the tea, though."
+    thought: "(She takes the cup anyway, standing just close enough to keep an eye on both of us.)"
+    visual:
+      expression: "calculating"
+    is_end: true
+    effects:
+      flag_set:
+        lin_first_date_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    lin_sisters_met: true
+  hidden_if:
+    lin_first_date_done: true

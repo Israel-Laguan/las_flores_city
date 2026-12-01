@@ -231,7 +231,19 @@ async function handleStartFallback(userId: string, dialogue: any, pinnedRevision
   });
 
   const availableChoices = await filterChoices(rootNode.choices || [], userId, rootNode.speaker_id);
-  const isEnd = rootNode.is_end === true || (!rootNode.choices || rootNode.choices.length === 0);
+  const isEnd = rootNode.is_end === true || availableChoices.length === 0;
+  if (isEnd) {
+    const cleared = await queryOLTP(
+      `UPDATE player_states SET current_node_id = NULL, active_dialogue_id = NULL, updated_at = NOW() WHERE user_id = $1 AND active_dialogue_id = $2 AND current_node_id = $3`,
+      [userId, dialogue.id, rootNodeId]
+    );
+    if ((cleared.rowCount ?? 0) > 0) {
+      await queryOLTP(
+        `UPDATE users SET is_in_simulation = false, simulation_mystery_id = NULL WHERE id = $1`,
+        [userId]
+      );
+    }
+  }
 
   const chunkPayload: ChunkPayload = {
     id: dialogue.id,
@@ -359,7 +371,19 @@ async function handleStartChunk(userId: string, dialogue: any, startChunkId: str
   const finalRootNodeId = finalResolved.currentNodeId;
   const finalRootNode = finalResolved.mergedNodes[finalRootNodeId] || {};
   const availableChoices = await filterChoices(finalRootNode.choices || [], userId, finalRootNode.speaker_id);
-  const isEnd = finalRootNode.is_end === true || (!finalRootNode.choices || finalRootNode.choices.length === 0);
+  const isEnd = finalRootNode.is_end === true || availableChoices.length === 0;
+  if (isEnd) {
+    const cleared = await queryOLTP(
+      `UPDATE player_states SET current_node_id = NULL, active_dialogue_id = NULL, updated_at = NOW() WHERE user_id = $1 AND active_dialogue_id = $2 AND current_node_id = $3`,
+      [userId, dialogue.id, finalRootNodeId]
+    );
+    if ((cleared.rowCount ?? 0) > 0) {
+      await queryOLTP(
+        `UPDATE users SET is_in_simulation = false, simulation_mystery_id = NULL WHERE id = $1`,
+        [userId]
+      );
+    }
+  }
   const tbCursor = await PlayerStateRepository.getDialogueCursor(userId);
 
   const chunkPayload: ChunkPayload = {

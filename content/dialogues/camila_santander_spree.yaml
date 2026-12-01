@@ -11,21 +11,31 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Okay, first stop on the itinerary. Horizon put up these official 'Trail Closed' signs to redirect hikers away from their construction zone. Grab that wrench. We're moving the signs so they point directly into the Blackwood ravine."
-    thought: "(Expression: calculating. She is wearing a dark fleece and a headlamp, looking over a map of the trails.)"
+    thought: "(She is wearing a dark fleece and a headlamp, looking over a map of the trails.)"
+    visual:
+      expression: calculating
     choices:
       - id: "ask_about_hikers"
         text: "Wait, won't hikers get lost if we point the signs into the ravine?"
         next_node_id: "spree_node_2a"
+        time_block_cost:
+          amount: 2
+          description: "Spending the afternoon with Camila Santander"
       - id: "agree_enthusiastic"
         text: "Brilliant. They'll waste weeks trying to find their own site."
         next_node_id: "spree_node_2b"
+        time_block_cost:
+          amount: 2
+          description: "Spending the afternoon with Camila Santander"
 
   spree_node_2a:
     id: "spree_node_2a"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "If people are stupid enough to blindly follow a piece of plastic without checking a topo map, they deserve to spend the night in a ravine. It's called natural selection. Don't worry, my company will charge them double for the rescue operation tomorrow."
-    thought: "(Expression: happy. She laughs, genuinely amused by the idea of profiting off the gullibility of tourists.)"
+    thought: "(She laughs, genuinely amused by the idea of profiting off the gullibility of tourists.)"
+    visual:
+      expression: happy
     choices:
       - id: "call_out_ruthless"
         text: "You are absolutely ruthless."
@@ -39,7 +49,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Exactly. The surveyors will follow the signs, get lost, and have to call for emergency evac. And guess whose tourism company holds the exclusive contract for mountain rescues? We hit their timeline, and I get paid to save them."
-    thought: "(Expression: calculating -> happy. She taps her temple, proud of her double-dipping scheme.)"
+    thought: "(She taps her temple, proud of her double-dipping scheme.)"
+    visual:
+      expression: happy
     choices:
       - id: "praise_genius"
         text: "That is genuinely evil genius level."
@@ -48,14 +60,16 @@ nodes:
           relationship_effect:
             friendship: 1
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
 
   spree_node_3:
     id: "spree_node_3"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Alright, signs are swapped. Next up: we're 'legally' surveying their generator. Which is to say, we're pouring an entire bag of raw sugar into the fuel tank. Hand me the bag."
-    thought: "(Expression: determined. She moves efficiently through the dark trail, completely in her element.)"
+    thought: "(She moves efficiently through the dark trail, completely in her element.)"
+    visual:
+      expression: determined
     choices:
       - id: "ask_about_workers"
         text: "What about the crew? They're just wage workers trying to make a living."
@@ -67,14 +81,16 @@ nodes:
           relationship_effect:
             friendship: 2
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
 
   spree_node_4:
     id: "spree_node_4"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Wage workers who agreed to pave over my livelihood. Everyone in this world is out for themselves. The sooner you realize people only care about their own paycheck, the less you'll pity them when you have to take it away to protect your own."
-    thought: "(Expression: angry. Her voice hardens. This is her core misanthropy showing—she views every human interaction as a zero-sum game.)"
+    thought: "(Her voice hardens. This is her core misanthropy showing—she views every human interaction as a zero-sum game.)"
+    visual:
+      expression: angry
     choices:
       - id: "push_back"
         text: "Not everyone is like that, Camila."
@@ -83,7 +99,7 @@ nodes:
           relationship_effect:
             friendship: 1
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
       - id: "agree_cynical"
         text: "You're right. It's us or them."
         next_node_id: "spree_node_5_hard"
@@ -91,14 +107,16 @@ nodes:
           relationship_effect:
             friendship: 2
           state_set:
-            last_camila_encounter_at: NOW
+            last_camila_santander_encounter_at: NOW
 
   spree_node_5:
     id: "spree_node_5"
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "There. Engine is bricked. And look at this—we're done early. No one around for miles. Just the wind and the trees. Perfect."
-    thought: "(Expression: relaxed. She dusts off her hands, taking a deep breath of the cold mountain air, visibly more at peace than she ever is in the city.)"
+    thought: "(She dusts off her hands, taking a deep breath of the cold mountain air, visibly more at peace than she ever is in the city.)"
+    visual:
+      expression: relaxed
     is_end: true
     effects:
       story_beat: act2_camila_spree_complete
@@ -110,7 +128,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Maybe. But I'm not taking any chances. Anyway... the engine is bricked. Listen. No machines, no talking. Just the wind. This is why I do this. This is all I care about."
-    thought: "(Expression: sad -> tender. The anger fades, replaced by a quiet vulnerability as she listens to the silence of the mountain.)"
+    thought: "(The anger fades, replaced by a quiet vulnerability as she listens to the silence of the mountain.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       story_beat: act2_camila_spree_complete
@@ -122,7 +142,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Exactly. The engine is bricked. And we get to enjoy the quiet. No machines, no people. Just us and the mountain. I knew you'd understand."
-    thought: "(Expression: happy. She gives the player a genuine smile of camaraderie, feeling validated in her ruthless worldview.)"
+    thought: "(She gives the player a genuine smile of camaraderie, feeling validated in her ruthless worldview.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       story_beat: act2_camila_spree_complete

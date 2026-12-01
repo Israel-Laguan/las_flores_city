@@ -1,0 +1,65 @@
+id: "e0f3b4c5-d6e7-4890-8901-234567890240"
+name: "Lin Xiu - Post-Date Text (SMS)"
+description: "A cheerful post-date text from Lin Xiu teaching a casual Hokkien phrase."
+scene_id: "123e4567-e89b-12d3-a456-426614174001"
+character_id: "33333333-4444-4555-8666-777777770001"
+dialogue_scope: "character"
+start_node_id: "lin_sms_1"
+
+nodes:
+  lin_sms_1:
+    id: "lin_sms_1"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "Made it back before curfew! Mei is pretending she didn't notice how long I was out lol. Hey—next time, come by the apartment?"
+    thought: "(Two emojis and a heartbeat's worth of nerve.)"
+    visual:
+      expression: "happy"
+      mood: "night"
+    choices:
+      - id: "lin_sms_yes"
+        text: "I'd like that. Text me when the coast is clear."
+        next_node_id: "lin_sms_2"
+        effects:
+          relationship_effect:
+            friendship: 3
+            axes:
+              familiarity: 3
+          state_set:
+            last_lin_xiu_encounter_at: NOW
+      - id: "lin_sms_mei"
+        text: "Tell Mei I said hi. Sleep well, Xiu."
+        next_node_id: "lin_sms_3"
+
+  lin_sms_2:
+    id: "lin_sms_2"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "Deal!! Bring snacks, I'll make tea."
+    thought: "(She's already planning it.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        lin_sms_done: true
+
+  lin_sms_3:
+    id: "lin_sms_3"
+    type: "character"
+    speaker_id: "33333333-4444-4555-8666-777777770001"
+    text: "She rolled her eyes, which means yes. Night!"
+    thought: "(Light and easy.)"
+    visual:
+      expression: "happy"
+    is_end: true
+    effects:
+      flag_set:
+        lin_sms_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    lin_first_date_done: true
+  hidden_if:
+    lin_sms_done: true

@@ -1,0 +1,78 @@
+id: "c1110000-0000-0000-0000-000000000015"
+name: "Ana Kim - Encrypted Check-In (SMS)"
+description: "A late-night encrypted message from Ana after coffee, checking in without admitting she is checking in."
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567008"
+character_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+dialogue_scope: "character"
+start_node_id: "ana_sms_1"
+
+nodes:
+  ana_sms_1:
+    id: "ana_sms_1"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "[ENCRYPTED] You still awake? Beto's pinged a dead drop near the docks. Nothing urgent yet. Just logging it."
+    thought: "(1:14 AM. Nobody sends 'nothing urgent' at one in the morning unless they're still thinking about the afternoon.)"
+    visual:
+      expression: "default"
+      mood: "night"
+    choices:
+      - id: "ana_sms_warm"
+        text: "Still up. You actually eat dinner tonight, or just more black coffee?"
+        next_node_id: "ana_sms_2"
+        effects:
+          relationship_effect:
+            friendship: 3
+            axes:
+              familiarity: 3
+          state_set:
+            last_ana_encounter_at: NOW
+      - id: "ana_sms_alert"
+        text: "Copy that. Keep me posted if Beto's signal goes dark."
+        next_node_id: "ana_sms_3"
+
+  ana_sms_2:
+    id: "ana_sms_2"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "[ENCRYPTED] Leftover dumplings. Happy? Go to sleep. I'll ping you when the docks move."
+    thought: "(She answered in under ten seconds.)"
+    visual:
+      expression: "happy"
+    choices:
+      - id: "ana_sms_end_warm"
+        text: "Night, Ana."
+        next_node_id: "ana_sms_4"
+
+  ana_sms_3:
+    id: "ana_sms_3"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "[ENCRYPTED] Always. Stay off the main grid tomorrow."
+    thought: "(Short, clipped, and back behind the screen.)"
+    visual:
+      expression: "calculating"
+    is_end: true
+    effects:
+      flag_set:
+        ana_sms_interlude_done: true
+
+  ana_sms_4:
+    id: "ana_sms_4"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "[ENCRYPTED] Night."
+    thought: "(No sign-off code this time.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        ana_sms_interlude_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_act2_coffee_done: true
+  hidden_if:
+    ana_sms_interlude_done: true

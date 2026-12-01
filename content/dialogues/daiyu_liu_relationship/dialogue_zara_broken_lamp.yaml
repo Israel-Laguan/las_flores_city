@@ -40,6 +40,13 @@ nodes:
       mood: night
       transition: fade
     choices:
+      - id: "bl_warm_walk"
+        text: "Take your time, Zara. I'm in no rush tonight."
+        next_node_id: "zara_bl_walk"
+        required_posture: WARM
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: bl_walk
         text: "[Walk with her]"
         next_node_id: zara_bl_walk

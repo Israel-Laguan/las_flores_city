@@ -1,0 +1,100 @@
+id: "a0000001-0003-4000-8000-000000000017"
+name: "Adeyemi & Aisha - Cafe Crossover"
+description: "Adeyemi Ogunbiyi and Aisha Al-Sayed cross paths at the Old Town Cafe over Minera Estrella's compliance records."
+scene_id: "123e4567-e89b-12d3-a456-426614174001"
+character_id: "a0000001-0000-4000-8000-000000000003"
+dialogue_scope: "character"
+start_node_id: "adeyemi_aisha_1"
+
+nodes:
+  adeyemi_aisha_1:
+    id: "adeyemi_aisha_1"
+    type: "character"
+    speaker_id: "a0000001-0000-4000-8000-000000000003"
+    text: "I didn't expect to see you at Marco's counter—or her. Aisha Al-Sayed, Minera Estrella compliance. She's been sitting two tables over pretending not to watch the door."
+    thought: "(Adeyemi keeps his voice low, espresso untouched, eyes flicking between me and Aisha's folder.)"
+    visual:
+      expression: "calculating"
+      position: "right"
+      transition: "fade"
+    choices:
+      - id: "crossover_introduce"
+        text: "She's been documenting the same discrepancies you're chasing. You two should talk."
+        next_node_id: "adeyemi_aisha_2"
+        time_block_cost:
+          amount: 2
+          description: "Connecting Adeyemi and Aisha at the cafe"
+        effects:
+          relationship_effect:
+            axes:
+              trust: 4
+              tension: 3
+          state_set:
+            last_adeyemi_encounter_at: NOW
+      - id: "crossover_keep_separate"
+        text: "Leave her out of it, Adeyemi. She's already taking enough heat at the mine."
+        next_node_id: "adeyemi_aisha_3"
+        time_block_cost:
+          amount: 2
+          description: "Talking with Adeyemi at the cafe"
+        effects:
+          relationship_effect:
+            target_character_id: "c1000013-e29b-41d4-a716-446655440013"
+            axes:
+              trust: 5
+          state_set:
+            last_aisha_encounter_at: NOW
+
+  adeyemi_aisha_2:
+    id: "adeyemi_aisha_2"
+    type: "character"
+    speaker_id: "c1000013-e29b-41d4-a716-446655440013"
+    text: "If you're going to quote my audit notes, at least sit down so the whole cafe doesn't hear. I have three pages of missing water-table logs—and I'm not handing them over to someone who burns sources."
+    thought: "(Aisha slides her folder half an inch toward us, guarded but listening.)"
+    visual:
+      expression: "determined"
+    choices:
+      - id: "crossover_vouch"
+        text: "He doesn't burn sources, Aisha. Share the pages."
+        next_node_id: "adeyemi_aisha_4"
+        effects:
+          relationship_effect:
+            target_character_id: "c1000013-e29b-41d4-a716-446655440013"
+            axes:
+              trust: 4
+              tension: 2
+          state_set:
+            last_aisha_encounter_at: NOW
+
+  adeyemi_aisha_3:
+    id: "adeyemi_aisha_3"
+    type: "character"
+    speaker_id: "a0000001-0000-4000-8000-000000000003"
+    text: "Protective. I can respect that—even if it makes my job harder. Keep her name off the wire."
+    thought: "(He nods once, finishes his espresso, and leaves Aisha's table untouched.)"
+    visual:
+      expression: "default"
+    is_end: true
+    effects:
+      flag_set:
+        adeyemi_aisha_crossover_done: true
+
+  adeyemi_aisha_4:
+    id: "adeyemi_aisha_4"
+    type: "character"
+    speaker_id: "a0000001-0000-4000-8000-000000000003"
+    text: "You have my word, Ms. Al-Sayed. And my number, if Minera Estrella's legal team starts asking questions."
+    thought: "(Two careful people trading just enough trust to matter.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        adeyemi_aisha_crossover_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    adeyemi_act2_done: true
+  hidden_if:
+    adeyemi_aisha_crossover_done: true

@@ -11,11 +11,16 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "You don't look lost. You look like someone who walked in on purpose. I'm Isabella Vasquez — The Chronicle. Pretty is a loan. Power is the principal. Which are you here to discuss?"
-    thought: "(Expression: calculating smile. She inventories the player's clothes, posture, and face in one glance — status first, then usefulness, then beauty.)"
+    thought: "(She inventories the player's clothes, posture, and face in one glance — status first, then usefulness, then beauty.)"
+    visual:
+      expression: calculating
     choices:
       - id: "reply_useful"
         text: "I deal in information. I thought that might interest a publisher."
         next_node_id: "c2b295b1-cba4-4261-aed5-0f3d7ebc9cba"
+        time_block_cost:
+          amount: 1
+          description: "Meeting Isabella Vasquez"
         effects:
           relationship_effect:
             friendship: 1
@@ -24,6 +29,9 @@ nodes:
       - id: "reply_flirt"
         text: "I was hoping for a drink first. Then we can decide what I am."
         next_node_id: "df470a17-5000-43b6-a346-280ef33469b9"
+        time_block_cost:
+          amount: 1
+          description: "Meeting Isabella Vasquez"
         required_relationship:
           axes:
             tension: "lte:60"
@@ -36,6 +44,9 @@ nodes:
       - id: "reply_cold"
         text: "Neither. I don't perform for magazines."
         next_node_id: "468dac2d-313e-44be-822c-1544969b92ff"
+        time_block_cost:
+          amount: 1
+          description: "Meeting Isabella Vasquez"
         effects:
           relationship_effect:
             friendship: -1
@@ -44,6 +55,9 @@ nodes:
       - id: "reply_callout"
         text: "That line about pretty and power — you rehearse that on everyone, or just people you size up?"
         next_node_id: "41c04711-7a66-4d9d-979d-000514fc6eed"
+        time_block_cost:
+          amount: 1
+          description: "Meeting Isabella Vasquez"
         effects:
           relationship_effect:
             friendship: 1
@@ -55,7 +69,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Good. My star reporter, Juan Pérez, digs until the elite sweat. I decide what prints. If you have something that makes a councilwoman or a syndicate lieutenant nervous, we can talk arrangements — not charity."
-    thought: "(Expression: interested. She has filed the player as potentially useful.)"
+    thought: "(She has filed the player as potentially useful.)"
+    visual:
+      expression: interested
     choices:
       - id: "ask_deal"
         text: "What kind of arrangement?"
@@ -69,7 +85,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "A drink is cheap. Discretion is not. I don't do trophy partners — I do people who keep their mouths shut and their calendars flexible. Still interested?"
-    thought: "(Expression: amused, slightly mocking. Testing whether the player wants her or her access.)"
+    thought: "(Testing whether the player wants her or her access.)"
+    visual:
+      expression: smirk
     choices:
       - id: "still_interested"
         text: "Still interested. Tell me the rules."
@@ -93,7 +111,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Everyone performs. Some of us just own the stage. Fine — stay boring. When you need a door opened in this city, remember who prints the guest list."
-    thought: "(Expression: polite dismissal. She already downgraded the player.)"
+    thought: "(She already downgraded the player.)"
+    visual:
+      expression: default
     choices:
       - id: "reconsider"
         text: "Wait. Maybe I spoke too fast."
@@ -112,7 +132,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "I size up everyone. Including the districts that breed stories and the ones that breed people who should stay out of mine. You don't like that? Good. Soft people don't last around Juan's deadlines — or my enemies."
-    thought: "(Expression: mask slip — classist edge, then smoothed into a smile. Testing whether the player flinches.)"
+    thought: "(Testing whether the player flinches.)"
+    visual:
+      expression: smirk
     choices:
       - id: "challenge_classism"
         text: "Say that louder. I want to hear how the Chronicle's owner talks about 'those districts.'"
@@ -136,7 +158,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Juan exposes what I tell him the city can survive reading. Ambitious boy. Excellent nose. He thinks we're partners in truth. Partners don't choose the kill page — owners do. Bring me a secret and I'll tell you if it lives."
-    thought: "(Expression: fond contempt. Protective of her control over Juan.)"
+    thought: "(Protective of her control over Juan.)"
+    visual:
+      expression: smirk
     choices:
       - id: "accept_after_juan"
         text: "Then here's how we work together."
@@ -155,7 +179,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Valeria. My prima. She got the body the family wanted, then paid clinics to exaggerate it. I got the paper. She's got a kid, a condo she worships, and a past the whole web already rented. If you're here to collect pretty Vasquezes, wrong conversation — Juan wants her story, and I won't print rehab without a price she hasn't paid."
-    thought: "(Expression: cold. Gene-wound briefly visible, then armored again.)"
+    thought: "(Gene-wound briefly visible, then armored again.)"
+    visual:
+      expression: cold
     choices:
       - id: "apologize_valeria"
         text: "Fair. I won't poke that. What's the deal on the table?"
@@ -179,7 +205,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Simple. You bring me something true that someone powerful wants buried. I decide if it prints, trades, or sleeps in a drawer. In return: introductions, silence of my own, or a night that stays off the society page. Break discretion and I don't need Dong's people to ruin you — I have ink."
-    thought: "(Expression: business warmth. Trust ladder step 1 — useful stranger.)"
+    thought: "(Trust ladder step 1 — useful stranger.)"
+    visual:
+      expression: happy
     choices:
       - id: "accept_offer"
         text: "Deal. I'll be in touch."
@@ -198,7 +226,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Smart. My office knows your name now — or it will by morning. Don't make me regret the ink."
-    thought: "(Expression: satisfied. Player filed as soft ally candidate.)"
+    thought: "(Player filed as soft ally candidate.)"
+    visual:
+      expression: satisfied
     is_end: true
     effects:
       flag_set:
@@ -213,7 +243,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Thinking is free. Access is not. When you're ready to be useful, find me — or Juan will find you first, asking questions with my smile on them."
-    thought: "(Expression: polite close. Door left ajar.)"
+    thought: "(Door left ajar.)"
+    visual:
+      expression: default
     is_end: true
     effects:
       flag_set:
@@ -227,7 +259,9 @@ nodes:
     type: "character"
     speaker_id: "6aa475b4-ac67-47e1-9b8e-46cf2a967f2b"
     text: "Cute speech. I've buried prettier mouths than yours. Enjoy the party — and check tomorrow's blotter. You might recognize a neighborhood."
-    thought: "(Expression: cold smile. Classism and threat braided together.)"
+    thought: "(Classism and threat braided together.)"
+    visual:
+      expression: calculating
     is_end: true
     effects:
       flag_set:

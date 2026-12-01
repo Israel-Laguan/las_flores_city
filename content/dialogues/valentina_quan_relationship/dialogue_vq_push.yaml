@@ -12,7 +12,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Okay, this is officially my favorite terrible lounge wine. Don't tell the crew bar I said that. ...What? You've got a face on. The thinking kind of face. Say it."
-    thought: "(Expression: happy. She is as relaxed as she gets in a fixed location, which is to say: not very, but she hasn't checked the departures board once tonight.)"
+    thought: "(She is as relaxed as she gets in a fixed location, which is to say: not very, but she hasn't checked the departures board once tonight.)"
     visual:
       expression: happy
       position: right
@@ -30,7 +30,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...There it is. Valentina, look at me. I'm never in one city long enough to be a 'something.' Three days here, four there. Don't ask me to stay — you won't like how that goes."
-    thought: "(Expression: afraid. The wall goes up before she has even decided to raise it — faster than thought, learned somewhere with envelopes on the table. Underneath the warning there is a question she can't ask: please make staying feel possible.)"
+    thought: "(The wall goes up before she has even decided to raise it — faster than thought, learned somewhere with envelopes on the table. Underneath the warning there is a question she can't ask: please make staying feel possible.)"
     visual:
       expression: afraid
     choices:
@@ -73,7 +73,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "Try? You think I haven't— no. No, you don't get to stand in my layover and narrate my life back at me like a boarding announcement. You've known me for three conversations. You know nothing about why I fly."
-    thought: "(Expression: angry. The volume isn't really about him. It's about every man who stood in a doorway her mother couldn't leave and called it love. She knows the tone coming out of her mouth. It isn't hers.)"
+    thought: "(The volume isn't really about him. It's about every man who stood in a doorway her mother couldn't leave and called it love. She knows the tone coming out of her mouth. It isn't hers.)"
     visual:
       expression: angry
     choices:
@@ -86,7 +86,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "No. It wasn't. ...Finish your wine somewhere else tonight, guapo. And don't make me a project. Everyone who stays always wants to fix the leaving. Nobody asks why it was built."
-    thought: "(Expression: sad. The door didn't just close — it locked from the inside, and she did the locking, and some part of her watched herself do it with something like grief. He pushed. People who push get exits. That's the rule.)"
+    thought: "(The door didn't just close — it locked from the inside, and she did the locking, and some part of her watched herself do it with something like grief. He pushed. People who push get exits. That's the rule.)"
     visual:
       expression: sad
     is_end: true
@@ -107,7 +107,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...You're letting it go? Just like that? Huh."
-    thought: "(Expression: shocked. She had the next three moves of the argument already loaded. Now they have nowhere to go, and neither of them is bleeding. She doesn't have a script for this outcome. Nobody has ever taken the exit row seat next to hers before.)"
+    thought: "(She had the next three moves of the argument already loaded. Now they have nowhere to go, and neither of them is bleeding. She doesn't have a script for this outcome. Nobody has ever taken the exit row seat next to hers before.)"
     visual:
       expression: shocked
     choices:
@@ -120,7 +120,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "You didn't push. That's... new. Do you understand how new that is? Men ask me to stay or ask me to explain. You asked me for nothing and refilled my glass. Sit closer. Since we're being reckless about boxes left unopened."
-    thought: "(Expression: tender. The wall is still standing, but she just invited him to lean against it. For a woman whose entire romantic doctrine is leave-first-or-be-left, an unpunished question is practically a marriage proposal.)"
+    thought: "(The wall is still standing, but she just invited him to lean against it. For a woman whose entire romantic doctrine is leave-first-or-be-left, an unpunished question is practically a marriage proposal.)"
     visual:
       expression: tender
     is_end: true
@@ -141,7 +141,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "...Say that again. The exit row thing. Hah. Two flight risks in one terrible lounge. What a pair we'd— "
-    thought: "(Expression: surprised. He answered her warning by handing her his own wound instead of arguing with hers. She almost finishes the sentence 'what a pair we'd make' and swallows it, because finishing it would mean wanting it.)"
+    thought: "(He answered her warning by handing her his own wound instead of arguing with hers. She almost finishes the sentence 'what a pair we'd make' and swallows it, because finishing it would mean wanting it.)"
     visual:
       expression: surprised
     choices:
@@ -154,7 +154,7 @@ nodes:
     type: character
     speaker_id: 670eea6f-3983-4d5a-8195-b08be6c81661
     text: "'Taxi past me.' Okay. That's... okay. I can do taxiing. Tonight I even like it. Ask me again someday when I'm braver — not tomorrow. Someday."
-    thought: "(Expression: tender. She gave him a someday, which from her is a longer commitment than most people's forevers. She keeps her hand near his on the bar top without quite touching it, and counts it as touching.)"
+    thought: "(She gave him a someday, which from her is a longer commitment than most people's forevers. She keeps her hand near his on the bar top without quite touching it, and counts it as touching.)"
     visual:
       expression: tender
     is_end: true

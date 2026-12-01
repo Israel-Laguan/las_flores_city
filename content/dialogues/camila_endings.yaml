@@ -15,6 +15,7 @@ nodes:
       - id: "trigger_lover"
         text: "[Lover Ending: The Mended Bond]"
         next_node_id: "lover_ending_node_1"
+        vault_unlock: "c9000000-0000-4000-8000-000000000009"
         required_flags:
           camila_upload_success: true
           camila_lover_path_unlocked: true
@@ -52,7 +53,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "It's really over. The city council formally revoked the mega-port zoning an hour ago. My dad called... they're throwing a massive party in the village plaza tonight."
-    thought: "(Expression: tender. The upload was successful. She is packing her apartment.)"
+    thought: "(The upload was successful. She is packing her apartment.)"
+    visual:
+      expression: tender
     choices:
       - id: "lover_reply_1"
         text: "You did it. You saved them."
@@ -63,7 +66,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "No. We did it. And... I know I haven't been fair to you. I was so terrified of failing that I treated you like a tool. I treated you like Van Der Meer treats the ocean—just a means to an end. I don't want to do that anymore. I'm going home. But it won't feel like home unless you come with me. Let me make space for you. Real space."
-    thought: "(Expression: vulnerable -> happy. She finally acknowledges her flaw and reaches out.)"
+    thought: "(She finally acknowledges her flaw and reaches out.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       flag_set:
@@ -78,7 +83,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I can't believe it actually worked. The news feeds are completely dominated by the Chinese-faction politicians tearing Van Der Meer apart. The village is safe."
-    thought: "(Expression: happy. She has won the PR war.)"
+    thought: "(She has won the PR war.)"
+    visual:
+      expression: happy
     choices:
       - id: "friend_reply_1"
         text: "You're going to be a hero back home, Camila."
@@ -89,7 +96,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I'll be a scientist. That's enough for me. Listen... I know you belong to the city. I'm not going to ask you to leave it. But Bahía de las Olas will always have a place for you. If you ever need ecological data, or just a place to breathe where the air doesn't taste like smog... call me. Thank you. For being the only real friend I found in this concrete jungle."
-    thought: "(Expression: tender -> focused. A bittersweet, respectful farewell.)"
+    thought: "(A bittersweet, respectful farewell.)"
+    visual:
+      expression: focused
     is_end: true
     effects:
       flag_set:
@@ -104,7 +113,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "They approved the permits. The dredging ships are already moving into the bay. The upload... the server logs say the data was intentionally corrupted by the user."
-    thought: "(Expression: shocked -> sad. Confrontation in the rain.)"
+    thought: "(Confrontation in the rain.)"
+    visual:
+      expression: sad
     choices:
       - id: "ex_reply_1"
         text: "It's just business, Camila. You can't stop a corporation that big. You should have known that."
@@ -115,7 +126,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Business. I let you in. I trusted you with my home, and you sold it to them. You didn't just break my heart... you bulldozed it for a paycheck. You're exactly what this city is. Rot disguised as neon. Don't ever speak to me again."
-    thought: "(Expression: vulnerable -> angry. Complete emotional severance.)"
+    thought: "(Complete emotional severance.)"
+    visual:
+      expression: angry
     is_end: true
     effects:
       flag_set:
@@ -130,7 +143,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "My name isn't Camila anymore. And this? This is just empirical data. I'm testing the flashpoint of corporate greed."
-    thought: "(Expression: calculating. Dressed in tactical gear, planting thermite.)"
+    thought: "(Dressed in tactical gear, planting thermite.)"
+    visual:
+      expression: calculating
     choices:
       - id: "enemy_reply_1"
         text: "You're going to get yourself killed. Put it down."
@@ -141,7 +156,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "You taught me a valuable lesson when you helped them destroy Bahía. You taught me that playing by the rules is a death sentence. If they want to treat the world like a warzone, I'll give them a war. Stand aside, or you burn with the train."
-    thought: "(Expression: angry. Complete radicalization.)"
+    thought: "(Complete radicalization.)"
+    visual:
+      expression: angry
     is_end: true
     effects:
       flag_set:
@@ -156,7 +173,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Home. I'm dropping out. I couldn't get the data past their security. I tried going through the official university channels, but Van Der Meer threatened to pull the dean's funding, so they expelled me."
-    thought: "(Expression: sad. Defeated at the transit station.)"
+    thought: "(Defeated at the transit station.)"
+    visual:
+      expression: sad
     choices:
       - id: "distant_reply_1"
         text: "I'm sorry to hear that."
@@ -167,7 +186,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "You were right not to help me. I was stupid to think one girl with a camera could stop them. They're going to destroy the bay, and I'm going to have to watch it happen. Enjoy the city."
-    thought: "(Expression: vulnerable. She yields to the city's corruption.)"
+    thought: "(She yields to the city's corruption.)"
+    visual:
+      expression: vulnerable
     is_end: true
     effects:
       flag_set:

@@ -16,12 +16,21 @@ nodes:
       - id: "support_mei"
         text: "Logistics requires hard data, Xiu. Mei spent semesters prepping this. It does seem a little unfair."
         next_node_id: "c2222222-3333-4444-5555-666666666666"
+        time_block_cost:
+          amount: 1
+          description: "Checking in on the Lin sisters between classes"
       - id: "support_xiu"
         text: "Corporate logistics needs fresh vision. If the recruiters chose Xiu, she earned it fair and square."
         next_node_id: "c3333333-3333-4444-5555-666666666666"
+        time_block_cost:
+          amount: 1
+          description: "Checking in on the Lin sisters between classes"
       - id: "stir_pot"
         text: "You both talk so much about your work ethic, but here you are crying over corporate scraps."
         next_node_id: "c4444444-3333-4444-5555-666666666666"
+        time_block_cost:
+          amount: 1
+          description: "Checking in on the Lin sisters between classes"
 
   c2222222-3333-4444-5555-666666666666:
     id: "c2222222-3333-4444-5555-666666666666"

@@ -190,6 +190,33 @@ function validateRelationshipGates(
   }
 }
 
+/**
+ * Author-note checks on dialogue node `thought` fields (warnings, not hard errors).
+ *  - `(Expression: ...)` belongs in `visual.expression`, not player-facing thought text;
+ *  - `Ending.` indicates leaked author meta rather than in-world subtext.
+ */
+export function validateDialogueThoughts(
+  filePath: string,
+  data: any,
+  warnings: string[]
+) {
+  const nodes = data?.nodes ?? {};
+  for (const [nodeId, node] of Object.entries(nodes as Record<string, any>)) {
+    const thought = (node as any)?.thought;
+    if (typeof thought !== 'string') continue;
+    if (/^\(?Expression:/.test(thought)) {
+      warnings.push(
+        `${filePath}: node "${nodeId}" has an "(Expression: ..." author note in thought — move to visual.expression.`
+      );
+    }
+    if (/Ending\./.test(thought)) {
+      warnings.push(
+        `${filePath}: node "${nodeId}" has meta-ending text ("Ending.") in thought — rewrite as in-world subtext.`
+      );
+    }
+  }
+}
+
 export async function validateYAMLFile(filePath: string, schemaOnly: boolean = false): Promise<ValidationResult> {
   const errors: ValidationError[] = [];
   const warnings: string[] = [];
@@ -220,6 +247,10 @@ export async function validateYAMLFile(filePath: string, schemaOnly: boolean = f
     errors.push(...xssErrors.map(e => ({ ...e, file: filePath })));
 
     await validateLorePaths(filePath, data, warnings);
+
+    if (contentType === 'dialogue') {
+      validateDialogueThoughts(filePath, data, warnings);
+    }
 
     if (contentType === 'character') {
       const folderName = path.basename(path.dirname(filePath));
@@ -317,6 +348,10 @@ export async function validateContentString(
 
   const xssErrors = checkForXSS(data);
   errors.push(...xssErrors);
+
+  if (contentType === 'dialogue') {
+    validateDialogueThoughts('<string>', data, warnings);
+  }
 
   return {
     valid: errors.filter(e => e.severity === 'error').length === 0,

@@ -20,6 +20,7 @@ nodes:
       - id: branch_loyal
         text: "[Continued building trust and connection]"
         next_node_id: layla_act3_loyalty_check
+        vault_unlock: "c9000000-0000-4000-8000-000000000002"
         # LOVERS track: intermediary used + high trust AND alignment.
         required_relationship:
           flags:
@@ -108,6 +109,8 @@ nodes:
     id: layla_act3_loyalty_check
     type: system
     text: "She takes a slow breath, looking at you without her usual guard."
+    visual:
+      mood: "soft_bloom"
     effects:
       state_set:
         last_layla_encounter_at: NOW

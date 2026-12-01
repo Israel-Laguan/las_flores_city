@@ -101,6 +101,9 @@ export class DialogueUI {
         };
         if (this.currentDialogue.chunk) this.prefetchFreeLeaves(this.currentDialogue.chunk);
         this.slideIn();
+        if (!this.currentDialogue.availableChoices?.length) {
+          setTimeout(() => this.slideOut(), 3000);
+        }
       }
     } catch (error) { console.error(errorMsg, error); }
   }

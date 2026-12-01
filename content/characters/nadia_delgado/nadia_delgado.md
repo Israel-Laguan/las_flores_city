@@ -5,7 +5,7 @@
 **Physical Description:**
 - Hair: Dark brown, long and curly, often tied up in a messy bun or loose
 - Eyes: Warm brown, bright and flirtatious
-- Build: Slender and energetic, moves with practiced grace
+- Build: Curvy and energetic, moves with practiced grace
 - Skin: Warm tan from constant sun exposure
 - Distinguishing features: Wide infectious smile, gold hoop earrings, colorful beaded anklet, always smells of grilled seafood and ocean salt, sun-bleached highlights in hair
 

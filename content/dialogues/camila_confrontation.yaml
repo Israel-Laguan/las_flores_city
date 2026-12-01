@@ -11,16 +11,41 @@ nodes:
     type: "narrator"
     text: "[Camila's Peer]: Camila! Who's this?"
     choices:
+      - id: "confront_volatile"
+        text: "Stop running, Camila. Every time we get close, you light another fire."
+        next_node_id: "f0000000-0000-0000-0000-000000000062"
+        required_posture: VOLATILE_ROMANCE
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
       - id: "confront_open"
         text: "[Continue]"
         next_node_id: "f0000000-0000-0000-0000-000000000062"
+        time_block_cost:
+          amount: 2
+          description: "Confronting Camila in the plaza"
+      - id: "confront_step_back"
+        text: "I'll catch up with you later, Camila."
+        next_node_id: "f0000000-0000-0000-0000-000000000069"
+
+  f0000000-0000-0000-0000-000000000069:
+    id: "f0000000-0000-0000-0000-000000000069"
+    type: "character"
+    speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
+    text: "Yeah—find me when you have a minute."
+    thought: "(She's already turning back to her peer before I finish the sentence.)"
+    visual:
+      expression: "default"
+    is_end: true
 
   f0000000-0000-0000-0000-000000000062:
     id: "f0000000-0000-0000-0000-000000000062"
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Oh — they're helping me with the Van Der Meer thing. Listen, did you get the sensor readings from Lab 3? I need the sulfate baseline for—"
-    thought: "(Expression: happy. She barely glances at the player.)"
+    thought: "(She barely glances at the player.)"
+    visual:
+      expression: happy
     choices:
       - id: "confront_let_go"
         text: "(Say nothing. Let it go.)"
@@ -53,7 +78,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I— what? Of course I did. Didn't I? I'm sorry, I'm in the middle of—"
-    thought: "(Expression: surprised. She genuinely doesn't realize she didn't.)"
+    thought: "(She genuinely doesn't realize she didn't.)"
+    visual:
+      expression: surprised
     choices:
       - id: "confront_press"
         text: "You never use my name, Camila. To everyone I'm just 'the person helping with the Van Der Meer thing.' Am I a person to you, or a resource?"
@@ -64,7 +91,8 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "That's... that's not fair. I'm not—"
-    thought: "(Expression: vulnerable.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "confront_compassionate"
         text: "I know why you're doing this. I know your home is on the line. But you can't save the ocean and lose the people standing next to you at the same time."
@@ -75,7 +103,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I don't know how to do both at once. I've never had to before. In Bahía... everyone just knew. Everyone was part of the same thing. What's the canal bridge at midnight for you, if not the same cause?"
-    thought: "(Expression: calculating -> sad. For the first time, she is genuinely lost.)"
+    thought: "(For the first time, she is genuinely lost.)"
+    visual:
+      expression: sad
     choices:
       - id: "confront_its_for_you"
         text: "It's for you. Not just the cause."
@@ -101,7 +131,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Then... I'll try. I really will try."
-    thought: "(Expression: tender. She finally introduces the player by name to her peer. This is the gateway to the Lover ending.)"
+    thought: "(She lowers the megaphone and introduces me by name—no handle, no cover, just me.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       flag_set:
@@ -114,7 +146,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "I know. I know I'm asking too much. I'm sorry."
-    thought: "(Expression: afraid. The warmth doesn't return in full. A crack, but not one she knows how to fix. Gateway to Friend or Tragic path.)"
+    thought: "(The warmth doesn't return in full. A crack, but not one she knows how to fix. Gateway to Friend or Tragic path.)"
+    visual:
+      expression: afraid
     is_end: true
     effects:
       flag_set:

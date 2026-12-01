@@ -24,6 +24,10 @@ nodes:
       state_set:
         last_pjr_encounter_at: NOW
     choices:
+      - id: "pjr3_guarded"
+        text: "You don't have to hide the notebook—I'm not reporting back to your father."
+        next_node_id: "pjr3_notebook_gentle"
+        required_posture: GUARDED
       - id: pjr3_look
         text: "[Take it, carefully. Read the first page.]"
         next_node_id: pjr3_notebook

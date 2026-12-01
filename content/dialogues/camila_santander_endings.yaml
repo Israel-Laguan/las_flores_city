@@ -15,6 +15,7 @@ nodes:
       - id: "trigger_lover"
         text: "[Trigger Lover Ending: The Shared Silence]"
         next_node_id: "ending_lover_setup"
+        vault_unlock: "c9000000-0000-4000-8000-000000000010"
         # LOVER: the romance flag from the confrontation arc.
         required_flags:
           camila_romanced: true
@@ -52,7 +53,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "The final injunction against Horizon went through. I saw their trucks packing up the survey equipment this morning. It's actually over. The ridge belongs to the lodge."
-    thought: "(Expression: vulnerable. She holds the legal deed, her hands shaking slightly. She's so used to fighting that victory feels alien.)"
+    thought: "(She holds the legal deed, her hands shaking slightly. She's so used to fighting that victory feels alien.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "lover_comfort"
         text: "You earned this, Camila. We both did."
@@ -63,7 +66,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "You know... I used to come up here because I hated listening to people talk. I just wanted the quiet. But sitting here with you... the quiet is even better."
-    thought: "(Expression: tender. They are sitting on the porch of her newly secured rural lodge. Her comms are completely turned off for the first time.)"
+    thought: "(They are sitting on the porch of her newly secured rural lodge. Her comms are completely turned off for the first time.)"
+    visual:
+      expression: tender
     is_end: true
     effects:
       flag_set:
@@ -77,7 +82,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "I just got off the phone with the city council. The pressure campaign worked. Horizon is rerouting their resort to the southern basin. The trails are safe, and the monopoly holds."
-    thought: "(Expression: calculating -> happy. She flips a commemorative coin, clearly thrilled by the power play she just pulled off with your help.)"
+    thought: "(She flips a commemorative coin, clearly thrilled by the power play she just pulled off with your help.)"
+    visual:
+      expression: happy
     choices:
       - id: "friend_congratulate"
         text: "A successful operation. Time to cash in."
@@ -88,7 +95,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "The deed is signed. I couldn't have done it without you. You have a free pass to the trails for life, and a 10% cut of the rescue bounties... just don't tell the paying customers, alright?"
-    thought: "(Expression: happy. A firm, respectful handshake. It's transactional, but it's the closest thing to genuine friendship she can offer.)"
+    thought: "(A firm, respectful handshake. It's transactional, but it's the closest thing to genuine friendship she can offer.)"
+    visual:
+      expression: happy
     is_end: true
     effects:
       flag_set:
@@ -102,7 +111,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "Look. I know we fought hard for this land. But Horizon didn't just offer money... they offered generational wealth. Enough to never have to hustle a single tourist ever again."
-    thought: "(Expression: calculating. She's standing in front of the developer's office, holding a polished datapad with the buyout contract glowing on the screen.)"
+    thought: "(She's standing in front of the developer's office, holding a polished datapad with the buyout contract glowing on the screen.)"
+    visual:
+      expression: calculating
     choices:
       - id: "tragic_accuse"
         text: "You're selling out the mountain. You're giving them exactly what they want."
@@ -113,7 +124,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "It's a ten-million-credit buyout. Don't look at me like that. It's just business. I won, didn't I?"
-    thought: "(Expression: vulnerable -> sad. She is wearing a corporate suit, refusing to meet the player's eyes as the construction drones tear down the trees behind her. She signs the pad.)"
+    thought: "(She is wearing a corporate suit, refusing to meet the player's eyes as the construction drones tear down the trees behind her. She signs the pad.)"
+    visual:
+      expression: sad
     is_end: true
     effects:
       flag_set:
@@ -127,7 +140,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "You should have stayed out of my way. You thought you could muscle me on my own mountain? Threaten my profit margins? You don't know the terrain like I do."
-    thought: "(Expression: angry. She's speaking over a local comms channel. The player is standing in a clearing, suddenly realizing the path back is blocked by a rockslide she triggered.)"
+    thought: "(She's speaking over a local comms channel. The player is standing in a clearing, suddenly realizing the path back is blocked by a rockslide she triggered.)"
+    visual:
+      expression: angry
     choices:
       - id: "enemy_threaten"
         text: "You can't hide up here forever, Camila."
@@ -138,7 +153,9 @@ nodes:
     type: "character"
     speaker_id: "66856547-525f-4d5d-8b3c-6a264134d868"
     text: "I don't have to. I just have to hide longer than you can survive a drop-bear snare trap. Accidents happen on the trails all the time. Nothing personal. Just balancing the ledger."
-    thought: "(Expression: calculating. Cold, misanthropic fury. She cuts the comms, leaving the player stranded in the rigged trap.)"
+    thought: "(Cold, misanthropic fury. She cuts the comms, leaving the player stranded in the rigged trap.)"
+    visual:
+      expression: calculating
     is_end: true
     effects:
       flag_set:

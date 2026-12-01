@@ -1,0 +1,152 @@
+id: "c1120000-0000-0000-0000-000000000011"
+name: "Ana Villanueva - Act 2: Afternoon Supply Run"
+description: "An afternoon helping Ana haul beauty-stock boxes and pack orders in Northeast, turning a chore into an unscripted hangout."
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567006"
+character_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+dialogue_scope: "character"
+start_node_id: "av_supply_1"
+
+nodes:
+  av_supply_1:
+    id: "av_supply_1"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Forty-two boxes of rose serum, two rolls of bubble wrap, and my scooter battery is at nine percent. Tell me you brought strong arms or a sense of humor."
+    thought: "(She's taped a shipping label to her own sleeve by mistake and hasn't noticed yet.)"
+    visual:
+      expression: "happy"
+      position: "right"
+      transition: "fade"
+    choices:
+      - id: "supply_help"
+        text: "Both. Grab the tape gun—let's knock these out."
+        next_node_id: "av_supply_2"
+        time_block_cost:
+          amount: 2
+          description: "Helping Ana Villanueva pack orders"
+        effects:
+          relationship_effect:
+            friendship: 5
+            axes:
+              familiarity: 5
+              trust: 3
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+      - id: "supply_tease"
+        text: "Only if you let me peel that shipping label off your sleeve first."
+        next_node_id: "av_supply_3"
+        time_block_cost:
+          amount: 2
+          description: "Hanging out with Ana Villanueva"
+        effects:
+          relationship_effect:
+            friendship: 6
+            axes:
+              familiarity: 6
+              tension: 3
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+      - id: "supply_raincheck"
+        text: "I'm short on time right now—catch you later."
+        next_node_id: "av_supply_later"
+
+  av_supply_later:
+    id: "av_supply_later"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "No sweat, these boxes aren't going anywhere. Ping me when you've got a couple hours free."
+    thought: "(She waves me off with her tape gun, already back on the next shipping label.)"
+    visual:
+      expression: "default"
+    is_end: true
+
+  av_supply_2:
+    id: "av_supply_2"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Okay, assembly line. You fold, I seal. If you crease a corner I'm docking your pay—which is currently one iced coffee."
+    thought: "(She's still moving at a hundred miles an hour, but she's smiling for real.)"
+    visual:
+      expression: "happy"
+    choices:
+      - id: "supply_ask_rest"
+        text: "Deal. When was the last time you took an afternoon off?"
+        next_node_id: "av_supply_4"
+      - id: "supply_ask_brand"
+        text: "You've got this down to a science. Who's your biggest buyer?"
+        next_node_id: "av_supply_5"
+
+  av_supply_3:
+    id: "av_supply_3"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "What—oh, shut up. I've been wearing that since noon? Nobody at the import office said a word."
+    thought: "(She laughs, ducking her head for half a second before handing me a box.)"
+    visual:
+      expression: "surprised"
+    choices:
+      - id: "supply_keep_going"
+        text: "They probably thought it was a limited-edition aesthetic. Come on, let's pack."
+        next_node_id: "av_supply_4"
+
+  av_supply_4:
+    id: "av_supply_4"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Last time I took an afternoon off, my rent went up twelve percent. So... I don't really do afternoons off. I do afternoons where someone else folds the boxes."
+    thought: "(Half joke, half confession. She doesn't let many people into the back room of her hustle.)"
+    visual:
+      expression: "vulnerable"
+    choices:
+      - id: "supply_promise"
+        text: "Then call me next time you have forty boxes. And let me buy dinner after."
+        next_node_id: "av_supply_6"
+        effects:
+          relationship_effect:
+            friendship: 6
+            axes:
+              trust: 5
+              familiarity: 6
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+
+  av_supply_5:
+    id: "av_supply_5"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Office girls in Central, mostly. They want the glow without the sixteen-hour shift. I sell them the bottle and keep the shift."
+    thought: "(Sharp, unsentimental, and proud of every centavo.)"
+    visual:
+      expression: "calculating"
+    choices:
+      - id: "supply_respect"
+        text: "You're building something real out of nothing. Respect."
+        next_node_id: "av_supply_6"
+        effects:
+          relationship_effect:
+            friendship: 5
+            axes:
+              trust: 4
+              familiarity: 4
+          state_set:
+            last_ana_villanueva_encounter_at: NOW
+
+  av_supply_6:
+    id: "av_supply_6"
+    type: "character"
+    speaker_id: "6a8b13c0-7e61-419b-98f5-b772e0c238fa"
+    text: "Last box sealed. Look at us—finished before sunset. Come on, there's a night market on the roof two blocks over. My treat, no ring light. ...Maybe one ring light."
+    thought: "(She's already checking her phone, but this time she's smiling at me too.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        ana_villanueva_supply_run_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_villanueva_intro_done: true
+  hidden_if:
+    ana_villanueva_supply_run_done: true

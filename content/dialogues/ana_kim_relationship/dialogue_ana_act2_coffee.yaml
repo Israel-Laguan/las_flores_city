@@ -1,0 +1,167 @@
+id: "c1110000-0000-0000-0000-000000000011"
+name: "Ana Kim - Act 2: Off-Clock Coffee"
+description: "After the transit hub drive drop, Ana meets the player for a cheap coffee in Southeast. An ordinary moment that tests whether she can drop the analytical armor."
+scene_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567008"
+character_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+dialogue_scope: "character"
+start_node_id: "ana_coffee_1"
+
+nodes:
+  ana_coffee_1:
+    id: "ana_coffee_1"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "The drives decrypted clean. Half of the names on them are already on three different boards. I ordered you black coffee—if you wanted oat milk, you should have texted."
+    thought: "(She's sitting with her back to the wall, laptop closed for once, two paper cups between us.)"
+    visual:
+      expression: "default"
+      position: "right"
+      transition: "fade"
+    choices:
+      - id: "coffee_thank"
+        text: "Black is fine. You look like you haven't slept since the hub."
+        next_node_id: "ana_coffee_2"
+        time_block_cost:
+          amount: 2
+          description: "Coffee with Ana Kim"
+        effects:
+          relationship_effect:
+            friendship: 5
+            axes:
+              familiarity: 5
+              trust: 3
+          state_set:
+            last_ana_encounter_at: NOW
+      - id: "coffee_business"
+        text: "Good. Which names are we pulling first?"
+        next_node_id: "ana_coffee_3"
+        time_block_cost:
+          amount: 2
+          description: "Reviewing leads with Ana Kim"
+        effects:
+          relationship_effect:
+            friendship: 3
+            axes:
+              familiarity: 3
+              alignment: 3
+          state_set:
+            last_ana_encounter_at: NOW
+
+  ana_coffee_2:
+    id: "ana_coffee_2"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "Sleep is a luxury for people who don't have forty-eight hours before a proxy server purges its logs. Still... thanks for pulling those drives without making a scene."
+    thought: "(A rare admission—she's actually looking at me instead of through me.)"
+    visual:
+      expression: "calculating"
+    choices:
+      - id: "coffee_ask_her"
+        text: "You always work alone like this? No one else in your corner?"
+        next_node_id: "ana_coffee_4"
+      - id: "coffee_keep_light"
+        text: "I'm good at not making scenes. Just don't make a habit of skipping meals."
+        next_node_id: "ana_coffee_5"
+
+  ana_coffee_3:
+    id: "ana_coffee_3"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "All business. I appreciate that. Less room for people to get sloppy."
+    thought: "(She likes the efficiency, though her shoulders stay rigid.)"
+    visual:
+      expression: "determined"
+    choices:
+      - id: "coffee_push_personal"
+        text: "Even so—we're off the clock for twenty minutes. Who taught you to scrub drives like that?"
+        next_node_id: "ana_coffee_4"
+      - id: "coffee_stay_pro"
+        text: "Send me the target list when it's ready."
+        next_node_id: "ana_coffee_6"
+
+  ana_coffee_4:
+    id: "ana_coffee_4"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "I had a partner once. Ken. Smartest investigator I ever worked with, right up until he sold our source list for a quiet settlement. After that, math is safer than people."
+    thought: "(The name drops like a stone. She wraps both hands around the paper cup, eyes flat.)"
+    visual:
+      expression: "vulnerable"
+    choices:
+      - id: "coffee_acknowledge"
+        text: "That's why you keep everyone at arm's length. I'm not asking for your whole file, Ana—just a seat at the table."
+        next_node_id: "ana_coffee_7"
+        effects:
+          relationship_effect:
+            friendship: 10
+            axes:
+              trust: 8
+              familiarity: 8
+              tension: 4
+          state_set:
+            last_ana_encounter_at: NOW
+      - id: "coffee_pragmatic"
+        text: "Smart. Trust gets people burned in this city."
+        next_node_id: "ana_coffee_6"
+        effects:
+          relationship_effect:
+            friendship: 5
+            axes:
+              alignment: 5
+          state_set:
+            last_ana_encounter_at: NOW
+
+  ana_coffee_5:
+    id: "ana_coffee_5"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "Tacos at midnight count as a meal. Don't look at me like that—I've survived on worse."
+    thought: "(The corner of her mouth twitches—almost a smile before she catches herself.)"
+    visual:
+      expression: "happy"
+    choices:
+      - id: "coffee_invite_next"
+        text: "Next time, I'm picking the stand."
+        next_node_id: "ana_coffee_7"
+        effects:
+          relationship_effect:
+            friendship: 10
+            axes:
+              trust: 6
+              familiarity: 8
+              tension: 3
+          state_set:
+            last_ana_encounter_at: NOW
+
+  ana_coffee_6:
+    id: "ana_coffee_6"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "I will. Keep your burner charged. When Beto checks in, we'll have our next move."
+    thought: "(Clean, professional, and completely guarded. She's already halfway back to her laptop.)"
+    visual:
+      expression: "default"
+    is_end: true
+    effects:
+      flag_set:
+        ana_act2_coffee_done: true
+
+  ana_coffee_7:
+    id: "ana_coffee_7"
+    type: "character"
+    speaker_id: "e6f7a8b9-c0d1-4e2f-a3b4-c5d6e7f8a9b0"
+    text: "...Deal. Don't get comfortable—we're still in the middle of a mess. But I'll let you know when Beto surfaces."
+    thought: "(She stands up, drops a crumpled bill on the table, and actually pauses to meet my eyes before heading out.)"
+    visual:
+      expression: "tender"
+    is_end: true
+    effects:
+      flag_set:
+        ana_act2_coffee_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    ana_intro_deal_accepted: true
+  hidden_if:
+    ana_act2_coffee_done: true

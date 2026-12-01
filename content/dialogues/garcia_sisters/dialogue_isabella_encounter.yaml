@@ -11,11 +11,16 @@ nodes:
     type: "character"
     speaker_id: "c2000004-e29b-41d4-a716-446655440004"
     text: "If you're here to gawk, get out. If you're looking for my dad, he's not here. And if you're an art rep, you're definitely lost—they don't visit houses that smell like sickness. State your business."
-    thought: "(Expression: default. Her 'hedgehog' defense is up immediately. She pauses her work on an old, cracked tablet, eyeing you with a prickly, preemptive hostility while breathing heavily.)"
+    thought: "(Her 'hedgehog' defense is up immediately. She pauses her work on an old, cracked tablet, eyeing you with a prickly, preemptive hostility while breathing heavily.)"
+    visual:
+      expression: default
     choices:
       - id: "sympathize_art"
         text: "I actually saw some of your digital pieces. The rawness... it feels like someone screaming for help."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440003"
+        time_block_cost:
+          amount: 1
+          description: "Visiting Isabella Garcia"
         effects:
           relationship_effect:
             friendship: 5
@@ -24,18 +29,36 @@ nodes:
       - id: "mention_sofia"
         text: "Your sister Sofia sent me. She wanted to know how you, Ariana, and your dad are doing."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440004"
+        time_block_cost:
+          amount: 1
+          description: "Visiting Isabella Garcia"
         effects:
           relationship_effect:
             friendship: -5
           state_set:
             last_isabella_encounter_at: NOW
+      - id: "leave_quietly"
+        text: "Sorry to bother you. I'll head out."
+        next_node_id: "b8f5a111-e29b-41d4-a716-446655440008"
+
+  b8f5a111-e29b-41d4-a716-446655440008:
+    id: "b8f5a111-e29b-41d4-a716-446655440008"
+    type: "character"
+    speaker_id: "c2000004-e29b-41d4-a716-446655440004"
+    text: "Good. Close the door on your way out."
+    thought: "(She turns back to her cracked tablet before the latch even clicks.)"
+    visual:
+      expression: "default"
+    is_end: true
 
   b8f5a111-e29b-41d4-a716-446655440003:
     id: "b8f5a111-e29b-41d4-a716-446655440003"
     type: "character"
     speaker_id: "c2000004-e29b-41d4-a716-446655440004"
     text: "[She flinches, wrapping her arms around herself.] It's just poisoned water and bad luck. Don't read too much into it. People don't buy pain anyway, they just pity it."
-    thought: "(Expression: vulnerable. The prickles retract slightly. She is disarmed, terrified by how accurately you saw through her, but desperate for the connection.)"
+    thought: "(The prickles retract slightly. She is disarmed, terrified by how accurately you saw through her, but desperate for the connection.)"
+    visual:
+      expression: vulnerable
     choices:
       - id: "support_isabella"
         text: "It's not pity. It's recognition. Let me commission a piece. Something real."
@@ -49,11 +72,20 @@ nodes:
     type: "character"
     speaker_id: "c2000004-e29b-41d4-a716-446655440004"
     text: "Sofia. Of course. [Her voice trembles, cracking with a visceral bitterness.] Because 'Sofi' is the saint of the slums, tossing crumbs to the sick sister rotting in her childhood bedroom. Did she tell you I raise her kid? Did she tell you I choke on my own lungs every morning while she gets the glory?"
-    thought: "(Expression: angry. Her shell shatters into raw, tragic self-pity. Sofia's success is a crushing mirror that makes Isabella feel like her bad luck is a personal defect.)"
+    thought: "(Her shell shatters into raw, tragic self-pity. Sofia's success is a crushing mirror that makes Isabella feel like her bad luck is a personal defect.)"
+    visual:
+      expression: angry
     choices:
       - id: "defend_sofia"
         text: "She's deaf and walks with a cane. She didn't exactly have it easy either."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440006"
+        effects:
+          relationship_effect:
+            target_character_id: "c2000005-e29b-41d4-a716-446655440005"
+            axes:
+              trust: 3
+          state_set:
+            last_sofia_encounter_at: NOW
       - id: "agree_isabella"
         text: "It's incredibly unfair. You lost your life to that river, and you're the one holding the family together in the shadows."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440007"
@@ -63,7 +95,9 @@ nodes:
     type: "character"
     speaker_id: "c2000004-e29b-41d4-a716-446655440004"
     text: "Real... [She swallows hard, wiping at her eyes.] I can do a digital commission. Or... dad got me a real canvas last month. I just... I need someone in my corner for once. I'm so tired of fighting alone."
-    thought: "(Expression: sad. The True Ally Ending. The hedgehog drops her quills entirely. She lets the player see her exhaustion and grief without lashing out.)"
+    thought: "(The quills come all the way down. She looks exhausted—and relieved she doesn't have to fight alone tonight.)"
+    visual:
+      expression: sad
     is_end: true
 
   b8f5a111-e29b-41d4-a716-446655440006:
@@ -71,7 +105,9 @@ nodes:
     type: "character"
     speaker_id: "c2000004-e29b-41d4-a716-446655440004"
     text: "Get out! GET OUT! Take your pity back to Saint Sofia! I don't need either of you judging me in my own damn house!"
-    thought: "(Expression: angry. The Enemy Ending. The perceived pity and comparison causes her to completely melt down. She violently pushes the player away.)"
+    thought: "(The pity hit straight through the armor. She's shutting the door on me along with everyone else.)"
+    visual:
+      expression: angry
     is_end: true
 
   b8f5a111-e29b-41d4-a716-446655440007:
@@ -79,5 +115,7 @@ nodes:
     type: "character"
     speaker_id: "c2000004-e29b-41d4-a716-446655440004"
     text: "[She lets out a ragged, shaking breath.] Unfair doesn't even begin to cover it. But... you see it. Nobody else sees what it costs me. If you really want to help... commission a piece."
-    thought: "(Expression: determined. The Pragmatic Ally Ending. She bonds with the player over shared resentment. It feeds her self-pity, but earns her trust.)"
+    thought: "(She binds us together over what the city took from her—bitter, fragile, and finally listening.)"
+    visual:
+      expression: determined
     is_end: true

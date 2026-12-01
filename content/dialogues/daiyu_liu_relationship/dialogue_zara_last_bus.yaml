@@ -41,6 +41,7 @@ nodes:
       - id: lb_check_bus
         text: "[Check the bus before she steps on]"
         next_node_id: zara_lb_check
+        vault_unlock: "c9000000-0000-4000-8000-000000000004"
         time_block_cost:
           amount: 1
           description: "Bus ride home with Zara"
@@ -53,6 +54,8 @@ nodes:
     type: narrator
     text: "You glance down the aisle, at the back seats, at the driver. She watches you do it, and taps her card on the reader twice, for both of you, before you can reach yours."
     thought: "Nobody has ever checked a bus for her. Her father checked trucks, loads and schedules. Never a seat. And you paid last time. She notices, and she keeps a little tally of kindnesses she doesn't know what to do with."
+    visual:
+      mood: "soft_bloom"
     choices:
       - id: lb_guide_window
         text: "[Guide her to the window seat]"

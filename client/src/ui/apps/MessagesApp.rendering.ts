@@ -56,6 +56,34 @@ export function renderBubbleContents(text: string): DocumentFragment {
 
 // ── Inbox rendering ──────────────────────────────────────────────────────────
 
+export function formatRelationshipStatus(status: string): string {
+  const map: Record<string, string> = {
+    STRANGER: 'Stranger',
+    ACQUAINTANCE: 'Acquaintance',
+    CONFIDANT: 'Confidant',
+    ROMANTIC: 'Romantic',
+    PARTNER: 'Partner',
+    DISTANCED: 'Distanced',
+    ENDED: 'Ended',
+  };
+  return map[status] ?? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+}
+
+export function formatVibeLabel(dailyVibe: number): string {
+  if (dailyVibe >= 40) return 'Glowing';
+  if (dailyVibe >= 15) return 'Warm';
+  if (dailyVibe > -15) return 'Steady';
+  if (dailyVibe > -40) return 'Quiet today';
+  return 'Cold';
+}
+
+export function formatBondLabel(bondLevel: number): string {
+  if (bondLevel >= 75) return 'Inseparable';
+  if (bondLevel >= 50) return 'Close';
+  if (bondLevel >= 25) return 'Familiar';
+  return 'New';
+}
+
 export function createInboxRow(t: SMSThreadPreview): string {
   const unreadClass = t.unread ? ' unread' : '';
   const dot = t.unread ? `<span class="inbox-unread-dot" aria-label="unread"></span>` : '';
@@ -64,7 +92,7 @@ export function createInboxRow(t: SMSThreadPreview): string {
   const preview = previewText.length > 60 ? previewText.slice(0, 57) + '...' : previewText;
   const time = formatRelativeTime(t.lastNpcMessageAt);
   const rel = t.relationship
-    ? `${t.relationship.status} · V:${t.relationship.dailyVibe}`
+    ? `${formatRelationshipStatus(t.relationship.status)} · ${formatVibeLabel(t.relationship.dailyVibe)}`
     : `F:${t.friendshipLevel} R:${t.romanceLevel}`;
 
   return `
@@ -169,7 +197,7 @@ export function renderThread(
     ? `<div class="choices">${detail.choices.map((c) => createChoiceButton(c)).join('')}</div>`
     : (!detail.isEnd ? `<div class="no-choices">No replies available right now.</div>` : '');
   const rel = detail.relationship
-    ? `${detail.relationship.status}  V:${detail.relationship.dailyVibe}  B:${detail.relationship.bondLevel}`
+    ? `${formatRelationshipStatus(detail.relationship.status)} · ${formatVibeLabel(detail.relationship.dailyVibe)} · ${formatBondLabel(detail.relationship.bondLevel)}`
     : `F:${detail.friendshipLevel}  R:${detail.romanceLevel}`;
 
   container.innerHTML = `

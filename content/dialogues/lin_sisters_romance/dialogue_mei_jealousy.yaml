@@ -1,0 +1,113 @@
+id: "e0f3b4c5-d6e7-4890-8901-234567890230"
+name: "Lin Mei - Between Classes"
+description: "Lin Mei corners the player between classes after noticing how close they are getting to Lin Xiu—or reacts if the player has been leaning toward Mei instead."
+scene_id: "a7b8c9d0-e1f2-4456-8123-567890123456"
+character_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+dialogue_scope: "character"
+start_node_id: "mei_jealousy_1"
+
+nodes:
+  mei_jealousy_1:
+    id: "mei_jealousy_1"
+    type: "character"
+    speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    text: "Hold up. Two minutes before lecture. Xiu has been humming all morning since your little harbor walk, and she's terrible at hiding things. What's your angle here?"
+    thought: "(She blocks the doorway with one shoulder, arms crossed, eyes sharp.)"
+    visual:
+      expression: "calculating"
+      position: "right"
+      mood: "tense"
+      transition: "fade"
+    choices:
+      - id: "mei_guarded"
+        text: "You don't have to corner me in the hall, Mei. Just ask what you want to ask."
+        next_node_id: "mei_jealousy_4"
+        required_posture: GUARDED
+        time_block_cost:
+          amount: 2
+          description: "Posture-reactive beat"
+      - id: "mei_reassure_xiu"
+        text: "No angle, Mei. I genuinely like spending time with Xiu."
+        next_node_id: "mei_jealousy_2"
+        time_block_cost:
+          amount: 2
+          description: "Talking with Lin Mei between classes"
+        required_state:
+          lin_preferred_sister: "xiu"
+        effects:
+          relationship_effect:
+            target_character_id: "33333333-4444-4555-8666-777777770001"
+            axes:
+              trust: 3
+          state_set:
+            last_lin_xiu_encounter_at: NOW
+      - id: "mei_lean_mei"
+        text: "Actually, I invited you to the harbor too. Maybe I wasn't only there for Xiu."
+        next_node_id: "mei_jealousy_3"
+        time_block_cost:
+          amount: 2
+          description: "Talking with Lin Mei between classes"
+        required_state:
+          lin_preferred_sister: "mei"
+        required_relationship:
+          friendship: "gte:5"
+        effects:
+          relationship_effect:
+            romance: 2
+            axes:
+              tension: 6
+              familiarity: 4
+          state_set:
+            last_lin_mei_encounter_at: NOW
+      - id: "mei_neutral"
+        text: "Relax. I'm just getting to know both of you."
+        next_node_id: "mei_jealousy_4"
+        time_block_cost:
+          amount: 2
+          description: "Talking with Lin Mei between classes"
+
+  mei_jealousy_2:
+    id: "mei_jealousy_2"
+    type: "character"
+    speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    text: "Then don't waste her time, and don't make her choose between you and our parents. If you hurt her, you answer to me."
+    thought: "(Protective older sister through and through—but she steps aside to let me pass.)"
+    visual:
+      expression: "determined"
+    is_end: true
+    effects:
+      flag_set:
+        lin_mei_reaction_done: true
+
+  mei_jealousy_3:
+    id: "mei_jealousy_3"
+    type: "character"
+    speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    text: "...Don't say things like that in the hallway. Xiu's my sister. If you're serious, say it when she's not the one setting up the date."
+    thought: "(Her ears go slightly red before she turns back toward the lecture hall.)"
+    visual:
+      expression: "vulnerable"
+    is_end: true
+    effects:
+      flag_set:
+        lin_mei_reaction_done: true
+
+  mei_jealousy_4:
+    id: "mei_jealousy_4"
+    type: "character"
+    speaker_id: "6298f8f3-7df3-4fad-ac57-8b4a520d1726"
+    text: "Just remember we're not a game. Lecture's starting."
+    thought: "(Cool, measured, and still watching.)"
+    visual:
+      expression: "default"
+    is_end: true
+    effects:
+      flag_set:
+        lin_mei_reaction_done: true
+
+metadata:
+  version: "1.0"
+  required_flags:
+    lin_first_date_done: true
+  hidden_if:
+    lin_mei_reaction_done: true

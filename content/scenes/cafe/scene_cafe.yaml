@@ -12,6 +12,9 @@ available_dialogues:
   - a1b2c3d4-e5f6-7890-abcd-ef1234567890
   - 5a8d9b1c-7f2e-4b3a-9c8d-1e2f3a4b5c6d
   - "b8f5a111-e29b-41d4-a716-446655440011"
+  - "e0f3b4c5-d6e7-4890-8901-234567890210"
+  - "e0f3b4c5-d6e7-4890-8901-234567890240"
+  - "a0000001-0003-4000-8000-000000000017"
 metadata:
   required_story_beat: act1_awakening
   idle_thoughts:

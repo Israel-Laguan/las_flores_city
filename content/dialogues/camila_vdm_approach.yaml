@@ -14,6 +14,9 @@ nodes:
       - id: "vdm_small_fry"
         text: "Then you know I'm just a lookout. Small fry."
         next_node_id: "f0000000-0000-0000-0000-000000000042"
+        time_block_cost:
+          amount: 1
+          description: "Talking with Camila at the aquarium"
 
   f0000000-0000-0000-0000-000000000042:
     id: "f0000000-0000-0000-0000-000000000042"
@@ -34,6 +37,7 @@ nodes:
             friendship: 2
           state_set:
             last_camila_encounter_at: NOW
+            last_pjr_encounter_at: NOW
 
   f0000000-0000-0000-0000-000000000043:
     id: "f0000000-0000-0000-0000-000000000043"
@@ -42,6 +46,10 @@ nodes:
     thought: "He leaves. The player now knows Van Der Meer is fully aware — and has to decide whether to tell Camila."
     is_end: true
     effects:
+      relationship_effect:
+        target_character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
+        axes:
+          visibility: 5
       flag_set:
         vdm_approach_complete: true
         vdm_offer_refused: true
@@ -54,6 +62,10 @@ nodes:
     thought: "The player has days to sit with this. The betrayal path on upload night is now unlocked."
     is_end: true
     effects:
+      relationship_effect:
+        target_character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
+        axes:
+          visibility: 5
       flag_set:
         vdm_approach_complete: true
         vdm_offer_considered: true
@@ -64,7 +76,9 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "They know? They already know?"
-    thought: "(Expression: afraid -> determined. She cycles through panic then snaps into action.)"
+    thought: "(She cycles through panic then snaps into action.)"
+    visual:
+      expression: determined
     choices:
       - id: "vdm_45_continue"
         text: "[Continue]"
@@ -75,9 +89,15 @@ nodes:
     type: "character"
     speaker_id: "36375e33-3a5d-4290-891e-09f5530267e7"
     text: "Then we move the upload to tonight. Can you call the falsifier? We need to accelerate everything."
-    thought: "(Expression: determined. No time for warmth; pure mission-mode.)"
+    thought: "(No time for warmth; pure mission-mode.)"
+    visual:
+      expression: determined
     is_end: true
     effects:
+      relationship_effect:
+        target_character_id: "d4e5f6a7-b8c9-4d0e-9f2a-3b4c5d6e7f8a"
+        axes:
+          visibility: 5
       flag_set:
         vdm_approach_complete: true
         vdm_offer_reported: true

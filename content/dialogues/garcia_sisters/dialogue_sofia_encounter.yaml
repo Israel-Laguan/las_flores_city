@@ -11,7 +11,9 @@ nodes:
     type: "character"
     speaker_id: "c2000005-e29b-41d4-a716-446655440005"
     text: "[She taps her cane on the ground, then points to her eyes and her lips, gesturing for you to face her directly so she can read your lips.]"
-    thought: "(Expression: default. Sofia is taking inventory of you. She is highly respected here, and she doesn't waste time with people who don't respect her boundaries.)"
+    thought: "(Sofia is taking inventory of you. She is highly respected here, and she doesn't waste time with people who don't respect her boundaries.)"
+    visual:
+      expression: default
     choices:
       - id: "face_direct"
         text: "[Face her directly and speak clearly] Hello, Sofia. I was hoping we could talk."
@@ -35,7 +37,9 @@ nodes:
     type: "character"
     speaker_id: "c2000005-e29b-41d4-a716-446655440005"
     text: "[She shakes her head and waves you away, turning back to the community members behind her. She won't waste her time on someone who won't even look at her.]"
-    thought: "(Expression: determined. The Enemy Ending. She completely ignores the player due to their disrespect.)"
+    thought: "(She doesn't waste breath on someone who won't even meet her eyes.)"
+    visual:
+      expression: determined
     is_end: true
 
   b8f5a111-e29b-41d4-a716-446655440013:
@@ -43,7 +47,9 @@ nodes:
     type: "character"
     speaker_id: "c2000005-e29b-41d4-a716-446655440005"
     text: "Good. You know how to listen. Not many outsiders do. What brings you to this part of the city?"
-    thought: "(Expression: happy. She appreciates the basic respect and decides to hear the player out.)"
+    thought: "(She appreciates the basic respect and decides to hear the player out.)"
+    visual:
+      expression: happy
     choices:
       - id: "ask_community"
         text: "I want to help the people here. I've seen what the mining companies did."
@@ -51,13 +57,22 @@ nodes:
       - id: "ask_isabella"
         text: "I met your sister, Isabella. She seems to be struggling."
         next_node_id: "b8f5a111-e29b-41d4-a716-446655440016"
+        effects:
+          relationship_effect:
+            target_character_id: "c2000004-e29b-41d4-a716-446655440004"
+            axes:
+              trust: 3
+          state_set:
+            last_isabella_encounter_at: NOW
 
   b8f5a111-e29b-41d4-a716-446655440015:
     id: "b8f5a111-e29b-41d4-a716-446655440015"
     type: "character"
     speaker_id: "c2000005-e29b-41d4-a716-446655440005"
     text: "Help is cheap in words, expensive in action. But if you're willing to put in the work, I can introduce you to the organizers. We protect our own here."
-    thought: "(Expression: determined. The Community Ally Ending. Sofia accepts the player into her network of trust.)"
+    thought: "(Measured, careful, and open—if I actually show up for the neighborhood.)"
+    visual:
+      expression: determined
     is_end: true
 
   b8f5a111-e29b-41d4-a716-446655440016:
@@ -65,5 +80,7 @@ nodes:
     type: "character"
     speaker_id: "c2000005-e29b-41d4-a716-446655440005"
     text: "[Her expression tightens into sorrow.] She hurts, and she wants someone to blame. But she and my father take care of my daughter, and for that, I owe her everything. If you see her again, commission a piece from her. Don't tell her it was my idea."
-    thought: "(Expression: sad. The Sisterly Bridge Ending. The player learns of Sofia's hidden guilt and her quiet attempts to support her resentful sister.)"
+    thought: "(Behind the steady front, she carries her sister's weight quietly.)"
+    visual:
+      expression: sad
     is_end: true

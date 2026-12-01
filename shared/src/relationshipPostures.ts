@@ -100,3 +100,31 @@ export function derivePosture(state: RelationshipConditionState | null): Posture
   }
   return 'CURIOUS';
 }
+
+/**
+ * Returns true when enough in-game days have elapsed since the last
+ * interaction for a relationship to feel distant.
+ */
+export function isRelationshipDistant(
+  lastInteractionDay: number | null,
+  currentDay: number,
+  thresholdDays = 3
+): boolean {
+  if (lastInteractionDay === null) return false;
+  return currentDay - lastInteractionDay >= thresholdDays;
+}
+
+/**
+ * Decays `currentVibe` smoothly toward 0 by `decayPerDay` per elapsed day
+ * without crossing 0.
+ */
+export function computeVibeDecay(
+  currentVibe: number,
+  daysElapsed: number,
+  decayPerDay = 5
+): number {
+  if (daysElapsed <= 0 || currentVibe === 0) return currentVibe;
+  const step = daysElapsed * decayPerDay;
+  if (currentVibe > 0) return Math.max(0, currentVibe - step);
+  return Math.min(0, currentVibe + step);
+}
