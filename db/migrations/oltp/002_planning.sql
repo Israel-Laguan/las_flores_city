@@ -76,7 +76,7 @@ CREATE TABLE planning.districts (
 );
 -- kind: 'scene' = content/scenes/* (SC-S12: scenes stay locations), 'district_location' = district location lore files.
 CREATE TABLE planning.locations (
-  slug TEXT PRIMARY KEY CHECK (slug ~ '^[a-z0-9_-]+$' AND length(slug) <= 100),
+  slug TEXT NOT NULL CHECK (slug ~ '^[a-z0-9_-]+$' AND length(slug) <= 100),
   kind TEXT NOT NULL CHECK (kind IN ('scene', 'district_location')),
   content_id UUID NOT NULL,
   name TEXT NOT NULL,
@@ -86,8 +86,10 @@ CREATE TABLE planning.locations (
   content_hash TEXT NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  retired_at TIMESTAMPTZ
+  retired_at TIMESTAMPTZ,
+  PRIMARY KEY (kind, slug) -- a scene and a district location may share a slug (e.g. far_south)
 );
+CREATE UNIQUE INDEX locations_content_id_idx ON planning.locations (content_id);
 CREATE INDEX locations_district_idx ON planning.locations (district_slug);
 CREATE TABLE planning.characters (
   slug TEXT PRIMARY KEY CHECK (slug ~ '^[a-z0-9_-]+$' AND length(slug) <= 100),

@@ -28,7 +28,7 @@ CREATE TABLE identity.patreon_entitlements (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TRIGGER _update_patreon_entitlements_updated_at BEFORE UPDATE ON identity.patreon_entitlements
-  FOR EACH ROW EXECUTE FUNCTION runtime._set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION identity._set_updated_at();
 
 REVOKE ALL ON ALL TABLES IN SCHEMA identity FROM PUBLIC;
 GRANT SELECT, INSERT ON identity.players TO runtime;

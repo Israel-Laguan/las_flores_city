@@ -1,7 +1,7 @@
 // Usage: npm run migrate --workspace=db [oltp|olap|both]   (needs DATABASE_URL / ANALYTICS_DATABASE_URL)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { oltpPool, olapPool } from '@las-flores/infra';
+import { closeConnections } from '@las-flores/infra';
 import { runMigrations, type MigrationTarget } from '../migrate.js';
 
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../migrations');
@@ -12,5 +12,5 @@ const targets: MigrationTarget[] = arg === 'both' ? ['oltp', 'olap'] : [arg as M
 try {
   for (const t of targets) console.log(t, (await runMigrations(t, dir)).applied);
 } finally {
-  await Promise.all([oltpPool.end(), olapPool.end()]);
+  await closeConnections(); // oltpPool.end() on the lazy Proxy loses its receiver and never settles
 }

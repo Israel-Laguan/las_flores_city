@@ -66,7 +66,7 @@ describe('@las-flores/db baseline (#164)', () => {
   test('migrations are idempotent and OLAP gets the analytics baseline', async () => {
     expect((await runMigrations('oltp', MIGRATIONS, { pool: oltp })).applied).toEqual([]);
     const { rows } = await olap.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`);
-    expect(rows.map((r) => r.table_name)).toEqual(expect.arrayContaining(['player_events', 'player_sessions', 'mystery_progress', 'schema_migrations']));
+    expect(rows.map((r) => r.table_name)).toEqual(expect.arrayContaining(['player_events', 'player_sessions', 'mystery_progress', 'db_schema_migrations']));
     await expect(olap.query(`INSERT INTO player_events (user_id, event_type) VALUES ($1, 'alignment_locked')`, [randomUUID()])).resolves.toBeDefined();
   });
 
@@ -168,8 +168,10 @@ describe('@las-flores/db baseline (#164)', () => {
       await put('scenes/cafe/scene_cafe.yaml', `id: ${id(3)}\nname: Cafe\ndescription: x\ndistrict: Port\nweather: rain\n`);
       await put('districts/port/district_port.yaml', 'type: district\nslug: port\nname: Port\nweather: fog\n');
       await put('districts/port/locations/dock/location_dock.yaml', `id: ${id(4)}\ntype: location\nname: Dock\n`);
+      // Same slug as a scene (real content has e.g. far_south): must coexist, keyed by (kind, slug).
+      await put('districts/port/locations/cafe/location_cafe.yaml', `id: ${id(5)}\ntype: location\nname: Cafe lore\n`);
 
-      expect(await importContent(dir, { withTransaction })).toMatchObject({ characters: 2, locations: 2, districts: 1, changed: 5 });
+      expect(await importContent(dir, { withTransaction })).toMatchObject({ characters: 2, locations: 3, districts: 1, changed: 6 });
       expect((await oltp.query('SELECT name, birth_year, payload FROM planning.characters WHERE slug = $1', ['ana_test'])).rows[0])
         .toMatchObject({ name: 'Ana Test', birth_year: 2052, payload: { metadata: { faction: 'independent' } } });
       expect((await oltp.query(`SELECT weather FROM planning.locations WHERE slug = 'cafe'`)).rows[0].weather).toBe('rain');
@@ -178,7 +180,7 @@ describe('@las-flores/db baseline (#164)', () => {
       expect(await importContent(dir, { withTransaction })).toMatchObject({ changed: 0 }); // idempotent: hashes unchanged
 
       await rm(path.join(dir, 'characters/bo_test'), { recursive: true });
-      await importContent(dir, { withTransaction });
+      expect(await importContent(dir, { withTransaction })).toMatchObject({ changed: 1 }); // a retire-only run still reports it
       expect((await oltp.query(`SELECT retired_at IS NOT NULL AS retired FROM planning.characters WHERE slug = 'bo_test'`)).rows[0].retired).toBe(true);
 
       await put('characters/ana_test/char_ana_test.yaml', 'name: broken, no id\n');

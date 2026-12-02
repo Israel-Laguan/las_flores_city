@@ -56,7 +56,7 @@ CREATE INDEX idx_player_events_created_at ON player_events (created_at);
 CREATE INDEX idx_player_events_session_id ON player_events (session_id);
 CREATE INDEX idx_player_sessions_user_id ON player_sessions (user_id);
 CREATE INDEX idx_player_sessions_started_at ON player_sessions (started_at);
-CREATE INDEX idx_mystery_progress_user_id ON mystery_progress (user_id);
+-- (user_id lookups are served by the UNIQUE (user_id, mystery_id) index)
 CREATE INDEX idx_mystery_progress_mystery_id ON mystery_progress (mystery_id);
 CREATE INDEX idx_mystery_progress_completed_at ON mystery_progress (completed_at);
 

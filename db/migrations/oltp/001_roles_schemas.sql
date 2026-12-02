@@ -11,6 +11,8 @@ BEGIN
   END LOOP;
   -- migrator runs DDL as `owner` (membership, not superuser); CONNECT is parameterized, not named.
   EXECUTE 'GRANT owner TO migrator';
+  -- PUBLIC has CONNECT by default; without this revoke the grant below restricts nothing.
+  EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database());
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO planning, runtime, migrator', current_database());
 END
 $$;
@@ -35,6 +37,14 @@ $$ LANGUAGE plpgsql;
 
 -- Separate copy so runtime tables never depend on a planning.* object (runtime has zero planning access).
 CREATE OR REPLACE FUNCTION runtime._set_updated_at() RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Own copy so identity.* never depends on runtime.* (runtime.* already references identity.players).
+CREATE OR REPLACE FUNCTION identity._set_updated_at() RETURNS TRIGGER AS $$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;

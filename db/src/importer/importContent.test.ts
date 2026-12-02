@@ -36,6 +36,22 @@ describe('loadContent', () => {
   });
 });
 
+describe('uniqueness and layouts', () => {
+  it('lets a scene and a district location share a slug, but rejects duplicate character ids and the older <slug>.yaml scene layout is accepted', async () => {
+    await put('districts/port/locations/cafe/location_cafe.yaml', `id: ${ID}05\ntype: location\nname: Cafe lore\n`);
+    await put('scenes/old_layout/old_layout.yaml', `id: ${ID}06\nname: Old\ndescription: x\ndistrict: Port\n`);
+    await mkdir(path.join(dir, 'scenes/empty_folder'), { recursive: true });
+    let c = await loadContent(dir);
+    expect(c.locations.filter((l) => l.slug === 'cafe').map((l) => l.kind).sort()).toEqual(['district_location', 'scene']);
+    expect(c.locations.some((l) => l.slug === 'old_layout')).toBe(true);
+    expect(c.errors.some((e) => e.includes('empty_folder') || e.includes('duplicate location'))).toBe(false);
+
+    await put('characters/twin/char_twin.yaml', `id: ${ID}01\nname: Twin\ndescription: x\n`);
+    c = await loadContent(dir);
+    expect(c.errors).toContain(`duplicate character id "${ID}01"`);
+  });
+});
+
 describe('hashPayload', () => {
   it('is key-order independent and content sensitive', () => {
     expect(hashPayload({ a: 1, b: { c: 2, d: 3 } })).toBe(hashPayload({ b: { d: 3, c: 2 }, a: 1 }));

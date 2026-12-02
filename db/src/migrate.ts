@@ -32,10 +32,10 @@ export async function runMigrations(
   try {
     // Session-level lock: concurrent runners wait instead of racing the same DDL.
     await client.query('SELECT pg_advisory_lock(hashtext($1))', [LOCK_KEY]);
-    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    await client.query(`CREATE TABLE IF NOT EXISTS db_schema_migrations (
       version TEXT PRIMARY KEY, filename TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
     const done = new Map<string, string>(
-      (await client.query('SELECT version, checksum FROM schema_migrations')).rows.map((r) => [r.version, r.checksum]),
+      (await client.query('SELECT version, checksum FROM db_schema_migrations')).rows.map((r) => [r.version, r.checksum]),
     );
     for (const file of files) {
       const version = file.slice(0, 3);
@@ -49,7 +49,7 @@ export async function runMigrations(
       await client.query('BEGIN');
       try {
         await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (version, filename, checksum) VALUES ($1, $2, $3)', [version, file, checksum]);
+        await client.query('INSERT INTO db_schema_migrations (version, filename, checksum) VALUES ($1, $2, $3)', [version, file, checksum]);
         await client.query('COMMIT');
       } catch (err) {
         await client.query('ROLLBACK');

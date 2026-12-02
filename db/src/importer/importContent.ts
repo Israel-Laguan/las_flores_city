@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import type { ZodType } from 'zod';
 import { YAMLCharacterSchema, YAMLDistrictSchema, YAMLLocationSchema, YAMLSceneSchema } from '@las-flores/shared';
 import { validateWeatherTag } from '@las-flores/api-contracts';
@@ -57,8 +57,10 @@ export async function loadContent(contentDir: string): Promise<LoadedContent> {
   for (const slug of await subdirs(path.join(contentDir, 'scenes'))) {
     const dir = path.join(contentDir, 'scenes', slug);
     checkSlug(dir, slug);
-    const file = await find(dir, 'scene_');
-    if (!file) { fail(dir, 'missing scene_*.yaml'); continue; }
+    if (!(await readdir(dir)).length) continue; // empty folder (git does not track it): nothing to import
+    // Both layouts exist in content/: scene_<slug>.yaml and the older <slug>.yaml.
+    const file = (await find(dir, 'scene_')) ?? ((await readdir(dir)).includes(`${slug}.yaml`) ? `${slug}.yaml` : undefined);
+    if (!file) { fail(dir, 'missing scene_*.yaml or <slug>.yaml'); continue; }
     const r = await read(dir, file, YAMLSceneSchema);
     if (!r) continue;
     out.locations.push({ slug, kind: 'scene', contentId: r.data.id, name: r.data.name, districtSlug: slugify(r.data.district) || null, weather: weatherOf(path.join(dir, file), r.raw.weather ?? r.raw.metadata?.weather), payload: r.raw });
@@ -82,14 +84,15 @@ export async function loadContent(contentDir: string): Promise<LoadedContent> {
     }
   }
 
-  for (const [label, rows] of [['character', out.characters], ['location', out.locations]] as const) {
-    const seen = new Map<string, string>();
-    for (const row of rows) {
-      const key = `${row.slug}`;
-      if (seen.has(key)) out.errors.push(`duplicate ${label} slug "${row.slug}"`);
-      seen.set(key, row.contentId);
-    }
-  }
+  // Scenes and district locations legitimately share slugs (e.g. far_south), so locations are unique per kind.
+  const dup = (label: string, keys: string[]) => {
+    const seen = new Set<string>();
+    for (const k of keys) { if (seen.has(k)) out.errors.push(`duplicate ${label} "${k}"`); seen.add(k); }
+  };
+  dup('character slug', out.characters.map((r) => r.slug));
+  dup('character id', out.characters.map((r) => r.contentId));
+  dup('location slug', out.locations.map((r) => `${r.kind}:${r.slug}`));
+  dup('location id', out.locations.map((r) => r.contentId));
   return out;
 }
 
@@ -119,7 +122,7 @@ export async function importContent(
     }
     for (const l of c.locations) {
       await upsert(`INSERT INTO planning.locations (slug, kind, content_id, name, district_slug, weather, payload, content_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        ON CONFLICT (slug) DO UPDATE SET kind = EXCLUDED.kind, content_id = EXCLUDED.content_id, name = EXCLUDED.name, district_slug = EXCLUDED.district_slug,
+        ON CONFLICT (kind, slug) DO UPDATE SET content_id = EXCLUDED.content_id, name = EXCLUDED.name, district_slug = EXCLUDED.district_slug,
           weather = EXCLUDED.weather, payload = EXCLUDED.payload, content_hash = EXCLUDED.content_hash, retired_at = NULL
         WHERE planning.locations.content_hash <> EXCLUDED.content_hash OR planning.locations.retired_at IS NOT NULL`,
         [l.slug, l.kind, l.contentId, l.name, l.districtSlug, l.weather, l.payload, hashPayload(l.payload)]);
@@ -134,8 +137,14 @@ export async function importContent(
         [ch.slug, ch.contentId, ch.name, ch.physical, ch.psychological, ch.background, ch.birthYear, ch.payload, hashPayload(ch.payload)]);
     }
     // Rows whose source file disappeared are retired, never deleted (same rule as the other planning tables).
-    for (const [table, slugs] of [['districts', c.districts], ['locations', c.locations], ['characters', c.characters]] as const) {
-      await client.query(`UPDATE planning.${table} SET retired_at = NOW() WHERE retired_at IS NULL AND slug <> ALL($1::text[])`, [slugs.map((r) => r.slug)]);
+    const retire = async (table: string, kindFilter: string, slugs: string[]) => {
+      result.changed += (await client.query(
+        `UPDATE planning.${table} SET retired_at = NOW() WHERE retired_at IS NULL ${kindFilter} AND slug <> ALL($1::text[])`, [slugs])).rowCount ?? 0;
+    };
+    await retire('districts', '', c.districts.map((r) => r.slug));
+    await retire('characters', '', c.characters.map((r) => r.slug));
+    for (const kind of ['scene', 'district_location'] as const) {
+      await retire('locations', `AND kind = '${kind}'`, c.locations.filter((l) => l.kind === kind).map((l) => l.slug));
     }
   });
   return result;
