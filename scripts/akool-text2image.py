@@ -64,6 +64,8 @@ def read_prompt(slug):
     if not m:
         sys.exit(f"no '## Prompt' section in {pf}")
     prompt = " ".join(line.strip() for line in m.group(1).strip().splitlines() if line.strip())
+    if not prompt:
+        sys.exit(f"empty '## Prompt' section in {pf}")
     neg = ""
     n = re.search(r"^## Negative Prompt\s*\n+(.*?)(?=^## |\Z)", text, re.M | re.S)
     if n:

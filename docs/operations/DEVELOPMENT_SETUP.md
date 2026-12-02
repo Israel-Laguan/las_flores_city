@@ -790,7 +790,7 @@ Error response from daemon: Ports are not available: exposing port TCP 0.0.0.0:5
 
 ### 2.2 Shared Package Build Chain
 
-The monorepo requires a specific build order in `server/Dockerfile`: `shared` → `infra` → `api/contracts` → `api/planning` → `api/runtime` → `server` (and `shared` → `admin` for admin):
+The server image requires this build order in `server/Dockerfile`: `shared` → `infra` → `api/contracts` → `api/planning` → `api/runtime` → `server`. The separate admin image builds `shared` → `admin` in `admin/Dockerfile`:
 1. Copy root and workspace `package.json` manifests and run `npm install --no-save`
 2. Copy source files (`shared/`, `infra/`, `api/`, `server/`, etc.)
 3. Build each workspace in dependency order so `dist/` artifacts exist for downstream TypeScript builds.

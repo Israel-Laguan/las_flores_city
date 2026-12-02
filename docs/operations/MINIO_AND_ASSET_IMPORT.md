@@ -365,7 +365,7 @@ Import routes run on the authenticated **intake-worker** at port `3001` (obtain 
 
 #### Import drafts for a specific entity:
 ```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=characters/joe/joe"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=characters/rafaela/rafaela"
 ```
 
 #### Import single image as base:
@@ -393,7 +393,7 @@ curl -X POST "http://localhost:3001/assets/import-base" \
 
 ### 1. Import existing drafts
 ```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=characters/joe/joe"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=characters/rafaela/rafaela"
 ```
 
 ### 2. View in admin UI
