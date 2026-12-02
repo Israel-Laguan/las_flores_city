@@ -18,11 +18,11 @@ export function stateForClock(clock: number): ThreadState {
   return clock >= 100 ? 'FAILED' : clock >= 80 ? 'CRITICAL' : clock >= 50 ? 'ESCALATING' : 'ACTIVE';
 }
 
-function delta(t: StoryThread, days: number, rels: Map<string, Relationship>, dailyRels?: Relationship[][]): number {
+function delta(t: StoryThread, days: number, rels: Map<string, Relationship>, dailyRels?: Map<string, Relationship>[]): number {
   const p = (t.metadata.progress ?? {}) as Progress;
   const rate = num(p.rate);
   // shortcut: fractional progress is rounded per tick because runtime.story_threads.clock is INTEGER; upgrade if authors need sub-1 rates.
-  if (p.type === 'relationship' && dailyRels) return Math.round(dailyRels.reduce((sum, day) => sum + raw(p, rate, 1, new Map(day.map((r) => [r.characterId, r]))), 0));
+  if (p.type === 'relationship' && dailyRels) return Math.round(dailyRels.reduce((sum, day) => sum + raw(p, rate, 1, day), 0));
   return Math.round(raw(p, rate, days, rels));
 }
 
@@ -40,7 +40,8 @@ function raw(p: Progress, rate: number, days: number, rels: Map<string, Relation
 export function advanceClocks(threads: StoryThread[], rels: Relationship[], days: number, today: number, dailyRels?: Relationship[][]): StoryThread[] {
   if (days <= 0) return [];
   const byChar = new Map(rels.map((r) => [r.characterId, r]));
-  const gains = new Map(threads.filter((t) => LIVE.includes(t.state)).map((t) => [t.threadId, delta(t, days, byChar, dailyRels)]));
+  const dailyByChar = dailyRels?.map((day) => new Map(day.map((r) => [r.characterId, r])));
+  const gains = new Map(threads.filter((t) => LIVE.includes(t.state)).map((t) => [t.threadId, delta(t, days, byChar, dailyByChar)]));
   const hot = new Set(threads.filter((t) => HOT.includes(t.state)).map((t) => t.threadId));
   // A collision is symmetric: either side declaring the link is enough, and BOTH hot threads get the bonus.
   const colliding = new Set<string>();

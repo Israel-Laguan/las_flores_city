@@ -10,17 +10,20 @@ import type { NewInboxEvent, Relationship, StoryThread, WorldClock, WorldPorts }
 // Matches the legacy clock (client/src/utils/time.ts: a 24h cycle is 48 blocks of 30 min). NOTE: here `timeBlocks` is
 // ELAPSED blocks in the current day; legacy player_states.time_blocks is REMAINING (elapsed = 48 - remaining).
 export const DEFAULT_BLOCKS_PER_DAY = 48;
+/** Bound per-tick daily processing; callers can split longer advances into multiple ticks. */
+export const MAX_DAYS_PER_TICK = 365;
 
 export interface TickOptions { blocksPerDay?: number }
 export interface TickResult { clock: WorldClock; daysAdvanced: number; missedCommitments: string[]; events: NewInboxEvent[]; interruptingThreads?: StoryThread[] }
 
 export async function advanceTime(ports: WorldPorts, gameId: string, tbCost: number, opts: TickOptions = {}): Promise<TickResult> {
-  if (!Number.isInteger(tbCost) || tbCost < 0) throw new RangeError(`tbCost must be a non-negative integer, got ${tbCost}`);
+  if (!Number.isSafeInteger(tbCost) || tbCost < 0) throw new RangeError(`tbCost must be a non-negative safe integer, got ${tbCost}`);
   const bpd = opts.blocksPerDay ?? DEFAULT_BLOCKS_PER_DAY;
-  if (!Number.isInteger(bpd) || bpd < 1) throw new RangeError(`blocksPerDay must be a positive integer, got ${bpd}`);
+  if (!Number.isSafeInteger(bpd) || bpd < 1) throw new RangeError(`blocksPerDay must be a positive safe integer, got ${bpd}`);
   const prev = await ports.clock.get(gameId);
   const total = prev.timeBlocks + tbCost;
   const daysAdvanced = Math.floor(total / bpd);
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(prev.day + daysAdvanced) || daysAdvanced > MAX_DAYS_PER_TICK) throw new RangeError(`tick exceeds the ${MAX_DAYS_PER_TICK}-day limit or safe integer range`);
   const clock: WorldClock = { day: prev.day + daysAdvanced, timeBlocks: total % bpd };
   await ports.clock.set(gameId, clock);
   const events: NewInboxEvent[] = [];

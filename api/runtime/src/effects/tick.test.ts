@@ -7,6 +7,14 @@ const G = 'g';
 const rel: Relationship = { gameId: G, characterId: 'c', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null };
 
 describe('World Tick', () => {
+  test('rejects excessive and unsafe time advances before writing the clock', async () => {
+    const w = inMemoryWorld();
+    for (const cost of [48 * 366, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(advanceTime(w, G, cost)).rejects.toThrow(RangeError);
+      expect(await w.clock.get(G)).toEqual({ day: 1, timeBlocks: 0 });
+    }
+    await expect(advanceTime(w, G, 48 * 365)).resolves.toMatchObject({ daysAdvanced: 365 });
+  });
   test('relationship-gated progress uses tension at each day boundary', async () => {
     const w = inMemoryWorld();
     await w.relationships.put({ ...rel, tension: 48 });

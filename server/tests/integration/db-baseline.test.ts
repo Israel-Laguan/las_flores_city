@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { closeConnections, withOLTPTransaction } from '@las-flores/infra';
 import { runMigrations } from '../../../db/src/migrate.js';
 import { assertSchemaClean, findForbiddenColumns, COLUMNS_SQL } from '../../../db/src/schemaGuard.js';
 import { importContent } from '../../../db/src/importer/importContent.js';
@@ -249,13 +250,24 @@ describe('@las-flores/db baseline (#164)', () => {
     await ports.relationships.put({ gameId: g, characterId: 'rollback', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'friend', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null });
     await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'rollback', characterId: 'rollback', deadlineDay: 1, sceneId: null, onMissEffects: [] });
     const before = await ports.relationships.listForGame(g);
-    await rt.query('BEGIN');
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    await closeConnections();
+    process.env.DATABASE_URL = urlFor(OLTP_DB);
     try {
-      await advanceTime(ports, g, 48);
-      throw new Error('simulated failure after tick writes');
-    } catch (error) {
-      await rt.query('ROLLBACK');
-      expect((error as Error).message).toBe('simulated failure after tick writes');
+      await expect(withOLTPTransaction(async (client) => {
+        await client.query('SET LOCAL ROLE runtime');
+        const txPorts = pgWorldPorts(client.query.bind(client) as never);
+        const add = txPorts.inbox.add.bind(txPorts.inbox);
+        txPorts.inbox.add = async (event) => {
+          await add(event);
+          throw new Error('simulated failure during inbox write');
+        };
+        await advanceTime(txPorts, g, 48);
+      })).rejects.toThrow('simulated failure during inbox write');
+    } finally {
+      await closeConnections();
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
     }
     expect(await ports.clock.get(g)).toEqual({ day: 1, timeBlocks: 0 });
     expect(await ports.relationships.listForGame(g)).toEqual(before);
