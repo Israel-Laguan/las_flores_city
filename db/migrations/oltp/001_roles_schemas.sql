@@ -18,7 +18,8 @@ END
 $$;
 
 -- Schemas are created owned by `owner` so later ownership transfers (006) never need CREATE-on-schema grants
--- or a database-level CREATE for `owner`. The runner role must be a member of `owner` (or a superuser).
+-- or a database-level CREATE for `owner`. The runner role must be a member of `owner` (or a superuser) and hold CREATE on the database
+-- (migrator is only granted CONNECT below, so provisioning must grant it CREATE if it is used as the runner).
 CREATE SCHEMA IF NOT EXISTS planning AUTHORIZATION owner;
 CREATE SCHEMA IF NOT EXISTS publish AUTHORIZATION owner;
 CREATE SCHEMA IF NOT EXISTS runtime AUTHORIZATION owner;

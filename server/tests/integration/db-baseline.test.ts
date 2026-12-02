@@ -193,7 +193,7 @@ describe('@las-flores/db baseline (#164)', () => {
       expect(await importContent(dir, { withTransaction })).toMatchObject({ characters: 2, locations: 3, districts: 1, changed: 6 });
       expect((await oltp.query('SELECT name, birth_year, payload FROM planning.characters WHERE slug = $1', ['ana_test'])).rows[0])
         .toMatchObject({ name: 'Ana Test', birth_year: 2052, payload: { metadata: { faction: 'independent' } } });
-      expect((await oltp.query(`SELECT weather FROM planning.locations WHERE slug = 'cafe'`)).rows[0].weather).toBe('rain');
+      expect((await oltp.query(`SELECT weather FROM planning.locations WHERE slug = 'cafe' AND kind = 'scene'`)).rows[0].weather).toBe('rain');
       expect((await oltp.query(`SELECT weather FROM planning.districts WHERE slug = 'port'`)).rows[0].weather).toBe('fog');
 
       expect(await importContent(dir, { withTransaction })).toMatchObject({ changed: 0 }); // idempotent: hashes unchanged
