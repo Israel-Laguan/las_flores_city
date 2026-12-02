@@ -13,12 +13,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { closeConnections, withOLTPTransaction } from '@las-flores/infra';
 import { runMigrations } from '../../../db/src/migrate.js';
 import { assertSchemaClean, findForbiddenColumns, COLUMNS_SQL } from '../../../db/src/schemaGuard.js';
 import { importContent } from '../../../db/src/importer/importContent.js';
 import {
   PgCommitmentRepository, PgEndingCodexRepository, PgInboxRepository, PgRelationshipRepository, PgStoryThreadRepository,
 } from '../../../db/src/runtime/PgSimulationRepositories.js';
+import { pgWorldPorts } from '../../../db/src/runtime/PgWorldStateAdapter.js';
+import { advanceTime } from '../../../api/runtime/src/index.js';
 
 const ADMIN_URL = process.env.DATABASE_URL || 'postgresql://las_flores:las_flores_dev_password@localhost:5434/las_flores';
 const MIGRATIONS = path.resolve(process.cwd(), '../db/migrations');
@@ -146,7 +149,7 @@ describe('@las-flores/db baseline (#164)', () => {
     const q = rt.query.bind(rt) as never;
     const rel = new PgRelationshipRepository(q);
     const base = { gameId, characterId: 'ana', trust: 3, familiarity: 2, alignment: 0, tension: 1, debt: 0, visibility: 4,
-      status: 'friend', posture: 'open', dailyVibe: 'warm', memory: [{ day: 1 }], flags: { met: true }, lastEncounterDay: 1 };
+      status: 'friend', posture: 'open', dailyVibe: 'warm', memory: [{ day: 1 }], flags: { met: true }, lastEncounterDay: 1, lastDecayDay: null };
     await rel.put(base);
     await rel.put({ ...base, trust: 5 });
     expect(await rel.get(gameId, 'ana')).toEqual({ ...base, trust: 5 });
@@ -220,5 +223,55 @@ describe('@las-flores/db baseline (#164)', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+  test('World Tick (#165) runs as the runtime role: clock persists, decay + missed commitment land, rerun is idempotent', async () => {
+    const q = rt.query.bind(rt) as never;
+    const g = (await rt.query('INSERT INTO runtime.games (player_id) VALUES ($1) RETURNING game_id', [playerId])).rows[0].game_id as string;
+    await new PgRelationshipRepository(q).put({ gameId: g, characterId: 'ana', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0,
+      status: 'friend', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null });
+    await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'dinner', characterId: 'ana', deadlineDay: 2, sceneId: null, onMissEffects: [] });
+    const ports = pgWorldPorts(q);
+
+    const r = await advanceTime(ports, g, 48 * 2);
+    expect(r).toMatchObject({ clock: { day: 3, timeBlocks: 0 }, missedCommitments: ['dinner'] });
+    expect(await ports.clock.get(g)).toEqual({ day: 3, timeBlocks: 0 });
+    const ana = await new PgRelationshipRepository(q).get(g, 'ana');
+    expect(ana).toMatchObject({ trust: 6, familiarity: 3, tension: 12, lastDecayDay: 3 });
+    expect((await new PgInboxRepository(q).listUnread(g)).map((e) => e.eventType)).toEqual(['commitment_missed']);
+
+    await advanceTime(ports, g, 1); // same day: nothing re-applies
+    expect(await new PgRelationshipRepository(q).get(g, 'ana')).toEqual(ana);
+  });
+  test('World Tick writes roll back together when the transaction fails', async () => {
+    // This suite owns a private scratch database and generates a new game UUID to avoid fixture collisions.
+    const q = rt.query.bind(rt) as never;
+    const g = (await rt.query('INSERT INTO runtime.games (player_id) VALUES ($1) RETURNING game_id', [playerId])).rows[0].game_id as string;
+    const ports = pgWorldPorts(q);
+    await ports.relationships.put({ gameId: g, characterId: 'rollback', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'friend', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null });
+    await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'rollback', characterId: 'rollback', deadlineDay: 1, sceneId: null, onMissEffects: [] });
+    const before = await ports.relationships.listForGame(g);
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    await closeConnections();
+    process.env.DATABASE_URL = urlFor(OLTP_DB);
+    try {
+      await expect(withOLTPTransaction(async (client) => {
+        await client.query('SET LOCAL ROLE runtime');
+        const txPorts = pgWorldPorts(client.query.bind(client) as never);
+        const add = txPorts.inbox.add.bind(txPorts.inbox);
+        txPorts.inbox.add = async (event) => {
+          await add(event);
+          throw new Error('simulated failure during inbox write');
+        };
+        await advanceTime(txPorts, g, 48);
+      })).rejects.toThrow('simulated failure during inbox write');
+    } finally {
+      await closeConnections();
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
+    }
+    expect(await ports.clock.get(g)).toEqual({ day: 1, timeBlocks: 0 });
+    expect(await ports.relationships.listForGame(g)).toEqual(before);
+    expect(await ports.commitments.listPending(g)).toHaveLength(1);
+    expect(await ports.inbox.listUnread(g)).toEqual([]);
   });
 });

@@ -18,6 +18,7 @@ import { paypalRouter } from './paypal.js';
 import { archiveRouter } from './archive.js';
 import { devRouter } from './dev.js';
 import { mapRouter } from './map.js';
+import { createRuntimeRouter } from './runtimeRoutes.js';
 // Side-effect import: comms-reply registers its handler on the comms router.
 import './comms-reply.js';
 
@@ -49,6 +50,9 @@ export function registerGameRoutes(app: express.Express, opts?: { skipShared?: b
     app.use('/auth', authRouter);
   }
 
+  // Off by default: authMiddleware yields a legacy users.id, but runtime.games.player_id is an identity.players id
+  // (see docs/architecture/spikes/RUNTIME_PLAYER_IDENTITY_BRIDGE.md). Enable only where those ids line up.
+  if (process.env.RUNTIME_HTTP_ENABLED === 'true') app.use('/runtime', createRuntimeRouter());
   app.use('/player', playerRouter);
   app.use('/location', locationRouter);
   app.use('/dialogue', dialogueRouter);
