@@ -104,7 +104,7 @@ mc ls lasflores/las-flores
 │       │   ├── sidewalk/       # Sidewalk tiles
 │       │   ├── runway/         # Runway tiles
 │       │   └── ...             # Other tile types
-│       ├── portraits/          # Character portraits
+│       ├── portrait/           # Character portraits
 │       ├── backgrounds/        # Scene backgrounds
 │       └── overlays/           # Overlay images
 │
@@ -141,7 +141,7 @@ Data persists because it's mounted to `~/las_flores_minio_data`
 ### Scenario 2: Accidental Container Removal
 ```bash
 # Recreate container (data is safe in ~/las_flores_minio_data)
-./scripts/setup-persistent-minio.sh
+MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin ./scripts/setup-persistent-minio.sh
 ```
 
 ### Scenario 3: Data Corruption or Loss
@@ -179,10 +179,10 @@ cp character_portrait.png /path/to/las_flores_city/content/characters/joe/assets
 # 2. Upload to MinIO
 mc cp /path/to/las_flores_city/content/characters/joe/assets/character_portrait.png "lasflores/las-flores/portrait/character_portrait.png"
 
-# 3. Update YAML
+# 3. Update YAML (filename relative to content/characters/joe/assets/)
 # content/characters/joe/char_joe.yaml
 asset_paths:
-  portrait: portrait/character_portrait.png
+  portrait: character_portrait.png
 
 # 4. (Optional) Remove local copy if not needed
 # rm /path/to/las_flores_city/content/characters/joe/assets/character_portrait.png
@@ -293,9 +293,7 @@ mkdir -p ~/las_flores_assets
 
 # Create symlinks to use local assets during development
 ln -s ~/las_flores_assets/tiles ~/code/las_flores_city/content/lore/shared/tiles/assets
-
-# Add to .gitignore
-echo "~/las_flores_assets/" >> .gitignore
+# (content/**/assets/ is already gitignored)
 ```
 
 Then use the existing backup scripts to periodically back up this directory.
@@ -342,7 +340,7 @@ To use these assets in the admin UI and create variations, you need to:
    ./start-stack.sh
    ```
 
-2. **Open admin UI**: Visit http://localhost:3001/assets
+2. **Open admin UI**: Visit http://localhost:3002/assets
 
 3. **Bulk import all drafts**:
    - In the catalog view, click the blue button: **"📁 Import All Local Drafts"**
@@ -364,19 +362,22 @@ To use these assets in the admin UI and create variations, you need to:
 
 ### Method 2: Using API Directly
 
+Import routes run on the authenticated **intake-worker** at port `3001` (obtain an admin JWT token first via `/auth/login`).
+
 #### Import all drafts:
 ```bash
-curl "http://localhost:3000/assets/import-drafts?all=true"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?all=true"
 ```
 
 #### Import specific asset:
 ```bash
-curl "http://localhost:3000/assets/import-drafts?prompt_rel=isometric-map/assets/tile_street"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=isometric-map/assets/tile_street"
 ```
 
 #### Import single image as base:
 ```bash
-curl -X POST "http://localhost:3000/assets/import-base" \
+curl -X POST "http://localhost:3001/assets/import-base" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"prompt_rel": "custom/my_asset", "file_path": "/path/to/image.png"}'
 ```
@@ -395,7 +396,7 @@ curl -X POST "http://localhost:3000/assets/import-base" \
 
 ### 1. Import existing drafts
 ```bash
-curl "http://localhost:3000/assets/import-drafts?all=true"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?all=true"
 ```
 
 ### 2. View in admin UI

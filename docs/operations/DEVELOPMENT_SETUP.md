@@ -656,13 +656,10 @@ This guide covers Docker/Podman workflow topics including container builds, test
 
 ### Build Context Matters
 
-The build context (the `.` at the end of `podman build`) determines where COPY instructions resolve paths.
+The build context (the `.` at the end of `podman build`) determines where `COPY` instructions resolve paths. `server/Dockerfile` copies `package.json`, `server/`, `shared/`, `api/`, `client/`, `admin/`, `infra/`, `docs/`, and `content/` from the **repository root**, so always build with `.` as the context:
 
 ```bash
-# Context: ./server (correct for server/Dockerfile)
-podman build -t las-flores-server -f server/Dockerfile ./server
-
-# Context: project root (requires different Dockerfile paths)
+# Context: project root (required for server/Dockerfile)
 podman build -t las-flores-server -f server/Dockerfile .
 ```
 
@@ -671,61 +668,13 @@ podman build -t las-flores-server -f server/Dockerfile .
 **Error:**
 ```
 Error: COPY ./server/package*.json ./server/: 
-Rel: can't make relative to /home/anthony/code/las_flores_city/server
+Rel: can't make relative to <repo>/server
 ```
 
-**Cause:** Build context is `./server` but Dockerfile has:
-```dockerfile
-COPY ./shared/package.json ./shared/
-```
+**Cause:** Build context was set to `./server` instead of `.`, so sibling workspaces (`shared/`, `api/`, `infra/`) are outside the context and inaccessible.
 
-This resolves to `./server/../shared/package.json` but the build context is only `./server`, so `../shared` is outside the context and inaccessible.
+**Fix:** Run the build from the repository root with `.` as the context (matching `context: .` in `docker-compose.yml`):
 
-**Fix:** When context is `./server`, the Dockerfile should use paths relative to that context:
-
-```dockerfile
-FROM node:20-alpine
-
-WORKDIR /app
-
-# Copy package files from build context (./server)
-COPY package.json ./
-COPY ./shared/package.json ./shared/
-COPY ./client/package.json ./client/
-COPY ./admin/package.json ./admin/
-
-RUN npm ci
-
-# Copy configuration files
-COPY .eslintrc.json ./
-COPY tsconfig.json ./
-
-# Copy source code
-COPY client/ ./client/
-COPY admin/ ./admin/
-COPY server/ ./server/
-COPY shared/ ./shared/
-COPY docs/ ./docs/
-
-RUN npm run build --workspace=shared && npm run build --workspace=server
-
-EXPOSE 3000
-CMD ["npm", "run", "dev", "--workspace=server"]
-```
-
-### Verification
-
-```bash
-# Verify file exists at expected location
-ls -la server/package.json
-
-# Rebuild with correct context
-podman build -t las-flores-server -f server/Dockerfile ./server
-```
-
-### Alternative: Change Build Context
-
-If you prefer to keep original Dockerfile paths, use project root as context:
 ```bash
 podman build -t las-flores-server -f server/Dockerfile .
 ```
@@ -817,13 +766,13 @@ This document describes the Docker Compose setup, deviations from the original s
 
 **Impact:** Corrected in `server/src/content/migrate.ts`. The order ensures all referenced entities exist before dependent entities are inserted.
 
-### 1.6 `npm ci` vs `npm install`
+### 1.6 `npm ci` vs `npm install --no-save`
 
 | Spec | Actual | Reason |
 |------|--------|--------|
-| `npm ci` in Dockerfiles | `npm install` | `npm ci` requires a `package-lock.json` file. The monorepo doesn't generate one by default. |
+| `npm ci` in Dockerfiles | `npm install --no-save` | `server/Dockerfile` copies workspace `package.json` manifests (without `package-lock.json`) and runs `npm install --no-save` to link local workspaces cleanly inside the container build layer. |
 
-**Impact:** `npm install` is less deterministic than `npm ci`. For production, consider generating and committing `package-lock.json`, then reverting to `npm ci`.
+**Impact:** Avoids copying the 500 KB+ root `package-lock.json` into the early manifest layer while keeping workspace linking deterministic.
 
 ---
 
@@ -841,13 +790,10 @@ Error response from daemon: Ports are not available: exposing port TCP 0.0.0.0:5
 
 ### 2.2 Shared Package Build Chain
 
-The monorepo requires a specific build order: `shared` → `server`/`admin`. Inside Docker:
-1. `COPY shared/package*.json` and `npm install` (for TypeScript compiler)
-2. `COPY server/package*.json` and `npm install`
-3. `COPY shared/` source and `npm run build` (generates `dist/`)
-4. `COPY server/` source and `npm run build`
-
-If step 1 is skipped, `tsc` is not available and the build fails with `sh: tsc: not found`.
+The monorepo requires a specific build order in `server/Dockerfile`: `shared` → `infra` → `api/contracts` → `api/planning` → `api/runtime` → `server`:
+1. Copy root and workspace `package.json` manifests and run `npm install --no-save`
+2. Copy source files (`shared/`, `infra/`, `api/`, `server/`, etc.)
+3. Build each workspace in dependency order so `dist/` artifacts exist for downstream TypeScript builds.
 
 ### 2.3 TypeScript Path Mapping
 
@@ -894,8 +840,9 @@ las-flores-postgres-oltp   Up (healthy)                  0.0.0.0:5434->5432/tcp
 las-flores-postgres-olap   Up (healthy)                  0.0.0.0:5433->5432/tcp
 las-flores-redis           Up (healthy)                  0.0.0.0:6379->6379/tcp
 las-flores-minio           Up (healthy)                  0.0.0.0:9000-9001->9000-9001/tcp
-las-flores-server          Up                           0.0.0.0:3000->3000/tcp
-las-flores-dashboard      Up                           0.0.0.0:3001->3000/tcp
+las-flores-server          Up                            0.0.0.0:3000->3000/tcp
+las-flores-intake-worker   Up                            0.0.0.0:3001->3001/tcp
+las-flores-admin           Up                            0.0.0.0:3002->3000/tcp
 ```
 
 **Endpoints:**
@@ -911,8 +858,8 @@ las-flores-dashboard      Up                           0.0.0.0:3001->3000/tcp
 | File | Change |
 |------|--------|
 | `docker-compose.yml` | OLTP port 5434, build contexts changed to root |
-| `server/Dockerfile` | Root context, `npm install`, shared build chain |
-| `dashboard/Dockerfile` | Root context, `npm install`, shared build chain |
+| `server/Dockerfile` | Root context, `npm install --no-save`, workspace build chain |
+| `admin/Dockerfile` | Root context, `npm install --no-save`, shared build chain |
 | `.env` | OLTP port updated to 5434 |
 | `server/tsconfig.json` | Added `paths` for `@las-flores/shared`, adjusted `rootDir` |
 | `server/src/content/validate.ts` | Made `file` optional in `ValidationError` |

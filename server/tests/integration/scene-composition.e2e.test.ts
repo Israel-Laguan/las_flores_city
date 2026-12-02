@@ -21,8 +21,7 @@ import { PgFlagRegistry } from '../../src/planning/PgFlagRegistry.js';
 // removed in afterAll (overlays before scenes, FK).
 //
 // Evidence: when SC319_EVIDENCE_PATH is set, the run also writes its transcript there
-// (EVIDENCE-sc319-transcript.md (retired to git history) is produced this way;
-// EVIDENCE.md is the hand-kept index and links to it).
+// (the transcript is written to SC319_EVIDENCE_PATH when set; committed copies were retired to git history).
 
 const LOCATION = 'e9900000-0000-4000-8000-0000000000a1';
 const DISTRICT_WEATHER = 'overcast' as const;

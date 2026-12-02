@@ -32,25 +32,25 @@ const FOLDER_TYPES = [
   { dir: 'dialogues', prefix: 'dialogue_', expectMd: false },
 ];
 
-// Which YAML array field carries expression-tagged asset entries per type.
+// Which YAML array field carries expression/variant-tagged asset entries per type.
 // Convention: `portrait_urls[].expression` (characters) and
-// `background_urls[].expression` (scenes) tag image variants. The preferred
-// local name is `<slug>__<expression>.<ext>`, but existing assets may use a
+// `background_urls[].variant` (scenes) tag image variants. The preferred
+// local name is `<slug>__<tag>.<ext>`, but existing assets may use a
 // different name or supported image type. When a precise match is unavailable,
 // the first suitable image is an acceptable fallback; generate one only when
 // the folder has no suitable image at all.
 // See docs/authoring/ASSET_EXPRESSION_VOCABULARY.md.
-const EXPRESSION_FIELD = {
-  characters: 'portrait_urls',
-  scenes: 'background_urls',
+const VARIANT_ENTRY_CONFIG = {
+  characters: { field: 'portrait_urls', tagKey: 'expression' },
+  scenes: { field: 'background_urls', tagKey: 'variant' },
 };
 
 /**
- * Cross-reference expression-tagged asset entries (portrait_urls /
+ * Cross-reference expression/variant-tagged asset entries (portrait_urls /
  * background_urls) against local staging files in assets/.
  *
  * Returns `{ warnings, parseErrors }`:
- *  - `warnings` for any expression-tagged entry with no matching asset and no
+ *  - `warnings` for any tagged entry with no matching asset and no
  *    suitable fallback image in assets/.
  *  - `parseErrors` for an unparseable YAML file, kept separate so a malformed
  *    scene/character file is reported as a parse failure (an authoring error)
@@ -58,9 +58,10 @@ const EXPRESSION_FIELD = {
  */
 function checkExpressionAssets(typeDef, folder, slug, displayPath) {
   const yamlFile = path.join(folder, `${typeDef.prefix}${slug}.yaml`);
-  const field = EXPRESSION_FIELD[typeDef.dir];
-  if (!field || !fs.existsSync(yamlFile)) return { warnings: [], parseErrors: [] };
+  const config = VARIANT_ENTRY_CONFIG[typeDef.dir];
+  if (!config || !fs.existsSync(yamlFile)) return { warnings: [], parseErrors: [] };
 
+  const { field, tagKey } = config;
   let data;
   try {
     data = loadYaml(fs.readFileSync(yamlFile, 'utf-8'));
@@ -76,18 +77,18 @@ function checkExpressionAssets(typeDef, folder, slug, displayPath) {
   const defaultAsset = findAsset(imageFiles, slug, 'default');
   const warnings = [];
   for (const entry of entries) {
-    const expression = entry && typeof entry.expression === 'string' && entry.expression.trim()
-      ? entry.expression.trim()
+    const tag = entry && typeof entry[tagKey] === 'string' && entry[tagKey].trim()
+      ? entry[tagKey].trim()
       : null;
-    if (!expression) continue; // default entry — covered by `<slug>__default.png`
+    if (!tag) continue; // default entry — covered by `<slug>__default.png`
 
     // A `neutral` expression is satisfied by the base image staged as
     // `<slug>__default.png` when no dedicated `<slug>__neutral.png` exists.
-    if (!findAsset(imageFiles, slug, expression)
-      && !(expression.toLowerCase() === 'neutral' && defaultAsset)
+    if (!findAsset(imageFiles, slug, tag)
+      && !(tagKey === 'expression' && tag.toLowerCase() === 'neutral' && defaultAsset)
       && imageFiles.length === 0) {
       warnings.push(
-        `${displayPath}: ${field}[] expression "${expression}" has no image asset or fallback in assets/`
+        `${displayPath}: ${field}[] ${tagKey} "${tag}" has no image asset or fallback in assets/`
       );
     }
   }

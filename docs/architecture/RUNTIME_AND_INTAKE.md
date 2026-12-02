@@ -146,7 +146,7 @@ The authoring system retires legacy paths only after classifying every candidate
 - **Keep:** used by the game hot path or current runtime.
 
 Retired surfaces include the old async fill/placeholder pipeline, legacy outline and
-single-turn refine methods, outline chunking, template/clone routes, and the old dialogue
+single-turn refine methods, outline chunking, template/clone meta routes (the live `POST /plans/from-template` stays), and the old dialogue
 JSONB columns. Their replacement is graph intake plus `MODIFY` deltas.
 
 Retained surfaces include:

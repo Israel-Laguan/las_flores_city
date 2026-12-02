@@ -22,7 +22,7 @@ The user should provide a character slug (e.g., `layla`), or a full folder path 
 - The `content/characters/<slug>/<slug>.prompt.md` file is the artifact under review. YAML lives in `content/characters/<slug>/<slug>.yaml`; assets live in `content/characters/<slug>/assets/`.
 - Reviews are non-destructive: report and list action items, do NOT modify files unless the user explicitly asks to fix them.
 - Reference the actual files on disk. Do not guess field names — read the YAML frontmatter and `prompt.md` end-to-end before marking an item complete or missing.
-- Follow the established asset expression vocabulary and `portrait_urls[]` / `background_urls[]` `expression` tag convention (see AGENTS.md and docs/authoring/ASSET_EXPRESSION_VOCABULARY.md).
+- Follow the established asset expression vocabulary: `portrait_urls[].expression` for character portraits and `background_urls[].variant` for scene backgrounds (see AGENTS.md and docs/authoring/ASSET_EXPRESSION_VOCABULARY.md).
 
 ---
 

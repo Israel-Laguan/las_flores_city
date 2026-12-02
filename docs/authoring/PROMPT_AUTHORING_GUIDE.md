@@ -69,7 +69,7 @@ lines (`**Tool:**`, `**Pipeline stage:**`) may remain in the body.
 The authoring loop: generate drafts into `assets/` → pick the best as
 `<slug>__default.png` → `AssetPublishService` uploads to MinIO and writes
 `portrait_urls[]` / `background_urls[]` back to YAML. See
-`docs/ASSET_EXPRESSION_VOCABULARY.md` for expression-tagged variants.
+`docs/authoring/ASSET_EXPRESSION_VOCABULARY.md` for expression-tagged variants.
 
 ## Cleanup tool
 

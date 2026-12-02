@@ -61,9 +61,11 @@ Harnesses live in `server/scripts/spikes/`.
 | **SC-S4** | `pg_trgm` alias detection vs `ILIKE`? | **Viable** as tier-2 duplicate hint (`SC-706`). |
 | **SC-S5** | Where does live weather come from? | **Compile-time snapshot**: `scene.weather` overrides `districts.weather` (default `clear`); never read live at runtime. |
 | **SC-S6** | Dialogue serving baseline? | **Committed harness** (`npm run spike:serving-baseline --workspace=server`). |
+| **SC-S7** | Commit SC-S1–S4 & S6 spike harnesses? | **Follow-up chore** (not a research spike) — harnesses committed under `server/scripts/spikes/`. |
 | **SC-S8** | Knowledge-ledger shape (`knows_fact`)? | **Hybrid**: explicit `fact_refs` for blocking tier-3 checks + cheap-model hints. |
 | **SC-S9** | Inventory-ledger shape (`has_item`)? | **Per-character/location edges** with `acquired \| consumed \| lost` lifecycle. |
 | **SC-S10** | Cheap-model time-vs-prose check? | **Hint-only**; deterministic TB-cost linter (`SC-1006`) is the blocking check. |
+| **SC-S11** | Commit SC-S8–S10 harnesses? | **Follow-up chore** (not a research spike) — tracks committing knowledge/inventory/time fixtures under `server/scripts/spikes/`. |
 | **SC-S12** | `content/scenes` vs new Scene model? | **Option (b)**: `content/scenes` remain `planning.locations`; situational data seeds `<folder>__ambient` `SceneDef`s. |
 | **SC-S13** | When are flag-gated overlays applied? | **Hybrid**: fold constant-TRUE prefix at compile time; evaluate flag-gated layers at runtime. |
 | **SC-S14** | Smallest runtime HTTP surface? | **3 endpoints** (`POST /runtime/sessions`, `POST /runtime/games`, `GET /runtime/games/:gameId/scenes/:slug`) in `api/runtime/src/serve/` (`SC-510`). |

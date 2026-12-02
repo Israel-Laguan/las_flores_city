@@ -41,7 +41,7 @@ follow the authoring rules above and the checklist in Part 2 below.
 
 ## Part 2 — Relationship Template
 
-This document provides a reusable template for implementing the relationship system described in the Relationship Branch Blueprint. Follow this template when designing new NPC relationships.
+Part 2 provides a reusable template for implementing the canonical relationship contract (see Part 1). Follow this template when designing new NPC relationships.
 
 ## Naming Convention
 

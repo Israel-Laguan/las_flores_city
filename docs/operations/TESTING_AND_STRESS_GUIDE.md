@@ -81,16 +81,13 @@ Integration tests share the same Postgres and Redis instances and **run in paral
 #### Reproducing a suspected integration flake (diagnostic)
 
 ```bash
-# 1. Clear stale ts-jest cache first (required!)
-cd server && npx --no-install jest --clearCache
+# 1. Bypass the ts-jest cache (--clearCache alone can re-corrupt under parallel workers)
+cd server && npx --no-install jest tests/integration --no-cache --forceExit --detectOpenHandles
 
-# 2. Run integration tests in PARALLEL (default; no --runInBand) repeatedly
-npx --no-install jest tests/integration --forceExit --detectOpenHandles
+# 2. Run the worker suites together in parallel
+npx --no-install jest tests/integration/aftermath.worker.test.ts tests/integration/migration.drift.test.ts tests/integration/leaderboard.simulation.test.ts --no-cache --forceExit --detectOpenHandles
 
-# 3. Run the worker suites together in parallel
-npx --no-install jest tests/integration/aftermath.worker.test.ts tests/integration/migration.drift.test.ts tests/integration/leaderboard.simulation.test.ts --forceExit --detectOpenHandles
-
-# 4. Verify: integration now passes in parallel
+# 3. Verify: integration now passes in parallel
 npm run test:integration
 ```
 
@@ -181,16 +178,9 @@ docker-compose -f docker-compose.yml -f docker-compose.prod.yml down
 
 3. Verify no source code volume mounts are present (production uses built images)
 
-## Related Docs
-
-- [Docker Workflow](./DOCKER_WORKFLOW.md) - Container building and running
-- [Development Setup](../DEVELOPMENT_SETUP.md) - Full stack setup
-- `.env.example` - Environment variable reference
-
-
 ### Jest Cache Gotcha (`--no-cache`)
 
-If a `server/` unit run reports spurious Babel/TypeScript syntax errors across many suites, bypass the `/tmp/jest_rs` cache:
+If a `server/` unit run reports spurious Babel/TypeScript syntax errors across many suites, bypass the `/tmp/jest_rs` cache (see also "Reproducing a suspected integration flake" above):
 
 ```bash
 cd server && npx --no-install jest tests/unit tests/smoke --no-cache --forceExit
@@ -204,13 +194,18 @@ npm test --workspace=api/planning
 npm test --workspace=api/runtime
 ```
 
+## Related Docs
+
+- [Development Setup](./DEVELOPMENT_SETUP.md) - Full stack setup & container builds
+- `.env.example` - Environment variable reference
+
 ---
 
 ## Stress Testing (k6)
 
-## Prerequisites
+### Prerequisites
 
-### Install k6
+#### Install k6
 ```bash
 # macOS
 brew install k6
@@ -222,11 +217,11 @@ sudo apt-get install k6
 # docker run --rm -i grafana/k6 run -
 ```
 
-### Ensure Docker Stack is Running
+#### Ensure Stack is Running
 ```bash
 docker compose up -d
-# Verify all services healthy:
-curl http://localhost:3000/health
+# Verify server is healthy (use in-container wget; host curl can exit 56):
+docker exec las-flores-server wget -qO- http://localhost:3000/health
 ```
 
 ## Load Test User Seeder
@@ -300,7 +295,7 @@ docker compose exec postgres-oltp psql -U las_flores -d las_flores -c "SELECT co
 
 ### Connection Refused / ECONNREFUSED
 - Ensure `docker compose up -d` completed successfully
-- Check `curl http://localhost:3000/health` returns `{"success":true}`
+- Check `docker exec las-flores-server wget -qO- http://localhost:3000/health` returns `{"success":true}`
 
 ### Authentication Failures (401)
 - Seed users first: `npm run seed:load-users`
@@ -313,7 +308,7 @@ If Redis blocks during cache invalidation, check:
 
 ### Connection Pool Exhaustion
 If PostgreSQL errors on "too many connections":
-- Verify `oltpPool.max` is 50 in `connection.ts`
+- Verify `oltpPool` `max` (default 50, overridable via `OLTP_POOL_MAX`) in `infra/src/connection.ts`
 - Consider reducing VU count or adding PgBouncer
 
 ### High Latency (>150ms P95)
