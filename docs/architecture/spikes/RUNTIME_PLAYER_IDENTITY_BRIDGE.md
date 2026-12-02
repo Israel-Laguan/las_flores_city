@@ -19,7 +19,7 @@ A legacy `users.id` therefore violates the FK on `POST /runtime/games`. Until th
 Option A behind a small `resolvePlayerId(userId)` port in `server/`, so C can replace it later without touching `api/runtime` handlers (they only see an opaque `playerId`).
 
 ## Other follow-ups found during #165/#169
-- **Clock mapping:** tick `timeBlocks` is *elapsed* in the day (0..47); legacy `player_states.time_blocks` is *remaining* (48 = 08:00). Decide the single source of truth before any caller bridges the two (`elapsed = 48 - remaining`).
+- **Clock mapping:** tick `timeBlocks` is *elapsed* in the day (0..47); legacy `player_states.time_blocks` is *remaining* (48 = 08:00). For remaining values 1..48, `elapsed = 48 - remaining`. A remaining value of 0 is an exhausted day, not a valid runtime time-of-day: the spike must decide whether to roll it to the next day at elapsed 0, and when to apply the resulting daily tick effects, or defer conversion until legacy rollover. Do not bridge this case until that policy and the single source of truth are decided.
 - **Tick callers:** `advanceTime` / `sleep` have no HTTP or event caller yet. Decide which endpoint/event drives them and run each tick inside `withOLTPTransaction` using `pgWorldPorts((t, p) => client.query(t, p))`.
 - **Thread owner:** `runtime.story_threads` has no character column; inbox events fall back to `metadata.characterId`, then the thread id. Add a column or standardise the metadata key.
 - **dailyVibe decay:** legacy decayed a numeric vibe; the new column is a label. Define the label ladder or drop it.

@@ -5,7 +5,7 @@ import {
   RevisionScopedLookup, createGameHandler, createSceneHandler, createSessionHandler,
   type HandlerRequest, type HandlerResponse,
 } from '@las-flores/api-runtime';
-import { PgArtifactReader, PgGameFlagRepository, PgGameRepository, PgRevisionReader } from '@las-flores/db';
+import { PgArtifactReader, PgGameFlagRepository, PgGameRepository, PgRevisionReader, PgStoryThreadRepository } from '@las-flores/db';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 
 export function createRuntimeRouter(): express.Router {
@@ -14,7 +14,7 @@ export function createRuntimeRouter(): express.Router {
   const handlers = {
     session: createSessionHandler({ revisions }),
     game: createGameHandler({ games }),
-    scene: createSceneHandler({ games, flags: new PgGameFlagRepository(), lookup: new RevisionScopedLookup({ revisions, artifacts: new PgArtifactReader() }) }),
+    scene: createSceneHandler({ games, flags: new PgGameFlagRepository(), threads: new PgStoryThreadRepository(), lookup: new RevisionScopedLookup({ revisions, artifacts: new PgArtifactReader() }) }),
   };
 
   const mount = (h: (r: HandlerRequest) => Promise<HandlerResponse>): express.RequestHandler => async (req: AuthRequest, res: Response) => {

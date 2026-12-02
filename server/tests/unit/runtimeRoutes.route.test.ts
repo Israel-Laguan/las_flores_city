@@ -8,6 +8,7 @@ jest.mock('@las-flores/db', () => ({
   PgGameRepository: class { startGame = async () => ({ gameId: 'g1' }); getGame = async () => undefined; },
   PgGameFlagRepository: class {},
   PgArtifactReader: class {},
+  PgStoryThreadRepository: class {},
 }));
 jest.mock('../../src/middleware/auth.js', () => ({
   authMiddleware: (req: { headers: Record<string, string>; userId?: string }, res: { status(n: number): { json(b: unknown): void } }, next: () => void) => {

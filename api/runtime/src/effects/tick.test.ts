@@ -7,6 +7,34 @@ const G = 'g';
 const rel: Relationship = { gameId: G, characterId: 'c', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null };
 
 describe('World Tick', () => {
+  test('relationship-gated progress uses tension at each day boundary', async () => {
+    const w = inMemoryWorld();
+    await w.relationships.put({ ...rel, tension: 48 });
+    await w.threads.put({ gameId: G, threadId: 't', state: 'CRITICAL', clock: 85, canInterrupt: true, metadata: { progress: { type: 'relationship', rate: 10, characterId: 'c', minTension: 50 } }, updatedDay: 1 });
+    await advanceTime(w, G, 96);
+    expect((await w.threads.listForGame(G))[0]).toMatchObject({ clock: 95, state: 'CRITICAL' });
+  });
+  test('sleep returns eligible interrupting threads', async () => {
+    const w = inMemoryWorld();
+    await w.threads.put({ gameId: G, threadId: 'hot', state: 'ESCALATING', clock: 50, canInterrupt: true, metadata: {}, updatedDay: 1 });
+    await w.threads.put({ gameId: G, threadId: 'quiet', state: 'ACTIVE', clock: 10, canInterrupt: true, metadata: {}, updatedDay: 1 });
+    expect((await sleep(w, G)).interruptingThreads?.map((t) => t.threadId)).toEqual(['hot']);
+  });
+  test('a missed commitment affects the relationship gate on its overdue day', async () => {
+    const w = inMemoryWorld();
+    await w.relationships.put({ ...rel, tension: 35 });
+    await w.commitments.add({ gameId: G, commitmentId: 'k', characterId: 'c', deadlineDay: 2, sceneId: null, status: 'PENDING', onMissEffects: [{ tension: 3 }] });
+    await w.threads.put({ gameId: G, threadId: 't', state: 'ACTIVE', clock: 0, canInterrupt: false, metadata: { progress: { type: 'relationship', rate: 10, characterId: 'c' } }, updatedDay: 1 });
+    await advanceTime(w, G, 144);
+    expect((await w.threads.listForGame(G))[0].clock).toBe(20);
+  });
+
+  test('long advances cap neglect decay at thirty days', async () => {
+    const w = inMemoryWorld();
+    await w.relationships.put({ ...rel, trust: 100, familiarity: 100 });
+    await advanceTime(w, G, 48 * 40);
+    expect((await w.relationships.listForGame(G))[0]).toMatchObject({ trust: 40, familiarity: 70, tension: 30, lastDecayDay: 41 });
+  });
   test('sub-day cost only moves the time-of-day', async () => {
     const w = inMemoryWorld();
     const r = await advanceTime(w, G, 5);

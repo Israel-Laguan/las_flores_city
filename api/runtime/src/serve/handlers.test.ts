@@ -4,6 +4,7 @@ import { InMemoryArtifactReader, InMemoryRevisionManifestReader } from '../resol
 import { RevisionScopedLookup } from '../resolve/lookup.js';
 import { stored } from '../resolve/test-support.js';
 import { InMemoryGameFlagRepository, InMemoryGameRepository } from '../state/in-memory.js';
+import { inMemoryWorld } from '../effects/in-memory.js';
 import { createGameHandler } from './games.js';
 import { createSceneHandler } from './scenes.js';
 import { createSessionHandler } from './sessions.js';
@@ -43,11 +44,20 @@ describe('GET /runtime/games/:gameId/scenes/:slug', () => {
     artifacts.add(art);
     const revisions = new InMemoryRevisionManifestReader();
     revisions.add('r1', [art]);
-    const handler = createSceneHandler({ games, flags, lookup: new RevisionScopedLookup({ revisions, artifacts }) });
+    const world = inMemoryWorld();
+    const handler = createSceneHandler({ games, flags, threads: world.threads, lookup: new RevisionScopedLookup({ revisions, artifacts }) });
     const { gameId } = await games.startGame('p');
-    return { handler, flags, gameId, revisions, artifacts };
+    return { handler, flags, gameId, revisions, artifacts, world };
   };
   const req = (gameId: string, slug = 's1', rev: string | undefined = 'r1') => ({ playerId: 'p', params: { gameId, slug }, headers: rev ? { 'x-revision-id': rev } : {} });
+
+  test('scene entry returns eligible interruptions', async () => {
+    const { handler, gameId, world } = await setup();
+    await world.threads.put({ gameId, threadId: 'hot', state: 'CRITICAL', clock: 80, canInterrupt: true, metadata: {}, updatedDay: 1 });
+    await world.threads.put({ gameId, threadId: 'hidden', state: 'CRITICAL', clock: 80, canInterrupt: false, metadata: {}, updatedDay: 1 });
+    const response = await handler(req(gameId));
+    expect((response.body as { data: { interruptingThreads: { threadId: string }[] } }).data.interruptingThreads.map((t) => t.threadId)).toEqual(['hot']);
+  });
 
   test('resolves per game flags against the pinned revision', async () => {
     const { handler, flags, gameId } = await setup();

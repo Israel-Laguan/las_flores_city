@@ -241,4 +241,25 @@ describe('@las-flores/db baseline (#164)', () => {
     await advanceTime(ports, g, 1); // same day: nothing re-applies
     expect(await new PgRelationshipRepository(q).get(g, 'ana')).toEqual(ana);
   });
+  test('World Tick writes roll back together when the transaction fails', async () => {
+    // This suite owns a private scratch database and generates a new game UUID to avoid fixture collisions.
+    const q = rt.query.bind(rt) as never;
+    const g = (await rt.query('INSERT INTO runtime.games (player_id) VALUES ($1) RETURNING game_id', [playerId])).rows[0].game_id as string;
+    const ports = pgWorldPorts(q);
+    await ports.relationships.put({ gameId: g, characterId: 'rollback', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'friend', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null });
+    await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'rollback', characterId: 'rollback', deadlineDay: 1, sceneId: null, onMissEffects: [] });
+    const before = await ports.relationships.listForGame(g);
+    await rt.query('BEGIN');
+    try {
+      await advanceTime(ports, g, 48);
+      throw new Error('simulated failure after tick writes');
+    } catch (error) {
+      await rt.query('ROLLBACK');
+      expect((error as Error).message).toBe('simulated failure after tick writes');
+    }
+    expect(await ports.clock.get(g)).toEqual({ day: 1, timeBlocks: 0 });
+    expect(await ports.relationships.listForGame(g)).toEqual(before);
+    expect(await ports.commitments.listPending(g)).toHaveLength(1);
+    expect(await ports.inbox.listUnread(g)).toEqual([]);
+  });
 });
