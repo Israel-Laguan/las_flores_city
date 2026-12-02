@@ -4,16 +4,16 @@
 
 ## Problem
 The `/runtime/*` mount (`server/src/routes/runtimeRoutes.ts`) passes `req.userId` from the legacy `authMiddleware` as `playerId`.
-`runtime.games.player_id` references `identity.players(player_id)` (`db/migrations/oltp/004_identity.sql`), and nothing in `server/` creates or reads `identity.players`.
+`runtime.games.player_id` references `identity.players(player_id)` (FK in `db/migrations/oltp/005_runtime.sql`; table in `004_identity.sql`), and nothing in `server/` creates or reads `identity.players`.
 A legacy `users.id` therefore violates the FK on `POST /runtime/games`. Until this is solved the mount is **off by default** (`RUNTIME_HTTP_ENABLED=true` to enable).
 
 ## Questions to answer
 1. Is passkey auth (`identity.passkeys`) landing soon enough that a bridge would be throwaway?
 2. If a bridge is needed: which of these?
    - **A. Mapping table** `identity.legacy_user_map(user_id, player_id)`; lazily mint a player (handle `u_<short id>`, matches `^[a-z0-9_-]{3,24}$`) on first runtime call. Explicit, reversible; needs a migration and a `runtime` INSERT grant.
-   - **B. Deterministic UUID v5** of `users.id`, inserted into `identity.players` on first use. No new table; the derivation is permanent and invisible in the schema.
+   - **B. Deterministic UUID v5** of `users.id`, inserted into `identity.players` on first use. No new table, but `handle` is NOT NULL and unique, so it also needs a handle rule: derive `p_<first 10 hex of the uuid>` and retry with a longer prefix on a unique-violation. The derivation is permanent and invisible in the schema.
    - **C. Issue a new JWT** whose subject is the `player_id` (the runtime API gets its own auth middleware). Cleanest long term; largest change.
-3. Does the handle PII rule (`schemaGuard`) allow a handle derived from a legacy user at all? (Must not embed email/username.)
+3. Handle generation must be value-safe: never embed email/username/real name. `schemaGuard` only checks column names, so this needs its own validation in the bridge (e.g. test that generated handles match `^p_[0-9a-f]+$`).
 
 ## Recommendation to test in the spike
 Option A behind a small `resolvePlayerId(userId)` port in `server/`, so C can replace it later without touching `api/runtime` handlers (they only see an opaque `playerId`).

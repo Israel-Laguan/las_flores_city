@@ -27,9 +27,14 @@ describe('advanceClocks', () => {
   });
   test('cross-story collision gives both hot threads a bonus', () => {
     const a = th('a', { state: 'ESCALATING', clock: 50, metadata: { progress: { type: 'time', rate: 1 }, collidesWith: ['b'] } });
-    const b = th('b', { state: 'CRITICAL', clock: 80, metadata: { progress: { type: 'time', rate: 1 } } });
+    const b = th('b', { state: 'CRITICAL', clock: 80, metadata: { progress: { type: 'time', rate: 1 } } }); // does NOT declare the link
     const out = advanceClocks([a, b], [], 1, 2);
     expect(out.find((t) => t.threadId === 'a')?.clock).toBe(61);
-    expect(out.find((t) => t.threadId === 'b')?.clock).toBe(81);
+    expect(out.find((t) => t.threadId === 'b')?.clock).toBe(91);
+  });
+  test('no bonus when the linked thread is not hot; fractional progress is rounded', () => {
+    const a = th('a', { state: 'ESCALATING', clock: 50, metadata: { progress: { type: 'time', rate: 1 }, collidesWith: ['b'] } });
+    expect(advanceClocks([a, th('b')], [], 1, 2).find((t) => t.threadId === 'a')?.clock).toBe(51);
+    expect(advanceClocks([th('x', { metadata: { progress: { type: 'time', rate: 1.6 } } })], [], 1, 2)[0].clock).toBe(2);
   });
 });

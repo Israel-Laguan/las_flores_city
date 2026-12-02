@@ -21,6 +21,11 @@ export function stateForClock(clock: number): ThreadState {
 function delta(t: StoryThread, days: number, rels: Map<string, Relationship>): number {
   const p = (t.metadata.progress ?? {}) as Progress;
   const rate = num(p.rate);
+  // shortcut: fractional progress is rounded per tick because runtime.story_threads.clock is INTEGER; upgrade if authors need sub-1 rates.
+  return Math.round(raw(p, rate, days, rels));
+}
+
+function raw(p: Progress, rate: number, days: number, rels: Map<string, Relationship>): number {
   switch (p.type) {
     case 'time': return rate * days;
     case 'relationship': return (rels.get(p.characterId ?? '')?.tension ?? 0) >= num(p.minTension, 50) ? rate * days : 0;
@@ -36,11 +41,14 @@ export function advanceClocks(threads: StoryThread[], rels: Relationship[], days
   const byChar = new Map(rels.map((r) => [r.characterId, r]));
   const gains = new Map(threads.filter((t) => LIVE.includes(t.state)).map((t) => [t.threadId, delta(t, days, byChar)]));
   const hot = new Set(threads.filter((t) => HOT.includes(t.state)).map((t) => t.threadId));
+  // A collision is symmetric: either side declaring the link is enough, and BOTH hot threads get the bonus.
+  const colliding = new Set<string>();
   for (const t of threads) {
     if (!hot.has(t.threadId)) continue;
     const others = Array.isArray(t.metadata.collidesWith) ? (t.metadata.collidesWith as string[]) : [];
-    if (others.some((o) => hot.has(o))) gains.set(t.threadId, (gains.get(t.threadId) ?? 0) + COLLISION_BONUS);
+    for (const o of others) if (hot.has(o)) { colliding.add(t.threadId); colliding.add(o); }
   }
+  for (const id of colliding) gains.set(id, (gains.get(id) ?? 0) + COLLISION_BONUS);
   const changed: StoryThread[] = [];
   for (const t of threads) {
     const gain = gains.get(t.threadId) ?? 0;

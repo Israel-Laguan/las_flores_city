@@ -17,6 +17,12 @@ describe('commitments', () => {
     expect(event).toMatchObject({ eventType: 'commitment_missed', characterId: 'c', createdDay: 6 });
   });
   test('no relationship still emits the event', () => {
-    expect(applyMiss(c, undefined, 6).relationship).toBeUndefined();
+    const { relationship, event } = applyMiss(c, undefined, 6);
+    expect(relationship).toBeUndefined();
+    expect(event).toMatchObject({ eventType: 'commitment_missed', characterId: 'c', gameId: 'g', createdDay: 6, payload: { commitmentId: 'k', deadlineDay: 5 } });
+  });
+  test('tension is clamped to 0..100 even with a negative on-miss adjustment', () => {
+    expect(applyMiss({ ...c, onMissEffects: [{ tension: -50 }] }, rel, 6).relationship?.tension).toBe(0);
+    expect(applyMiss({ ...c, onMissEffects: [{ tension: 500 }] }, rel, 6).relationship?.tension).toBe(100);
   });
 });

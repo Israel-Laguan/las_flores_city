@@ -8,7 +8,7 @@ export interface HandlerRequest {
   /** Lower-cased header names (Node/Express convention). */
   headers?: Record<string, string | string[] | undefined>;
 }
-export interface HandlerResponse { status: number; body: { success: true; data: unknown } | { success: false; error: string; timestamp: string } }
+export interface HandlerResponse { status: number; body: { success: true; data: unknown; timestamp: string } | { success: false; error: string; timestamp: string } }
 
-export const ok = (data: unknown, status = 200): HandlerResponse => ({ status, body: { success: true, data } });
+export const ok = (data: unknown, status = 200): HandlerResponse => ({ status, body: { success: true, data, timestamp: new Date().toISOString() } });
 export const fail = (status: number, error: string): HandlerResponse => ({ status, body: { success: false, error, timestamp: new Date().toISOString() } });

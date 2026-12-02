@@ -21,14 +21,14 @@ export class InMemoryRelationshipStore implements RelationshipStore {
 
 export class InMemoryStoryThreadStore implements StoryThreadStore {
   private rows = new Map<string, StoryThread>();
-  async listForGame(gameId: string): Promise<StoryThread[]> { return [...this.rows.values()].filter((t) => t.gameId === gameId).map(copy); }
+  async listForGame(gameId: string): Promise<StoryThread[]> { return [...this.rows.values()].filter((t) => t.gameId === gameId).sort((a, b) => (a.threadId < b.threadId ? -1 : a.threadId > b.threadId ? 1 : 0)).map(copy); }
   async put(t: StoryThread): Promise<void> { this.rows.set(`${t.gameId}|${t.threadId}`, copy(t)); }
 }
 
 export class InMemoryCommitmentStore implements CommitmentStore {
   private rows = new Map<string, Commitment>();
   async add(c: Commitment): Promise<void> { this.rows.set(`${c.gameId}|${c.commitmentId}`, copy(c)); }
-  async listPending(gameId: string): Promise<Commitment[]> { return [...this.rows.values()].filter((c) => c.gameId === gameId && c.status === 'PENDING').map(copy); }
+  async listPending(gameId: string): Promise<Commitment[]> { return [...this.rows.values()].filter((c) => c.gameId === gameId && c.status === 'PENDING').sort((a, b) => a.deadlineDay - b.deadlineDay || (a.commitmentId < b.commitmentId ? -1 : a.commitmentId > b.commitmentId ? 1 : 0)).map(copy); }
   async resolve(gameId: string, commitmentId: string, status: Exclude<CommitmentStatus, 'PENDING'>): Promise<boolean> {
     const c = this.rows.get(`${gameId}|${commitmentId}`);
     if (c === undefined || c.status !== 'PENDING') return false;

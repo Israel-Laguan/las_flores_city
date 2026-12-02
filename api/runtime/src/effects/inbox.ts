@@ -10,7 +10,7 @@ export function threadEvents(before: StoryThread[], after: StoryThread[], today:
   return after
     .filter((t) => t.state !== prev.get(t.threadId) && NOTIFY.includes(t.state))
     // shortcut: threads carry no owning character column, so characterId falls back to metadata.characterId, then threadId.
-    .map((t) => ({ gameId: t.gameId, characterId: String(t.metadata.characterId ?? t.threadId), eventType: `thread_${t.state.toLowerCase()}`, payload: { threadId: t.threadId, clock: t.clock }, createdDay: today }));
+    .map((t) => ({ gameId: t.gameId, characterId: typeof t.metadata.characterId === 'string' && t.metadata.characterId !== '' ? t.metadata.characterId : t.threadId, eventType: `thread_${t.state.toLowerCase()}`, payload: { threadId: t.threadId, clock: t.clock }, createdDay: today }));
 }
 
 /** Threads allowed to interrupt the player on wake / scene entry: can_interrupt and already ESCALATING+. */

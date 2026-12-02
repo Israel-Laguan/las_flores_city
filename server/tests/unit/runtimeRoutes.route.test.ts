@@ -27,7 +27,7 @@ describe('runtime routes', () => {
   });
   test('sessions and games are wired through the handlers', async () => {
     const s = await request(app).post('/runtime/sessions').set('authorization', 'x');
-    expect(s.body).toEqual({ success: true, data: { revisionId: 'r1', flippedAt: '2026-01-01T00:00:00.000Z' } });
+    expect(s.body).toEqual({ success: true, data: { revisionId: 'r1', flippedAt: '2026-01-01T00:00:00.000Z' }, timestamp: expect.any(String) });
     const g = await request(app).post('/runtime/games').set('authorization', 'x');
     expect([g.status, g.body.data]).toEqual([201, { gameId: 'g1' }]);
   });

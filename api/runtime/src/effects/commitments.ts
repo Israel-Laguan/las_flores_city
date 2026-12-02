@@ -12,7 +12,7 @@ export function applyMiss(c: Commitment, rel: Relationship | undefined, currentD
   const extra = c.onMissEffects.reduce<number>((sum, e) => sum + (typeof (e as { tension?: unknown })?.tension === 'number' ? (e as { tension: number }).tension : 0), 0);
   const relationship = rel && {
     ...rel,
-    tension: Math.min(100, rel.tension + 10 + extra),
+    tension: Math.max(0, Math.min(100, rel.tension + 10 + extra)),
     memory: [...rel.memory, { type: 'broken_promise', commitmentId: c.commitmentId, day: currentDay }],
   };
   return {

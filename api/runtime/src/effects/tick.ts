@@ -17,6 +17,7 @@ export interface TickResult { clock: WorldClock; daysAdvanced: number; missedCom
 export async function advanceTime(ports: WorldPorts, gameId: string, tbCost: number, opts: TickOptions = {}): Promise<TickResult> {
   if (!Number.isInteger(tbCost) || tbCost < 0) throw new RangeError(`tbCost must be a non-negative integer, got ${tbCost}`);
   const bpd = opts.blocksPerDay ?? DEFAULT_BLOCKS_PER_DAY;
+  if (!Number.isInteger(bpd) || bpd < 1) throw new RangeError(`blocksPerDay must be a positive integer, got ${bpd}`);
   const prev = await ports.clock.get(gameId);
   const total = prev.timeBlocks + tbCost;
   const daysAdvanced = Math.floor(total / bpd);

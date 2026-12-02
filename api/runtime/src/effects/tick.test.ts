@@ -36,8 +36,10 @@ describe('World Tick', () => {
     expect((await advanceTime(w, G, 48)).missedCommitments).toEqual([]);
     await advanceTime(w, G, 48); // day 3 -> missed
     const once = await w.inbox.listUnread(G);
+    const relOnce = await w.relationships.listForGame(G);
     await advanceTime(w, G, 1);
     expect(await w.inbox.listUnread(G)).toEqual(once);
+    expect(await w.relationships.listForGame(G)).toEqual(relOnce);
   });
 
   test('sleep goes to the start of the next day; negative cost is rejected', async () => {
@@ -45,5 +47,6 @@ describe('World Tick', () => {
     await advanceTime(w, G, 7);
     expect((await sleep(w, G)).clock).toEqual({ day: 2, timeBlocks: 0 });
     await expect(advanceTime(w, G, -1)).rejects.toThrow(RangeError);
+    for (const blocksPerDay of [0, -1, 1.5, NaN, Infinity]) await expect(advanceTime(w, G, 1, { blocksPerDay })).rejects.toThrow(RangeError);
   });
 });
