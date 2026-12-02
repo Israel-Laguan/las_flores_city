@@ -12,7 +12,7 @@ export type CommitmentStatus = 'PENDING' | 'MET' | 'MISSED' | 'CANCELLED';
 
 export type Relationship = Record<RelationshipAxis, number> & {
   gameId: string; characterId: string; status: string; posture: string | null; dailyVibe: string | null;
-  memory: unknown[]; flags: Record<string, unknown>; lastEncounterDay: number | null;
+  memory: unknown[]; flags: Record<string, unknown>; lastEncounterDay: number | null; lastDecayDay: number | null;
 };
 export interface StoryThread { gameId: string; threadId: string; state: ThreadState; clock: number; canInterrupt: boolean; metadata: Record<string, unknown>; updatedDay: number }
 export interface Commitment { gameId: string; commitmentId: string; characterId: string; deadlineDay: number; sceneId: string | null; status: CommitmentStatus; onMissEffects: unknown[] }
@@ -22,8 +22,10 @@ export interface DiscoveredEnding { playerId: string; characterId: string; endin
 const asRel = (r: any): Relationship => ({
   gameId: r.game_id, characterId: r.character_id, trust: r.trust, familiarity: r.familiarity, alignment: r.alignment, tension: r.tension,
   debt: r.debt, visibility: r.visibility, status: r.status, posture: r.posture, dailyVibe: r.daily_vibe, memory: r.memory, flags: r.flags,
-  lastEncounterDay: r.last_encounter_day,
+  lastEncounterDay: r.last_encounter_day, lastDecayDay: r.last_decay_day,
 });
+
+const asCommitment = (r: any): Commitment => ({ gameId: r.game_id, commitmentId: r.commitment_id, characterId: r.character_id, deadlineDay: r.deadline_day, sceneId: r.scene_id, status: r.status, onMissEffects: r.on_miss_effects });
 
 export class PgRelationshipRepository {
   constructor(private readonly query: QueryFn = queryOLTP) {}
@@ -36,13 +38,14 @@ export class PgRelationshipRepository {
   /** Upsert the full row (axes are SMALLINT; callers clamp to their own range). */
   async put(r: Relationship): Promise<void> {
     await this.query(
-      `INSERT INTO runtime.relationships (game_id, character_id, trust, familiarity, alignment, tension, debt, visibility, status, posture, daily_vibe, memory, flags, last_encounter_day)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      `INSERT INTO runtime.relationships (game_id, character_id, trust, familiarity, alignment, tension, debt, visibility, status, posture, daily_vibe, memory, flags, last_encounter_day, last_decay_day)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        ON CONFLICT (game_id, character_id) DO UPDATE SET trust = EXCLUDED.trust, familiarity = EXCLUDED.familiarity, alignment = EXCLUDED.alignment,
          tension = EXCLUDED.tension, debt = EXCLUDED.debt, visibility = EXCLUDED.visibility, status = EXCLUDED.status, posture = EXCLUDED.posture,
-         daily_vibe = EXCLUDED.daily_vibe, memory = EXCLUDED.memory, flags = EXCLUDED.flags, last_encounter_day = EXCLUDED.last_encounter_day`,
+         daily_vibe = EXCLUDED.daily_vibe, memory = EXCLUDED.memory, flags = EXCLUDED.flags, last_encounter_day = EXCLUDED.last_encounter_day,
+         last_decay_day = EXCLUDED.last_decay_day`,
       [r.gameId, r.characterId, r.trust, r.familiarity, r.alignment, r.tension, r.debt, r.visibility, r.status, r.posture, r.dailyVibe,
-        JSON.stringify(r.memory), JSON.stringify(r.flags), r.lastEncounterDay],
+        JSON.stringify(r.memory), JSON.stringify(r.flags), r.lastEncounterDay, r.lastDecayDay],
     );
   }
 
@@ -86,9 +89,14 @@ export class PgCommitmentRepository {
     return (rowCount ?? 0) > 0;
   }
 
+  async listPending(gameId: string): Promise<Commitment[]> {
+    const { rows } = await this.query(`SELECT * FROM runtime.commitments WHERE game_id = $1 AND status = 'PENDING' ORDER BY deadline_day, commitment_id`, [gameId]);
+    return rows.map(asCommitment);
+  }
+
   async listDue(gameId: string, today: number): Promise<Commitment[]> {
     const { rows } = await this.query(`SELECT * FROM runtime.commitments WHERE game_id = $1 AND status = 'PENDING' AND deadline_day <= $2 ORDER BY deadline_day, commitment_id`, [gameId, today]);
-    return rows.map((r) => ({ gameId: r.game_id, commitmentId: r.commitment_id, characterId: r.character_id, deadlineDay: r.deadline_day, sceneId: r.scene_id, status: r.status, onMissEffects: r.on_miss_effects }));
+    return rows.map(asCommitment);
   }
 }
 

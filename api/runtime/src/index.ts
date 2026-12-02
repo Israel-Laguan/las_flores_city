@@ -87,3 +87,16 @@ export {
 // Client-owned session pin (SC-504)
 export type { SessionStart } from './session/pin.js';
 export { NoActiveRevisionError, requirePinnedRevision, startSession } from './session/pin.js';
+
+// World Tick (#165)
+export type { Commitment, InboxEvent, Relationship, StoryThread, ThreadState, WorldClock, WorldPorts } from './effects/ports.js';
+export { advanceTime, sleep, DEFAULT_BLOCKS_PER_DAY } from './effects/tick.js';
+export type { TickOptions, TickResult } from './effects/tick.js';
+export { interruptingThreads } from './effects/inbox.js';
+export { inMemoryWorld } from './effects/in-memory.js';
+
+// Minimal runtime HTTP handlers (SC-510); framework-free, mounted by server/
+export type { HandlerRequest, HandlerResponse } from './serve/http.js';
+export { createSessionHandler } from './serve/sessions.js';
+export { createGameHandler } from './serve/games.js';
+export { createSceneHandler } from './serve/scenes.js';

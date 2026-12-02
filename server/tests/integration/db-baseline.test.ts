@@ -19,6 +19,8 @@ import { importContent } from '../../../db/src/importer/importContent.js';
 import {
   PgCommitmentRepository, PgEndingCodexRepository, PgInboxRepository, PgRelationshipRepository, PgStoryThreadRepository,
 } from '../../../db/src/runtime/PgSimulationRepositories.js';
+import { pgWorldPorts } from '../../../db/src/runtime/PgWorldStateAdapter.js';
+import { advanceTime } from '../../../api/runtime/src/index.js';
 
 const ADMIN_URL = process.env.DATABASE_URL || 'postgresql://las_flores:las_flores_dev_password@localhost:5434/las_flores';
 const MIGRATIONS = path.resolve(process.cwd(), '../db/migrations');
@@ -146,7 +148,7 @@ describe('@las-flores/db baseline (#164)', () => {
     const q = rt.query.bind(rt) as never;
     const rel = new PgRelationshipRepository(q);
     const base = { gameId, characterId: 'ana', trust: 3, familiarity: 2, alignment: 0, tension: 1, debt: 0, visibility: 4,
-      status: 'friend', posture: 'open', dailyVibe: 'warm', memory: [{ day: 1 }], flags: { met: true }, lastEncounterDay: 1 };
+      status: 'friend', posture: 'open', dailyVibe: 'warm', memory: [{ day: 1 }], flags: { met: true }, lastEncounterDay: 1, lastDecayDay: null };
     await rel.put(base);
     await rel.put({ ...base, trust: 5 });
     expect(await rel.get(gameId, 'ana')).toEqual({ ...base, trust: 5 });
@@ -220,5 +222,23 @@ describe('@las-flores/db baseline (#164)', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+  test('World Tick (#165) runs as the runtime role: clock persists, decay + missed commitment land, rerun is idempotent', async () => {
+    const q = rt.query.bind(rt) as never;
+    const g = (await rt.query('INSERT INTO runtime.games (player_id) VALUES ($1) RETURNING game_id', [playerId])).rows[0].game_id as string;
+    await new PgRelationshipRepository(q).put({ gameId: g, characterId: 'ana', trust: 10, familiarity: 5, alignment: 0, tension: 0, debt: 0, visibility: 0,
+      status: 'friend', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: 1, lastDecayDay: null });
+    await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'dinner', characterId: 'ana', deadlineDay: 2, sceneId: null, onMissEffects: [] });
+    const ports = pgWorldPorts(q);
+
+    const r = await advanceTime(ports, g, 24 * 2);
+    expect(r).toMatchObject({ clock: { day: 3, timeBlocks: 0 }, missedCommitments: ['dinner'] });
+    expect(await ports.clock.get(g)).toEqual({ day: 3, timeBlocks: 0 });
+    const ana = await new PgRelationshipRepository(q).get(g, 'ana');
+    expect(ana).toMatchObject({ trust: 6, familiarity: 3, tension: 12, lastDecayDay: 3 });
+    expect((await new PgInboxRepository(q).listUnread(g)).map((e) => e.eventType)).toEqual(['commitment_missed']);
+
+    await advanceTime(ports, g, 24 * 0 + 1); // same day: nothing re-applies
+    expect(await new PgRelationshipRepository(q).get(g, 'ana')).toEqual(ana);
   });
 });
