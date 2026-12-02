@@ -47,6 +47,9 @@ describe('@las-flores/db baseline (#164)', () => {
     await admin.query(`CREATE DATABASE ${OLAP_DB}`);
     oltp = new pg.Pool({ connectionString: urlFor(OLTP_DB), max: 4 });
     olap = new pg.Pool({ connectionString: urlFor(OLAP_DB), max: 2 });
+    // DROP DATABASE ... WITH (FORCE) in afterAll can reach a pooled client that is still closing; pg-pool then emits
+    // 57P01 on the pool, and with no listener that is an unhandled error that fails the whole suite (seen in CI).
+    for (const p of [oltp, olap]) p.on('error', () => undefined);
     // env: {} — never let inherited PLANNING/RUNTIME_DB_PASSWORD change cluster-global role passwords.
     await runMigrations('oltp', MIGRATIONS, { pool: oltp, env: {} });
     await runMigrations('olap', MIGRATIONS, { pool: olap });
@@ -57,7 +60,7 @@ describe('@las-flores/db baseline (#164)', () => {
   }, 60000);
 
   afterAll(async () => {
-    rt?.release(); pl?.release();
+    rt?.release(true); pl?.release(true); // destroy, not recycle: these sessions carry SET ROLE
     await oltp?.end(); await olap?.end();
     await admin?.query(`DROP DATABASE IF EXISTS ${OLTP_DB} WITH (FORCE)`);
     await admin?.query(`DROP DATABASE IF EXISTS ${OLAP_DB} WITH (FORCE)`);
