@@ -8,6 +8,7 @@ This file captures durable agent-facing guidance for Las Flores 2077. Human-faci
 - If a task spec conflicts with established codebase patterns, follow the established pattern and surface the drift before changing behavior.
 - Verify alleged missing variables by reading the relevant file end-to-end or grepping before scheduling a fix.
 - Sudo operations require user confirmation. Present the exact command, explain the expected result, wait for the user to confirm it ran, then verify the fix.
+- Never run `git push` without explicit user approval, and never chain `git push` inside a composite command (e.g. `git commit ... && git push`); run `git push` only as its own standalone command after the user approves.
 - Test fixtures that create rows must use a dedicated UUID or `gen_random_uuid()`, clean up in `afterAll`, and include a collision-avoidance comment.
 - Integration tests that touch `player_mysteries` must create their own test user in `beforeAll` and clean it up in `afterAll`.
 - After server code changes, rebuild and restart the server container: `docker compose build server && docker compose up -d server`. Verify with `docker exec las-flores-server wget -qO- http://localhost:3000/health` (not curl — see health check gotcha below).
