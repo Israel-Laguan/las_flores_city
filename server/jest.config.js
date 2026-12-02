@@ -33,6 +33,7 @@ const base = {
     '^@las-flores/api-contracts$': '<rootDir>/../api/contracts/src/index.ts',
     '^@las-flores/api-planning$': '<rootDir>/../api/planning/src/index.ts',
     '^@las-flores/api-runtime$': '<rootDir>/../api/runtime/src/index.ts',
+    '^@las-flores/db$': '<rootDir>/../db/src/index.ts',
   },
   transformIgnorePatterns: ['/node_modules/(?!@las-flores/shared/|@las-flores/infra/)'],
   transform: {

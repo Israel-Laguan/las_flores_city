@@ -1,7 +1,7 @@
 // api/planning/src/compile/content-lookup.ts
 // SC-405: the compile step's window onto content that lives OUTSIDE planning canon
 // (legacy `scenes` locations + `districts`, `characters`, dialogue trees). A port, so
-// api/planning stays DB-free: the Postgres implementation lives in server/src/planning.
+// api/planning stays DB-free: the Postgres implementation lives in db/src/planning.
 //
 // Set-based on purpose: compile gathers every id it needs across all scenes and asks once
 // per kind, so a compile of N scenes costs a constant number of lookups, not N.

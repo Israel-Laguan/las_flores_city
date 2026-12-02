@@ -1,8 +1,8 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { oltpPool } from '@las-flores/infra';
 import { createSceneDef, createSceneOverlay } from '@las-flores/api-contracts';
-import { PgSceneDefRepository } from '../../src/planning/PgSceneDefRepository.js';
-import { PgSceneOverlayRepository } from '../../src/planning/PgSceneOverlayRepository.js';
+import { PgSceneDefRepository } from '../../../db/src/planning/PgSceneDefRepository.js';
+import { PgSceneOverlayRepository } from '../../../db/src/planning/PgSceneOverlayRepository.js';
 import { sceneOverlayRepositoryContract } from '../helpers/sceneOverlayRepositoryContract.js';
 
 // SC-314: the shared SceneOverlayRepository contract against planning.scene_overlays.

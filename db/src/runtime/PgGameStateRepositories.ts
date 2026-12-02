@@ -18,7 +18,7 @@ import {
   type ResolutionRepository,
   type SetFlagResult,
 } from '@las-flores/api-runtime';
-import type { QueryFn } from '../planning/PgArtifactStore.js';
+import type { QueryFn } from '../queryFn.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 

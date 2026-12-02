@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { oltpPool, queryOLTP } from '@las-flores/infra';
-import { PgArtifactStore } from '../../src/planning/PgArtifactStore.js';
+import { PgArtifactStore } from '../../../db/src/planning/PgArtifactStore.js';
 import { artifactStoreContract, fixtureRecord } from '../helpers/artifactStoreContract.js';
 
 // SC-402/406: the shared ArtifactStore contract against publish.artifacts (Postgres), plus

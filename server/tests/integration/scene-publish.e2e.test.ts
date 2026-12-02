@@ -4,10 +4,10 @@ import pg from 'pg';
 import { oltpPool, queryOLTP } from '@las-flores/infra';
 import { createSceneDef, createSceneOverlay, flag, sceneArtifactPayloadFromJSON } from '@las-flores/api-contracts';
 import { compileScenes, resolveSceneForPlayer, resolveWeather } from '@las-flores/api-planning';
-import { PgSceneDefRepository } from '../../src/planning/PgSceneDefRepository.js';
-import { PgSceneOverlayRepository } from '../../src/planning/PgSceneOverlayRepository.js';
-import { PgContentLookup } from '../../src/planning/PgContentLookup.js';
-import { PgRevisionRepository } from '../../src/planning/PgRevisionRepository.js';
+import { PgSceneDefRepository } from '../../../db/src/planning/PgSceneDefRepository.js';
+import { PgSceneOverlayRepository } from '../../../db/src/planning/PgSceneOverlayRepository.js';
+import { PgContentLookup } from '../../../db/src/planning/PgContentLookup.js';
+import { PgRevisionRepository } from '../../../db/src/planning/PgRevisionRepository.js';
 import { acquirePointerLock, deletePrefixedPublishRows } from '../helpers/pointerLock.js';
 
 // SC-404 — SC-M2 exit criterion 3, end to end on Postgres: "the revision pointer flips

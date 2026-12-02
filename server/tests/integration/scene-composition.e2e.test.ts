@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import { oltpPool } from '@las-flores/infra';
 import { createSceneDef, createSceneOverlay, flag, type SceneOverlay } from '@las-flores/api-contracts';
 import { composeScene, resolveSceneForPlayer, resolveWeather } from '@las-flores/api-planning';
-import { PgSceneDefRepository } from '../../src/planning/PgSceneDefRepository.js';
-import { PgSceneOverlayRepository } from '../../src/planning/PgSceneOverlayRepository.js';
-import { PgFlagRegistry } from '../../src/planning/PgFlagRegistry.js';
+import { PgSceneDefRepository } from '../../../db/src/planning/PgSceneDefRepository.js';
+import { PgSceneOverlayRepository } from '../../../db/src/planning/PgSceneOverlayRepository.js';
+import { PgFlagRegistry } from '../../../db/src/planning/PgFlagRegistry.js';
 
 // SC-319: sprint-03 exit demo. Runs the four DoD behaviours end to end through the real
 // Postgres adapters: persist -> read back -> compile -> per-player resolve.

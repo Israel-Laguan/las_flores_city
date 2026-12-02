@@ -13,6 +13,7 @@ COPY infra/package.json ./infra/package.json
 COPY api/contracts/package.json ./api/contracts/package.json
 COPY api/planning/package.json ./api/planning/package.json
 COPY api/runtime/package.json ./api/runtime/package.json
+COPY db/package.json ./db/package.json
 COPY client/package.json ./client/package.json
 COPY admin/package.json ./admin/package.json
 
@@ -28,6 +29,7 @@ COPY server ./server
 COPY shared ./shared
 COPY infra ./infra
 COPY api ./api
+COPY db ./db
 COPY docs ./docs
 # Content directory holds the world lore markdown (content/lore/), entity YAML
 # files, and staged assets needed by the server in production (content migration,
@@ -39,7 +41,8 @@ COPY content ./content
 # api/contracts first: planning and runtime build against its dist.
 RUN npm run build --workspace=shared && npm run build --workspace=infra \
  && npm run build --workspace=api/contracts && npm run build --workspace=api/planning \
- && npm run build --workspace=api/runtime && npm run build --workspace=server
+ && npm run build --workspace=api/runtime && npm run build --workspace=db \
+ && npm run build --workspace=server
 
 # EXPOSE 3000 = game-server (slim), 3001 = intake-worker (admin + AI + content).
 # The same image runs both processes; docker-compose selects the entrypoint via

@@ -1,7 +1,7 @@
 // SC-314: Postgres-backed SceneOverlayRepository over planning.scene_overlays.
 // Uses the existing oltpPool via queryOLTP — no new pools (AGENTS hard constraint).
 //
-// Self-contained in server/src/planning so it can relocate into the `db` package later.
+// Self-contained in db/src/planning.
 // Runtime imports from api/ are deliberate: the content hash and normalisation must match
 // InMemorySceneOverlayRepository exactly (see PgSceneDefRepository for the same rule).
 

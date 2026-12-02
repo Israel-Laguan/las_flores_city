@@ -5,7 +5,7 @@
 
 import { queryOLTP } from '@las-flores/infra';
 import { isRevisionId, normaliseManifest, type ActiveRevision, type Revision, type RevisionId, type RevisionReader } from '@las-flores/api-contracts';
-import type { QueryFn } from '../planning/PgArtifactStore.js';
+import type { QueryFn } from '../queryFn.js';
 
 export class PgRevisionReader implements RevisionReader {
   constructor(private readonly query: QueryFn = queryOLTP) {}

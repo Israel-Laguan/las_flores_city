@@ -1,6 +1,6 @@
 // api/planning/src/compile/artifact-store.ts
 // SC-402/403/406: where compiled artifacts are written. A port (D2): the Postgres adapter
-// (server/src/planning/PgArtifactStore.ts, schema `publish`) is the M2 backing store, and a
+// (db/src/planning/PgArtifactStore.ts, schema `publish`) is the M2 backing store, and a
 // MinIO/CDN adapter can replace it later without touching compile (architecture.md §5).
 //
 // Content addressing is enforced AT THE PORT, not trusted: every record must satisfy

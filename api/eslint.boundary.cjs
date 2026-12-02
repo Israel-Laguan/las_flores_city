@@ -31,11 +31,11 @@ module.exports = function makeBoundaryConfig({ zone, restrictedPackages = [] }) 
   if (restrictedPackages.length > 0) {
     const paths = restrictedPackages.map((pkg) => ({
       name: pkg,
-      message: 'Architectural boundary violation: planning and runtime must not import each other (either direction). api/contracts is the only shared module.',
+      message: 'Architectural boundary violation: planning and runtime must not import each other (either direction), and api/* must stay DB-free (no @las-flores/db). api/contracts is the only shared module.',
     }));
     const patterns = restrictedPackages.map((pkg) => ({
       group: [`${pkg}/**`],
-      message: 'Architectural boundary violation (subpath import): planning and runtime must not import each other (either direction). api/contracts is the only shared module.',
+      message: 'Architectural boundary violation (subpath import): planning and runtime must not import each other (either direction), and api/* must stay DB-free (no @las-flores/db). api/contracts is the only shared module.',
     }));
     rules['no-restricted-imports'] = ['error', { paths, patterns }];
   }

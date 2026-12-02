@@ -10,6 +10,7 @@
 // through this planning-side adapter.
 
 import { queryOLTP } from '@las-flores/infra';
+import type { QueryFn } from '../queryFn.js';
 import { isArtifactId, type Artifact, type ArtifactId } from '@las-flores/api-contracts';
 import {
   verifyArtifactRecord,
@@ -58,7 +59,7 @@ const arrayLiteral = (ids: readonly string[]): string => {
 };
 
 /** Anything that runs a parameterised query: `queryOLTP`, or a transaction's client. */
-export type QueryFn = (text: string, params?: any[]) => Promise<{ rows: any[]; rowCount: number | null }>;
+export type { QueryFn };
 
 /**
  * Verified, deduplicated, single-statement insert (see the class doc). Exported so a caller

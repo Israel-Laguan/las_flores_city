@@ -23,7 +23,11 @@ api/
 - **ESLint boundary rule** (`api/eslint.boundary.cjs`): forbids `planning/` ↔ `runtime/` imports. Both may import `contracts/`; `contracts/` imports neither.
 - **Database & Role Separation**:
   - `planning.*` and `runtime.*` schemas live in Postgres with separate roles; `runtime` cannot read or write `planning.*` (enforced by negative permission tests).
-  - Target state ([#164](https://github.com/Israel-Laguan/las_flores_city/issues/164)): extract DB access into `@las-flores/db` with fresh OLTP/OLAP baselines and `SC-315` one-way `content/` → `planning.*` importer.
+  - `@las-flores/db` (`db/`, [#164](https://github.com/Israel-Laguan/las_flores_city/issues/164)) owns all Postgres adapters (`db/src/planning`, `db/src/runtime`) and re-exports the existing `@las-flores/infra` pools (no new pools). `api/*` must not import `@las-flores/db` or `server/` (lint-enforced).
+  - Fresh-database baseline lives in `db/migrations/{oltp,olap}` (roles `owner`/`migrator`/`planning`/`runtime`; schemas `planning`, `publish`, `runtime`, `identity`) and is applied by `npm run migrate --workspace=db [oltp|olap|both]`, independent of the legacy `server/` runner. Role passwords come from `PLANNING_DB_PASSWORD` / `RUNTIME_DB_PASSWORD`, never from SQL.
+  - `identity.*` is zero-PII (passkeys only); `db/src/schemaGuard.ts` fails on PII-like identity columns or `ai_key*`/`*prompt*` columns anywhere.
+  - `runtime.relationships|story_threads|commitments|inbox_events|discovered_endings` back Selective Simulation (`db/src/runtime/PgSimulationRepositories.ts`).
+  - SC-315 importer: `npm run import:content --workspace=db [contentDir] [--dry-run]` validates all of `content/` first (R1), then upserts `planning.characters|locations|districts` by content hash (R2, one-way). Vanished sources are retired, never deleted. Scenes land in `planning.locations` (SC-S12); ambient SceneDefs are not generated yet.
 
 ## 3. Planning ↔ Runtime Seam
 

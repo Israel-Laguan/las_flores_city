@@ -1,5 +1,5 @@
 import { oltpPool } from '@las-flores/infra';
-import { PgFlagRegistry } from '../../src/planning/PgFlagRegistry.js';
+import { PgFlagRegistry } from '../../../db/src/planning/PgFlagRegistry.js';
 import { flagRegistryContract } from '../helpers/flagRegistryContract.js';
 
 // Integration run of the shared FlagRegistry contract against planning.flag_definitions

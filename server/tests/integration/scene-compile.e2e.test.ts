@@ -10,10 +10,10 @@ import {
   type SceneOverlay,
 } from '@las-flores/api-contracts';
 import { compileScenes, resolveSceneForPlayer, resolveWeather } from '@las-flores/api-planning';
-import { PgSceneDefRepository } from '../../src/planning/PgSceneDefRepository.js';
-import { PgSceneOverlayRepository } from '../../src/planning/PgSceneOverlayRepository.js';
-import { PgContentLookup } from '../../src/planning/PgContentLookup.js';
-import { PgArtifactStore } from '../../src/planning/PgArtifactStore.js';
+import { PgSceneDefRepository } from '../../../db/src/planning/PgSceneDefRepository.js';
+import { PgSceneOverlayRepository } from '../../../db/src/planning/PgSceneOverlayRepository.js';
+import { PgContentLookup } from '../../../db/src/planning/PgContentLookup.js';
+import { PgArtifactStore } from '../../../db/src/planning/PgArtifactStore.js';
 
 // SC-402/403/405 — SC-M2 exit criterion 1, end to end through the real Postgres adapters:
 // canon (planning.*) -> compile -> publish.artifacts -> read back AS THE runtime ROLE ->

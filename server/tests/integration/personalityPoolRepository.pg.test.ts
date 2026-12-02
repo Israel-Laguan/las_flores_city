@@ -1,5 +1,5 @@
 import { oltpPool } from '@las-flores/infra';
-import { PgCharacterPoolRepository, PgPersonalityPoolRepository } from '../../src/planning/PgPersonalityPoolRepository.js';
+import { PgCharacterPoolRepository, PgPersonalityPoolRepository } from '../../../db/src/planning/PgPersonalityPoolRepository.js';
 import { personalityPoolRepositoryContract } from '../helpers/personalityPoolRepositoryContract.js';
 
 // SC-306: the shared pool + link contract against planning.personality_pools / character_pools

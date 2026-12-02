@@ -1,0 +1,42 @@
+-- Baseline 001: roles + schemas. Fresh database only (db/ baseline; legacy server/ migrations untouched).
+-- Roles are NOLOGIN here; `npm run migrate --workspace=db` sets LOGIN + passwords from
+-- PLANNING_DB_PASSWORD / RUNTIME_DB_PASSWORD (never hard-coded). One DB per file, no database-name dispatch.
+DO $$
+DECLARE r TEXT;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['owner', 'migrator', 'planning', 'runtime'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('CREATE ROLE %I NOLOGIN', r);
+    END IF;
+  END LOOP;
+  -- migrator runs DDL as `owner` (membership, not superuser); CONNECT is parameterized, not named.
+  EXECUTE 'GRANT owner TO migrator';
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO planning, runtime, migrator', current_database());
+END
+$$;
+
+CREATE SCHEMA IF NOT EXISTS planning;
+CREATE SCHEMA IF NOT EXISTS publish;
+CREATE SCHEMA IF NOT EXISTS runtime;
+CREATE SCHEMA IF NOT EXISTS identity;
+
+REVOKE ALL ON SCHEMA planning, publish, runtime, identity FROM PUBLIC;
+GRANT USAGE ON SCHEMA planning TO planning;
+GRANT USAGE ON SCHEMA publish TO planning, runtime;
+GRANT USAGE ON SCHEMA runtime TO runtime;
+GRANT USAGE ON SCHEMA identity TO runtime;
+
+CREATE OR REPLACE FUNCTION planning._set_updated_at() RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Separate copy so runtime tables never depend on a planning.* object (runtime has zero planning access).
+CREATE OR REPLACE FUNCTION runtime._set_updated_at() RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
