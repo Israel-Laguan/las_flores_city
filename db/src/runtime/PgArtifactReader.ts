@@ -7,7 +7,7 @@
 
 import { queryOLTP } from '@las-flores/infra';
 import { isArtifactId, type Artifact, type ArtifactId, type ArtifactReader, type StoredArtifact } from '@las-flores/api-contracts';
-import type { QueryFn } from '../planning/PgArtifactStore.js';
+import type { QueryFn } from '../queryFn.js';
 
 interface ArtifactRow {
   artifact_id: string;

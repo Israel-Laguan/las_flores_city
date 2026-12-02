@@ -4,7 +4,7 @@ import {
   PgGameFlagRepository,
   PgGameRepository,
   PgResolutionRepository,
-} from '../../src/runtime/PgGameStateRepositories.js';
+} from '../../../db/src/runtime/PgGameStateRepositories.js';
 import { gameStateContract } from '../helpers/gameStateContract.js';
 
 // SC-501: the shared player-state contract against runtime.* on Postgres, twice:

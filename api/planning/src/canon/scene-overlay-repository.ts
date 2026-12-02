@@ -2,7 +2,7 @@
 // SC-314: planning storage contract for scene overlays (`planning.scene_overlays`).
 // Mirrors scene-def-repository.ts: create, read, list-by-base, upsertIfChanged, retire
 // (never delete). Implemented by InMemorySceneOverlayRepository here; the Postgres
-// adapter lives in server/src/planning (PgSceneOverlayRepository).
+// adapter lives in db/src/planning (PgSceneOverlayRepository).
 //
 // Known parity gap: `base_scene_slug` is a foreign key in Postgres, so an overlay for an
 // unknown scene is rejected by the database. The in-memory double does not model that

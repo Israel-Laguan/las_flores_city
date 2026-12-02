@@ -408,6 +408,20 @@ describe('SC-102 Boundary Enforcement', () => {
     });
   });
 
+  describe('api/* stays DB-free (#164)', () => {
+    test.each(['planning', 'runtime', 'contracts'])('%s -> @las-flores/db is blocked', async (zone) => {
+      const eslint = await getESLintForZone(zone);
+      const results = await lintFixture(eslint, zone, `import { oltpPool } from '@las-flores/db';`, 'test.ts');
+      expect(results[0].messages.some((m) => m.ruleId === 'no-restricted-imports')).toBe(true);
+    });
+
+    test.each(['planning', 'runtime', 'contracts'])('%s -> db/ relative path is blocked', async (zone) => {
+      const eslint = await getESLintForZone(zone);
+      const results = await lintFixture(eslint, zone, `import { x } from '../../db/src/index';`, 'test.ts');
+      expect(results[0].messages.some((m) => m.ruleId === 'import-x/no-restricted-paths')).toBe(true);
+    });
+  });
+
   // ============================================================
   // Allowlisted Package Import Tests
   // ============================================================

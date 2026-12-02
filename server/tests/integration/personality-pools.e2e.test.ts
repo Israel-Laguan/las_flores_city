@@ -2,9 +2,9 @@ import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { oltpPool } from '@las-flores/infra';
 import { createPersonalityPool, createSceneDef, createSceneOverlay, type LineCandidate } from '@las-flores/api-contracts';
 import { composeScene, resolveCharacterLine, resolveSlotLine } from '@las-flores/api-planning';
-import { PgSceneDefRepository } from '../../src/planning/PgSceneDefRepository.js';
-import { PgSceneOverlayRepository } from '../../src/planning/PgSceneOverlayRepository.js';
-import { PgCharacterPoolRepository, PgPersonalityPoolRepository } from '../../src/planning/PgPersonalityPoolRepository.js';
+import { PgSceneDefRepository } from '../../../db/src/planning/PgSceneDefRepository.js';
+import { PgSceneOverlayRepository } from '../../../db/src/planning/PgSceneOverlayRepository.js';
+import { PgCharacterPoolRepository, PgPersonalityPoolRepository } from '../../../db/src/planning/PgPersonalityPoolRepository.js';
 
 // SC-306/307/308 — SC-M2 exit criterion 4 at PLANNING level, end to end on Postgres:
 // "a personality pool shared by two characters resolves correctly for both".

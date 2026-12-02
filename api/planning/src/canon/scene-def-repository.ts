@@ -2,7 +2,7 @@
 // SC-311: planning storage contract for scene definitions (`planning.scene_defs`).
 // Repository supports create, read, list, upsertIfChanged, retire (never delete).
 // Implemented by InMemorySceneDefRepository here; the Postgres adapter is
-// PgSceneDefRepository (server/src/planning, SC-314), as FlagRegistry/PgFlagRegistry were
+// PgSceneDefRepository (db/src/planning, SC-314), as FlagRegistry/PgFlagRegistry were
 // done (SC-202/BF-303).
 //
 // Scope: SceneDef only. Overlays have their own contract in scene-overlay-repository.ts.

@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { oltpPool, queryOLTP, withOLTPTransaction } from '@las-flores/infra';
-import { PgArtifactStore } from '../../src/planning/PgArtifactStore.js';
-import { PgRevisionRepository } from '../../src/planning/PgRevisionRepository.js';
+import { PgArtifactStore } from '../../../db/src/planning/PgArtifactStore.js';
+import { PgRevisionRepository } from '../../../db/src/planning/PgRevisionRepository.js';
 import { acquirePointerLock, deletePrefixedPublishRows } from '../helpers/pointerLock.js';
 import { fixtureRecord } from '../helpers/artifactStoreContract.js';
 import { revisionRepositoryContract } from '../helpers/revisionRepositoryContract.js';

@@ -43,8 +43,12 @@ jobs:
       - name: Build api-contracts
         run: npm run build --workspace=api/contracts
 
+      # db/ type-resolves these through their dist/ (workspace packages), so they must be built before typecheck.
+      - name: Build api-planning and api-runtime
+        run: npm run build --workspace=api/planning --workspace=api/runtime
+
       - name: Unit tests (api workspaces)
-        run: npm test --workspace=api/contracts --workspace=api/planning --workspace=api/runtime --if-present
+        run: npm test --workspace=api/contracts --workspace=api/planning --workspace=api/runtime --workspace=db --if-present
 
       - name: Typecheck all workspaces
         run: npm run typecheck --workspaces

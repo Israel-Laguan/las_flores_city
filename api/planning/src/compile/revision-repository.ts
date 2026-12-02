@@ -1,6 +1,6 @@
 // api/planning/src/compile/revision-repository.ts
 // SC-404/406 (D1): revisions, the compare-and-swap pointer, and the atomic publish.
-// A port: the Postgres adapter is server/src/planning/PgRevisionRepository.ts (schema
+// A port: the Postgres adapter is db/src/planning/PgRevisionRepository.ts (schema
 // `publish`, migration 105). The contract types live in api/contracts/src/revision.
 
 import {

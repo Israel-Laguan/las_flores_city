@@ -1,5 +1,5 @@
 import { oltpPool } from '@las-flores/infra';
-import { PgSceneDefRepository } from '../../src/planning/PgSceneDefRepository.js';
+import { PgSceneDefRepository } from '../../../db/src/planning/PgSceneDefRepository.js';
 import { sceneRepositoryContract } from '../helpers/sceneRepositoryContract.js';
 
 // SC-314: the shared SceneDefRepository contract against planning.scene_defs (Postgres).

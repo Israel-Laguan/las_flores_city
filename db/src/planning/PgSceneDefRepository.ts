@@ -1,7 +1,7 @@
 // SC-314: Postgres-backed SceneDefRepository over planning.scene_defs.
 // Uses the existing oltpPool via queryOLTP — no new pools (AGENTS hard constraint).
 //
-// Self-contained in server/src/planning so it can relocate into the `db` package later.
+// Self-contained in db/src/planning.
 // Runtime imports from api/ are deliberate, not persistence: the content hash and the
 // tier-1 normalisation must match InMemorySceneDefRepository byte for byte, so they come
 // from the same functions instead of being reimplemented here.

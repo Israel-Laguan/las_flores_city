@@ -1,9 +1,9 @@
 import { afterAll, beforeAll } from '@jest/globals';
 import pg from 'pg';
 import { RevisionScopedLookup } from '@las-flores/api-runtime';
-import { PgRevisionRepository } from '../../src/planning/PgRevisionRepository.js';
-import { PgArtifactReader } from '../../src/runtime/PgArtifactReader.js';
-import { PgRevisionReader } from '../../src/runtime/PgRevisionReader.js';
+import { PgRevisionRepository } from '../../../db/src/planning/PgRevisionRepository.js';
+import { PgArtifactReader } from '../../../db/src/runtime/PgArtifactReader.js';
+import { PgRevisionReader } from '../../../db/src/runtime/PgRevisionReader.js';
 import { acquirePointerLock, deletePrefixedPublishRows } from '../helpers/pointerLock.js';
 import { runtimeLookupContract } from '../helpers/runtimeLookupContract.js';
 

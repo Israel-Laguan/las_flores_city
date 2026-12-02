@@ -5,7 +5,7 @@ const boundary = require('../eslint.boundary.cjs');
 module.exports = [
   ...require('../../eslint.config.base.cjs'),
   boundary({
-    zone: { target: 'api/contracts', from: ['api/planning', 'api/runtime'] },
-    restrictedPackages: ['@las-flores/api-planning', '@las-flores/api-runtime'],
+    zone: { target: 'api/contracts', from: ['api/planning', 'api/runtime', 'db', 'server'] },
+    restrictedPackages: ['@las-flores/api-planning', '@las-flores/api-runtime', '@las-flores/db'],
   }),
 ];
