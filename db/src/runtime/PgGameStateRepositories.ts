@@ -10,6 +10,9 @@ import { queryOLTP } from '@las-flores/infra';
 import { isUuid, validateFlagSlug } from '@las-flores/api-contracts';
 import {
   GameNotFoundError,
+  type DialogueProgress,
+  type DialogueProgressInput,
+  type DialogueProgressRepository,
   type Game,
   type GameFlagRepository,
   type GameRepository,
@@ -84,13 +87,59 @@ export class PgResolutionRepository implements ResolutionRepository {
     if (!hasValidKey(input.playerId, input.gameId)) throw new GameNotFoundError(input.playerId, input.gameId);
     try {
       await this.query(
-        `INSERT INTO runtime.game_resolution (player_id, game_id, scene_slug, artifact_id, revision_id)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO runtime.game_resolution (player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (player_id, game_id) DO UPDATE
            SET scene_slug = EXCLUDED.scene_slug, artifact_id = EXCLUDED.artifact_id,
-               revision_id = EXCLUDED.revision_id, resolved_at = NOW()`,
-        [input.playerId, input.gameId, input.sceneSlug, input.artifactId, input.revisionId],
+               revision_id = EXCLUDED.revision_id, pinned_cast = EXCLUDED.pinned_cast, resolved_at = NOW()`,
+        [input.playerId, input.gameId, input.sceneSlug, input.artifactId, input.revisionId, JSON.stringify(input.pinnedCast ?? {})],
       );
+    } catch (err) {
+      if (isFkViolation(err)) throw new GameNotFoundError(input.playerId, input.gameId);
+      throw err;
+    }
+  }
+
+  async pinIfUnpinned(input: GameResolutionInput): Promise<GameResolution> {
+    if (!hasValidKey(input.playerId, input.gameId)) throw new GameNotFoundError(input.playerId, input.gameId);
+    try {
+      const { rows } = await this.query(
+        `INSERT INTO runtime.game_resolution (player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (player_id, game_id) DO UPDATE
+           SET scene_slug = EXCLUDED.scene_slug,
+               artifact_id = CASE
+                 WHEN runtime.game_resolution.scene_slug = EXCLUDED.scene_slug
+                  AND runtime.game_resolution.revision_id = EXCLUDED.revision_id
+                 THEN runtime.game_resolution.artifact_id
+                 ELSE EXCLUDED.artifact_id
+               END,
+               revision_id = EXCLUDED.revision_id,
+               pinned_cast = CASE
+                 WHEN runtime.game_resolution.scene_slug = EXCLUDED.scene_slug
+                  AND runtime.game_resolution.revision_id = EXCLUDED.revision_id
+                 THEN runtime.game_resolution.pinned_cast
+                 ELSE EXCLUDED.pinned_cast
+               END,
+               resolved_at = CASE
+                 WHEN runtime.game_resolution.scene_slug = EXCLUDED.scene_slug
+                  AND runtime.game_resolution.revision_id = EXCLUDED.revision_id
+                 THEN runtime.game_resolution.resolved_at
+                 ELSE NOW()
+               END
+         RETURNING player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast, resolved_at`,
+        [input.playerId, input.gameId, input.sceneSlug, input.artifactId, input.revisionId, JSON.stringify(input.pinnedCast ?? {})],
+      );
+      const row = rows[0];
+      return {
+        playerId: row.player_id,
+        gameId: row.game_id,
+        sceneSlug: row.scene_slug,
+        artifactId: row.artifact_id,
+        revisionId: row.revision_id,
+        pinnedCast: (row.pinned_cast as Record<string, string> | null) ?? {},
+        resolvedAt: row.resolved_at,
+      };
     } catch (err) {
       if (isFkViolation(err)) throw new GameNotFoundError(input.playerId, input.gameId);
       throw err;
@@ -100,7 +149,7 @@ export class PgResolutionRepository implements ResolutionRepository {
   async get(playerId: string, gameId: string): Promise<GameResolution | undefined> {
     if (!hasValidKey(playerId, gameId)) return undefined;
     const { rows } = await this.query(
-      `SELECT player_id, game_id, scene_slug, artifact_id, revision_id, resolved_at
+      `SELECT player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast, resolved_at
          FROM runtime.game_resolution WHERE player_id = $1 AND game_id = $2`,
       [playerId, gameId],
     );
@@ -113,7 +162,75 @@ export class PgResolutionRepository implements ResolutionRepository {
           sceneSlug: row.scene_slug,
           artifactId: row.artifact_id,
           revisionId: row.revision_id,
+          pinnedCast: (row.pinned_cast as Record<string, string> | null) ?? {},
           resolvedAt: row.resolved_at,
         };
+  }
+}
+
+export class PgDialogueProgressRepository implements DialogueProgressRepository {
+  constructor(private readonly query: QueryFn = queryOLTP) {}
+
+  async get(
+    playerId: string,
+    gameId: string,
+    dialogueSlug: string,
+    opts?: { forUpdate?: boolean },
+  ): Promise<DialogueProgress | undefined> {
+    if (!hasValidKey(playerId, gameId)) return undefined;
+    if (opts?.forUpdate) {
+      // Lock the parent game row first so concurrent first-choice requests serialize even before a progress row exists.
+      await this.query('SELECT 1 FROM runtime.games WHERE player_id = $1 AND game_id = $2 FOR UPDATE', [playerId, gameId]);
+    }
+    const lock = opts?.forUpdate ? ' FOR UPDATE' : '';
+    const { rows } = await this.query(
+      `SELECT player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat, updated_at
+         FROM runtime.game_dialogue_progress WHERE player_id = $1 AND game_id = $2 AND dialogue_slug = $3${lock}`,
+      [playerId, gameId, dialogueSlug],
+    );
+    const row = rows[0];
+    return row === undefined
+      ? undefined
+      : {
+          playerId: row.player_id,
+          gameId: row.game_id,
+          dialogueSlug: row.dialogue_slug,
+          currentNodeId: row.current_node_id,
+          revisionId: row.revision_id,
+          state: (row.state as Record<string, string> | null) ?? {},
+          stats: (row.stats as Record<string, number> | null) ?? {},
+          storyBeat: (row.story_beat as string | null) ?? null,
+          updatedAt: row.updated_at,
+        };
+  }
+
+  async upsert(input: DialogueProgressInput): Promise<void> {
+    if (!hasValidKey(input.playerId, input.gameId)) throw new GameNotFoundError(input.playerId, input.gameId);
+    try {
+      await this.query(
+        `INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (player_id, game_id, dialogue_slug) DO UPDATE
+           SET current_node_id = EXCLUDED.current_node_id,
+               revision_id = EXCLUDED.revision_id,
+               state = EXCLUDED.state,
+               stats = EXCLUDED.stats,
+               story_beat = EXCLUDED.story_beat,
+               updated_at = NOW()`,
+        [
+          input.playerId,
+          input.gameId,
+          input.dialogueSlug,
+          input.currentNodeId,
+          input.revisionId,
+          JSON.stringify(input.state ?? {}),
+          JSON.stringify(input.stats ?? {}),
+          input.storyBeat ?? null,
+        ],
+      );
+    } catch (err) {
+      if (isFkViolation(err)) throw new GameNotFoundError(input.playerId, input.gameId);
+      throw err;
+    }
   }
 }

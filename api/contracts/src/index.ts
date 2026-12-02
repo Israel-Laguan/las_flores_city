@@ -174,6 +174,24 @@ export {
   resolveLine,
   slotLineCandidates,
 } from './dialogue/resolve-line.js';
+export type {
+  DialogueChoiceDef,
+  DialogueDef,
+  DialogueEffects,
+  DialogueIssueCode,
+  DialogueNodeDef,
+  DialogueNodeType,
+} from './dialogue/dialogue-def.js';
+export {
+  DIALOGUE_ISSUE_CODES,
+  DIALOGUE_NODE_TYPES,
+  DIALOGUE_SCHEMA_VERSION,
+  InvalidDialogueDefError,
+  dialogueDefFromJSON,
+  dialogueDefToJSON,
+  extractDialogueFlags,
+  validateDialogueDef,
+} from './dialogue/dialogue-def.js';
 
 // Validation (shared issue format)
 export type { IssueSeverity, ValidationIssue, ValidationResult } from './validation/index.js';
@@ -210,6 +228,7 @@ export type {
   CompileSceneStatus,
   SceneArtifactPayload,
   CharacterPoolsArtifactPayload,
+  DialogueArtifactPayload,
   ArtifactReader,
   StoredArtifact,
 } from './artifact/index.js';
@@ -218,8 +237,10 @@ export {
   COMPILE_REPORT_VERSION,
   SCENE_ARTIFACT_SCHEMA_VERSION,
   CHARACTER_POOLS_ARTIFACT_SCHEMA_VERSION,
+  DIALOGUE_ARTIFACT_SCHEMA_VERSION,
   InvalidPoolArtifactError,
   InvalidSceneArtifactError,
+  InvalidDialogueArtifactError,
   characterPoolsArtifactContentHash,
   characterPoolsArtifactFromBytes,
   characterPoolsArtifactToJSON,
@@ -227,6 +248,11 @@ export {
   personalityPoolArtifactFromBytes,
   stringifyCharacterPoolsArtifact,
   stringifyPersonalityPoolArtifact,
+  dialogueArtifactContentHash,
+  dialogueArtifactFromBytes,
+  dialogueArtifactPayloadFromJSON,
+  dialogueArtifactPayloadToJSON,
+  stringifyDialogueArtifact,
   buildCompileReport,
   sceneArtifactContentHash,
   sceneArtifactPayloadFromJSON,

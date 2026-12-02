@@ -1,14 +1,75 @@
 // SC-510 mount smoke: auth gate + handler wiring, with the Pg adapters stubbed (no DB/Redis).
+import { createHash } from 'node:crypto';
 import { describe, expect, test, jest } from '@jest/globals';
 import express from 'express';
 import request from 'supertest';
+import { DIALOGUE_SCHEMA_VERSION, stringifyDialogueArtifact } from '@las-flores/api-contracts';
+
+const existingGameId = 'c3000000-0000-4000-8000-000000000004';
+const dlgPayload = stringifyDialogueArtifact({
+  dialogue: {
+    schema_version: DIALOGUE_SCHEMA_VERSION,
+    slug: 'd1',
+    title: 'D1',
+    start_node_id: 'n1',
+    nodes: {
+      n1: { id: 'n1', type: 'narrator', text: 'Hi', choices: [{ id: 'c1', text: 'Go', next_node_id: 'n2', effects: { flag_set: { f_ok: true } } }] },
+      n2: { id: 'n2', type: 'narrator', text: 'Done', is_end: true },
+    },
+  },
+  flags: ['f_ok'],
+});
+const dlgArtifactId = createHash('sha256').update(dlgPayload).digest('hex');
+const txSpy = jest.fn();
+const progressUpsertSpy = jest.fn();
 
 jest.mock('@las-flores/db', () => ({
-  PgRevisionReader: class { getActive = async () => ({ revision_id: 'r1', flipped_at: '2026-01-01T00:00:00.000Z' }); },
-  PgGameRepository: class { startGame = async () => ({ gameId: 'g1' }); getGame = async () => undefined; },
-  PgGameFlagRepository: class {},
-  PgArtifactReader: class {},
+  PgRevisionReader: class {
+    getActive = async () => ({ revision_id: 'r1', flipped_at: '2026-01-01T00:00:00.000Z' });
+    getRevision = async (id: string) =>
+      id === 'r1'
+        ? { revision_id: 'r1', manifest: { entries: [{ artifact_type: 'dialogue', name: 'd1', artifact_id: dlgArtifactId }] } }
+        : undefined;
+  },
+  PgGameRepository: class {
+    startGame = async () => ({ gameId: 'g1' });
+    getGame = async (_p: string, g: string) => (g === existingGameId ? { gameId: g, playerId: 'player-1', createdAt: new Date() } : undefined);
+  },
+  PgGameFlagRepository: class {
+    getTrueFlags = async () => new Set<string>();
+    setFlag = async () => 'set';
+  },
+  PgDialogueProgressRepository: class {
+    get = async () => undefined;
+    upsert = async (input: unknown) => {
+      progressUpsertSpy(input);
+    };
+  },
+  PgResolutionRepository: class {},
+  PgArtifactReader: class {
+    get = async (id: string) =>
+      id === dlgArtifactId
+        ? {
+            artifact: {
+              artifact_id: dlgArtifactId,
+              artifact_type: 'dialogue',
+              content_hash: dlgArtifactId,
+              manifest_version: 1,
+              name: 'd1',
+              created_at: '2026-01-01T00:00:00.000Z',
+              size_bytes: Buffer.byteLength(dlgPayload, 'utf8'),
+              dependencies: [],
+            },
+            payload: dlgPayload,
+          }
+        : undefined;
+  },
   PgStoryThreadRepository: class {},
+  pgWorldPorts: () => ({}),
+  withOLTPTransaction: async (fn: (c: { query: () => Promise<{ rows: unknown[]; rowCount: number }> }) => unknown) => {
+    txSpy();
+    return fn({ query: async () => ({ rows: [], rowCount: 0 }) });
+  },
 }));
 jest.mock('../../src/middleware/auth.js', () => ({
   authMiddleware: (req: { headers: Record<string, string>; userId?: string }, res: { status(n: number): { json(b: unknown): void } }, next: () => void) => {
@@ -32,8 +93,27 @@ describe('runtime routes', () => {
     const g = await request(app).post('/runtime/games').set('authorization', 'x');
     expect([g.status, g.body.data]).toEqual([201, { gameId: 'g1' }]);
   });
-  test('scene for an unknown game is 404', async () => {
-    const r = await request(app).get('/runtime/games/c3000000-0000-4000-8000-000000000003/scenes/s1').set('authorization', 'x').set('x-revision-id', 'r1');
-    expect(r.status).toBe(404);
+  test('scene and dialogue routes for an unknown game are 404, and missing X-Revision-Id is 400', async () => {
+    const gid = 'c3000000-0000-4000-8000-000000000003';
+    expect((await request(app).get(`/runtime/games/${gid}/scenes/s1`).set('authorization', 'x').set('x-revision-id', 'r1')).status).toBe(404);
+    expect((await request(app).get(`/runtime/games/${gid}/dialogues/d1`).set('authorization', 'x').set('x-revision-id', 'r1')).status).toBe(404);
+    expect((await request(app).get(`/runtime/games/${gid}/dialogues/d1`).set('authorization', 'x')).status).toBe(400);
+    expect((await request(app).post(`/runtime/games/${gid}/dialogues/d1/choose`).set('authorization', 'x').set('x-revision-id', 'r1').send({ choiceId: 'c1' })).status).toBe(404);
+    expect((await request(app).post(`/runtime/games/${gid}/dialogues/d1/choose`).set('authorization', 'x').set('x-revision-id', 'r1').send({})).status).toBe(400);
+  });
+  test('existing game exercises dialogue GET + transactional POST /choose through mounted router', async () => {
+    const getRes = await request(app).get(`/runtime/games/${existingGameId}/dialogues/d1`).set('authorization', 'x').set('X-rEvIsIoN-iD', 'r1');
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.data.currentNode.id).toBe('n1');
+
+    const chooseRes = await request(app)
+      .post(`/runtime/games/${existingGameId}/dialogues/d1/choose`)
+      .set('authorization', 'x')
+      .set('x-revision-id', 'r1')
+      .send({ choiceId: 'c1' });
+    expect(chooseRes.status).toBe(200);
+    expect(chooseRes.body.data.nextNode.id).toBe('n2');
+    expect(txSpy).toHaveBeenCalledTimes(1);
+    expect(progressUpsertSpy).toHaveBeenCalledWith(expect.objectContaining({ currentNodeId: 'n2', revisionId: 'r1' }));
   });
 });

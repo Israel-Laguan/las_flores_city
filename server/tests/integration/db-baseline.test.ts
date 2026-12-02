@@ -232,14 +232,18 @@ describe('@las-flores/db baseline (#164)', () => {
     await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'dinner', characterId: 'ana', deadlineDay: 2, sceneId: null, onMissEffects: [] });
     const ports = pgWorldPorts(q);
 
+    await rt.query('BEGIN');
     const r = await advanceTime(ports, g, 48 * 2);
+    await rt.query('COMMIT');
     expect(r).toMatchObject({ clock: { day: 3, timeBlocks: 0 }, missedCommitments: ['dinner'] });
     expect(await ports.clock.get(g)).toEqual({ day: 3, timeBlocks: 0 });
     const ana = await new PgRelationshipRepository(q).get(g, 'ana');
     expect(ana).toMatchObject({ trust: 6, familiarity: 3, tension: 12, lastDecayDay: 3 });
     expect((await new PgInboxRepository(q).listUnread(g)).map((e) => e.eventType)).toEqual(['commitment_missed']);
 
+    await rt.query('BEGIN');
     await advanceTime(ports, g, 1); // same day: nothing re-applies
+    await rt.query('COMMIT');
     expect(await new PgRelationshipRepository(q).get(g, 'ana')).toEqual(ana);
   });
   test('World Tick writes roll back together when the transaction fails', async () => {

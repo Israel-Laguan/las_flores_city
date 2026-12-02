@@ -56,7 +56,20 @@ export const runtimeReady = true as const;
 // Scene resolution (SC-312): select + apply a compiled scene's active layers per player.
 export type { ComposedScene, ConditionalLayer, PlayerScene, ResolvedScene } from '@las-flores/api-contracts';
 export { resolveSceneForPlayer, selectActiveOverlays } from '@las-flores/api-contracts';
-export { resolvePlayerScene } from './resolve/scene.js';
+export { applyPinnedCast, extractPinnedCast, resolvePlayerScene } from './resolve/scene.js';
+export type {
+  ApplyDialogueChoiceInput,
+  ApplyDialogueChoiceResult,
+  DialogueChoiceErrorCode,
+  DialogueEffectPorts,
+} from './resolve/dialogue.js';
+export {
+  DialogueChoiceError,
+  applyDialogueChoice,
+  getAvailableChoices,
+  isNodeReachable,
+  validateDialogueChoice,
+} from './resolve/dialogue.js';
 
 // Revision-scoped artifact lookup + pool-line resolution (SC-M3 T2 / SC-502)
 export type { ArtifactReader, StoredArtifact } from '@las-flores/api-contracts';
@@ -66,8 +79,11 @@ export type { ResolveCharacterLineAtInput } from './resolve/character-line.js';
 export { resolveCharacterLineAt } from './resolve/character-line.js';
 export { InMemoryArtifactReader, InMemoryRevisionManifestReader } from './resolve/in-memory.js';
 
-// Player state keyed by player AND game (SC-501)
+// Player state keyed by player AND game (SC-501 / SC-506 / SC-507)
 export type {
+  DialogueProgress,
+  DialogueProgressInput,
+  DialogueProgressRepository,
   Game,
   GameFlagRepository,
   GameRepository,
@@ -78,6 +94,7 @@ export type {
 } from './state/ports.js';
 export { GameNotFoundError } from './state/ports.js';
 export {
+  InMemoryDialogueProgressRepository,
   InMemoryGameFlagRepository,
   InMemoryGameRepository,
   InMemoryResolutionRepository,
@@ -86,7 +103,7 @@ export {
 
 // Client-owned session pin (SC-504)
 export type { SessionStart } from './session/pin.js';
-export { NoActiveRevisionError, requirePinnedRevision, startSession } from './session/pin.js';
+export { NoActiveRevisionError, extractRevisionPin, requirePinnedRevision, startSession } from './session/pin.js';
 
 // World Tick (#165)
 export type { Commitment, InboxEvent, Relationship, StoryThread, ThreadState, WorldClock, WorldPorts } from './effects/ports.js';
@@ -100,3 +117,10 @@ export type { HandlerRequest, HandlerResponse } from './serve/http.js';
 export { createSessionHandler } from './serve/sessions.js';
 export { createGameHandler } from './serve/games.js';
 export { createSceneHandler } from './serve/scenes.js';
+export { createDialogueChoiceHandler, createDialogueHandler } from './serve/dialogues.js';
+
+// Runtime telemetry (SC-509) & serving benchmark (SC-508)
+export type { LatencySummary, RuntimeTelemetry, RuntimeTelemetryEvent } from './telemetry/metrics.js';
+export { InMemoryTelemetrySink, noopTelemetry, summarizeLatencies } from './telemetry/metrics.js';
+export type { ServingBenchmarkOptions, ServingBenchmarkResult } from './benchmark/serving-benchmark.js';
+export { runServingBenchmark } from './benchmark/serving-benchmark.js';

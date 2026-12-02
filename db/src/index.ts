@@ -12,10 +12,15 @@ export { PgSceneDefRepository } from './planning/PgSceneDefRepository.js';
 export { PgSceneOverlayRepository } from './planning/PgSceneOverlayRepository.js';
 
 export { PgArtifactReader } from './runtime/PgArtifactReader.js';
-export { PgGameRepository, PgGameFlagRepository, PgResolutionRepository } from './runtime/PgGameStateRepositories.js';
+export {
+  PgDialogueProgressRepository,
+  PgGameFlagRepository,
+  PgGameRepository,
+  PgResolutionRepository,
+} from './runtime/PgGameStateRepositories.js';
 export { PgRevisionReader } from './runtime/PgRevisionReader.js';
 export * from './runtime/PgSimulationRepositories.js';
-export { pgWorldPorts } from './runtime/PgWorldStateAdapter.js';
+export { pgWorldPorts, withPgWorldPorts } from './runtime/PgWorldStateAdapter.js';
 
 export { runMigrations, type MigrationTarget } from './migrate.js';
 export { importContent, loadContent, type ImportResult } from './importer/importContent.js';

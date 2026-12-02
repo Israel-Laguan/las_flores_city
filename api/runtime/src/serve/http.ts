@@ -7,6 +7,8 @@ export interface HandlerRequest {
   params?: Record<string, string | undefined>;
   /** Lower-cased header names (Node/Express convention). */
   headers?: Record<string, string | string[] | undefined>;
+  /** Parsed JSON body for POST/PUT handlers. */
+  body?: Record<string, unknown>;
 }
 export interface HandlerResponse { status: number; body: { success: true; data: unknown; timestamp: string } | { success: false; error: string; timestamp: string } }
 

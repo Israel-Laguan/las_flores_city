@@ -137,6 +137,15 @@ export {
 } from './canon/personality-pool-repository.js';
 export type { ResolveCharacterLineInput } from './dialogue/resolve-character-line.js';
 export { resolveCharacterLine, resolveSlotLine } from './dialogue/resolve-character-line.js';
+export type { DialogueRecord, DialogueRepository, ListDialoguesOptions } from './canon/dialogue-repository.js';
+export { DialogueRetiredError, InMemoryDialogueRepository, dialogueDefContentHash } from './canon/dialogue-repository.js';
+export type {
+  CompileDialogueEntry,
+  CompileDialoguesDeps,
+  CompileDialoguesOptions,
+  CompileDialoguesResult,
+} from './compile/compile-dialogues.js';
+export { DIALOGUE_COMPILE_ISSUE_CODES, compileDialogues } from './compile/compile-dialogues.js';
 
 // Compile (SC-402/403/405) — scenes + overlays -> content-addressed artifacts + report
 export type { ContentLookup, LocationInfo } from './compile/content-lookup.js';

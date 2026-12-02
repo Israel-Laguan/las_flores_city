@@ -104,4 +104,31 @@ describe('RevisionScopedLookup', () => {
     await lookup.getPool(R2, 'vendor');
     expect(await lookup.getCharacterPools(R2, 'ana')).toBeUndefined();
   });
+
+  test('getDialogue parses dialogue artifacts strictly and rejects corrupt payloads', async () => {
+    const { artifacts, manifests, lookup } = world();
+    const valid = stored(
+      'dialogue',
+      'intro',
+      JSON.stringify({
+        schema_version: 1,
+        flags: [],
+        dialogue: {
+          schema_version: 1,
+          slug: 'intro',
+          title: 'Intro',
+          start_node_id: 'n1',
+          nodes: { n1: { id: 'n1', type: 'narrator', text: 'Hi', is_end: true } },
+        },
+      }),
+    );
+    artifacts.add(valid);
+    manifests.add('88888888-8888-4888-8888-888888888888', [valid]);
+    expect((await lookup.getDialogue('88888888-8888-4888-8888-888888888888', 'intro')).dialogue.slug).toBe('intro');
+
+    const bad = stored('dialogue', 'bad', '{"not":"a dialogue"}');
+    artifacts.add(bad);
+    manifests.add('99999999-9999-4999-8999-999999999999', [bad]);
+    expect(await code(lookup.getDialogue('99999999-9999-4999-8999-999999999999', 'bad'))).toBe('artifact_corrupt');
+  });
 });

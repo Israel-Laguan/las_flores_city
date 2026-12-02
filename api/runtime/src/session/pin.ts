@@ -31,6 +31,18 @@ export async function startSession(revisions: Pick<RevisionReader, 'getActive'>)
   return { revisionId: active.revision_id, flippedAt: active.flipped_at };
 }
 
+/** Extracts the `X-Revision-Id` header value (case-insensitive) or returns undefined. */
+export function extractRevisionPin(headers?: Record<string, string | string[] | undefined>): RevisionId | undefined {
+  if (!headers) return undefined;
+  for (const [k, raw] of Object.entries(headers)) {
+    if (k.toLowerCase() === 'x-revision-id') {
+      const val = Array.isArray(raw) ? raw[0] : raw;
+      return val && val.length > 0 ? val : undefined;
+    }
+  }
+  return undefined;
+}
+
 /** Validates a client-supplied pin. Unknown / malformed => revision_missing; never substitutes another revision. */
 export async function requirePinnedRevision(revisions: RevisionManifestReader, revisionId: RevisionId): Promise<void> {
   if ((await revisions.getRevision(revisionId)) === undefined) {

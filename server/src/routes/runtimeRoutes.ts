@@ -2,24 +2,52 @@
 // Auth: legacy authMiddleware supplies req.userId, passed on as the handler's playerId.
 import express, { type Response } from 'express';
 import {
-  RevisionScopedLookup, createGameHandler, createSceneHandler, createSessionHandler,
+  RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createGameHandler,
+  createSceneHandler, createSessionHandler,
   type HandlerRequest, type HandlerResponse,
 } from '@las-flores/api-runtime';
-import { PgArtifactReader, PgGameFlagRepository, PgGameRepository, PgRevisionReader, PgStoryThreadRepository } from '@las-flores/db';
+import {
+  PgArtifactReader, PgDialogueProgressRepository, PgGameFlagRepository, PgGameRepository,
+  PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository, pgWorldPorts, withOLTPTransaction,
+} from '@las-flores/db';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 
 export function createRuntimeRouter(): express.Router {
   const games = new PgGameRepository();
   const revisions = new PgRevisionReader();
+  const flags = new PgGameFlagRepository();
+  const progress = new PgDialogueProgressRepository();
+  const resolutions = new PgResolutionRepository();
+  const lookup = new RevisionScopedLookup({ revisions, artifacts: new PgArtifactReader() });
   const handlers = {
     session: createSessionHandler({ revisions }),
     game: createGameHandler({ games }),
-    scene: createSceneHandler({ games, flags: new PgGameFlagRepository(), threads: new PgStoryThreadRepository(), lookup: new RevisionScopedLookup({ revisions, artifacts: new PgArtifactReader() }) }),
+    scene: createSceneHandler({ games, flags, threads: new PgStoryThreadRepository(), lookup, resolutions }),
+    dialogue: createDialogueHandler({ games, flags, progress, lookup }),
+    dialogueChoice: createDialogueChoiceHandler({
+      games,
+      lookup,
+      ports: { flags, progress },
+      runInTransaction: (fn) =>
+        withOLTPTransaction((client) => {
+          const q = client.query.bind(client) as never;
+          return fn({
+            flags: new PgGameFlagRepository(q),
+            progress: new PgDialogueProgressRepository(q),
+            world: pgWorldPorts(q),
+          });
+        }),
+    }),
   };
 
   const mount = (h: (r: HandlerRequest) => Promise<HandlerResponse>): express.RequestHandler => async (req: AuthRequest, res: Response) => {
     try {
-      const out = await h({ playerId: req.userId as string, params: req.params as Record<string, string>, headers: req.headers });
+      const out = await h({
+        playerId: req.userId as string,
+        params: req.params as Record<string, string>,
+        headers: req.headers,
+        body: req.body as Record<string, unknown> | undefined,
+      });
       res.status(out.status).json(out.body);
     } catch (err) {
       console.error('[runtime] handler failed', err);
@@ -32,5 +60,7 @@ export function createRuntimeRouter(): express.Router {
   router.post('/sessions', mount(handlers.session));
   router.post('/games', mount(handlers.game));
   router.get('/games/:gameId/scenes/:slug', mount(handlers.scene));
+  router.get('/games/:gameId/dialogues/:slug', mount(handlers.dialogue));
+  router.post('/games/:gameId/dialogues/:slug/choose', mount(handlers.dialogueChoice));
   return router;
 }
