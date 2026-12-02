@@ -25,7 +25,9 @@ const { Pool } = pg;
 
 // ── IDs ──────────────────────────────────────────────────────────────────────
 
-const APARTMENT_ID  = 'c3d4e5f6-a7b8-9012-cdef-123456789012';
+// Private scene id (collision avoidance): the real apartment id is shared by move/sleep suites, and this suite DELETEs
+// its scene in afterAll — deleting a row another worker still references broke `player_states_current_location_id_fkey`.
+const APARTMENT_ID  = 'd2000000-0000-0000-0000-0000000000a4';
 const TEST_USER_ID  = '550e8400-e29b-41d4-a716-446655440001';
 const GIG_NOODLE    = '880e8400-e29b-41d4-a716-446655440001'; // 16 TB cost, 50 payout
 const DISTRICT_ID   = 'd2000000-0000-0000-0000-000000000003';
