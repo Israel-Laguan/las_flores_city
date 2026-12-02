@@ -14,7 +14,7 @@
 -- back to in-DB content when `content_url` is NULL/empty or the CDN
 -- fetch fails — and so the many existing integration tests and tools
 -- that seed/read those columns keep working. Physical column drop is
--- a Phase-2 cleanup tracked in docs/milestones/M23-content-cdn.md.
+-- a Phase-2 cleanup tracked in docs/architecture/RUNTIME_AND_INTAKE.md.
 --
 -- Idempotent: safe to re-run.
 -- ============================================================

@@ -39,7 +39,7 @@ const FOLDER_TYPES = [
 // different name or supported image type. When a precise match is unavailable,
 // the first suitable image is an acceptable fallback; generate one only when
 // the folder has no suitable image at all.
-// See docs/ASSET_EXPRESSION_VOCABULARY.md.
+// See docs/authoring/ASSET_EXPRESSION_VOCABULARY.md.
 const EXPRESSION_FIELD = {
   characters: 'portrait_urls',
   scenes: 'background_urls',
@@ -119,7 +119,7 @@ function scanFolder(typeDef, folder, slug, displayPath) {
   // Accept any `*.prompt.md` in the folder as satisfying the prompt-file
   // requirement. This supports typed variants — e.g. `<slug>.<type>.prompt.md`
   // (biometric, character-sheet, map) alongside the primary `<slug>.prompt.md`.
-  // Convention: docs/PROMPT_FILE_LAYOUT.md.
+  // Convention: docs/authoring/PROMPT_AUTHORING_GUIDE.md.
   const hasPrompt = fs.existsSync(path.join(folder, `${slug}.prompt.md`))
     || fs.readdirSync(folder, { withFileTypes: true })
         .some(e => e.isFile() && e.name.endsWith('.prompt.md'));

@@ -28,7 +28,7 @@ The official welcome center of Las Flores 2077: a sleek, modern processing hall.
 ## Environment Variants
 <!-- Environment variants staged as `assets/welcome_center__<tag>.png` and wired into
      `background_urls[]` (scenes) with a `variant` tag — see
-     docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **`__night.png`**: Use the base scene as reference. Re-light the hall as a night scene: the glass walls dark, the holographic map and monorail lights brighter, rain streaks glowing with city neon, cooler palette. Same layout, same graphic novel style, no people. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette.
 - **`__sunset.png`**: Use the base scene as reference. Re-light the hall with golden-hour light through the glass walls: warm amber over the floor and kiosks, the holographic map catching soft light, long reflections. Same layout, same graphic novel style, no people. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette.

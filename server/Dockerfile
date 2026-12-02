@@ -43,7 +43,7 @@ RUN npm run build --workspace=shared && npm run build --workspace=infra \
 
 # EXPOSE 3000 = game-server (slim), 3001 = intake-worker (admin + AI + content).
 # The same image runs both processes; docker-compose selects the entrypoint via
-# `command:`. See docs/milestones/M22-durable-jobs.md.
+# `command:`. See docs/architecture/RUNTIME_AND_INTAKE.md.
 EXPOSE 3000 3001
 
 # Default entrypoint is the slim game-server. The intake-worker is started with

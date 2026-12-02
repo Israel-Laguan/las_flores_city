@@ -147,7 +147,7 @@ function parsePromptFile(filePath) {
   const hasNamedVariants = results.some((r) => r.section === 'named');
 
   // Expression-variant bullets under `## Expression Variants` (canonical
-  // format per docs/PROMPT_AUTHORING_SPEC.md):
+  // format per docs/authoring/PROMPT_AUTHORING_GUIDE.md):
   //   - **`__night.png`**: Use the base scene as reference. ...
   // These prompts are NIM-bound like the named variants, so they must be
   // length-checked too. They must NOT suppress the primary fallbacks below.

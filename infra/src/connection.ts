@@ -80,7 +80,7 @@ function getContentPool(): pg.Pool {
     //
     // NOTE: The current AGENTS.md hard constraint says "Do not introduce new pools".
     // This additive read-only pool is an intentional milestone override (M19) per
-    // explicit direction — see docs/milestones/M19-foundation.md "Implementation
+    // explicit direction — see docs/architecture/RUNTIME_AND_INTAKE.md "Implementation
     // decision record". Player writes are never routed here.
     _contentPool = new Pool({
       // CONTENT_DATABASE_URL lets operators point this pool at a true read

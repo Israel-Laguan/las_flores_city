@@ -165,6 +165,7 @@ las_flores_city/
 ├── client/              # Phaser.js game client
 ├── server/              # Node.js/Express API
 ├── admin/               # Next.js admin panel
+├── api/                 # Scene-centric contracts, planning & runtime
 ├── shared/              # TypeScript interfaces
 ├── content/             # YAML content files
 │   ├── characters/      # NPC definitions
@@ -253,15 +254,15 @@ npm run lint --workspace=client
 
 ### Dependencies
 
-All npm dependencies are pinned with `~` (patch-only ranges) for reproducible builds. Dependabot groups patch/minor updates into weekly PRs. See **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** for the full policy, current pinned versions, and known issues.
+All npm dependencies are pinned with `~` (patch-only ranges) for reproducible builds. Dependabot groups patch/minor updates into weekly PRs. See **[docs/operations/DEPENDENCIES.md](docs/operations/DEPENDENCIES.md)** for the full policy, current pinned versions, and known issues.
 
 ### UI Style System
 
-The project shares design tokens, theme variables, and reusable component classes through the `@las-flores/ui` workspace. Both `admin` and the game `client` consume it. See **[docs/UI_STYLE_SYSTEM.md](docs/UI_STYLE_SYSTEM.md)** for the contract, the available classes, the theme variable namespaces, and verification commands.
+The project shares design tokens, theme variables, and reusable component classes through the `@las-flores/ui` workspace. Both `admin` and the game `client` consume it. See **[docs/architecture/UI_STYLE_SYSTEM.md](docs/architecture/UI_STYLE_SYSTEM.md)** for the contract, the available classes, the theme variable namespaces, and verification commands.
 
 ### Admin Architecture
 
-The `admin/` Next.js panel is a 28-page App Router app that talks directly to the Express server (no API proxy). Pages fall into three archetypes — generic list, custom hook + sub-components, and multi-step orchestrator — and share primitives like `ContentListPage`, `ContentDetailPage`, `AdminNav`, and `Badge`. See **[docs/ADMIN_ARCHITECTURE.md](docs/ADMIN_ARCHITECTURE.md)** for the page inventory, the two `adminFetch` flavors, the auth flow, the conventions, and a recipe for adding a new CRUD page.
+The `admin/` Next.js panel is a 28-page App Router app that talks directly to the Express server (no API proxy). Pages fall into three archetypes — generic list, custom hook + sub-components, and multi-step orchestrator — and share primitives like `ContentListPage`, `ContentDetailPage`, `AdminNav`, and `Badge`. See **[docs/architecture/ADMIN_ARCHITECTURE.md](docs/architecture/ADMIN_ARCHITECTURE.md)** for the page inventory, the two `adminFetch` flavors, the auth flow, the conventions, and a recipe for adding a new CRUD page.
 
 ## API Reference
 

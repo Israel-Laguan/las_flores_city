@@ -220,6 +220,6 @@ podman volume rm -f postgres-oltp-data postgres-olap-data redis-data minio-data 
 ## Notes
 
 - See the `podman-ops` skill for operational guardrails (IP discovery, env vars, health-check gotchas, rootless `pasta` fallback).
-- Full setup guide: `docs/DEVELOPMENT_SETUP.md`.
+- Full setup guide: `docs/operations/DEVELOPMENT_SETUP.md`.
 - Automated startup: `start-stack.sh`.
 - There is **no `dashboard` image** — the admin panel (`las-flores-admin`) replaced it.

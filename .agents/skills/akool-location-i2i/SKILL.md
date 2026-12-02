@@ -5,7 +5,7 @@ description: "Generate district location backgrounds with AKOOL text-to-image, t
 
 # AKOOL location backgrounds (base + variants, batch)
 
-Files only. No YAML or DB changes (content layering contract): afterwards add variants to `background_urls[]` through the normal asset publish workflow (`docs/ASSET_EXPRESSION_VOCABULARY.md` section 2).
+Files only. No YAML or DB changes (content layering contract): afterwards add variants to `background_urls[]` through the normal asset publish workflow (`docs/authoring/ASSET_EXPRESSION_VOCABULARY.md` section 2).
 
 ## Run
 

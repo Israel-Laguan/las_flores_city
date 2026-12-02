@@ -28,7 +28,7 @@ Promotional daytime interior shot of Acuario Las Flores in Las Flores 2077, from
 ## Environment Variants
 <!-- Environment variants staged as `assets/acuario__<tag>.png` and wired into
      `background_urls[]` (scenes) with a `variant` tag — see
-     docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **`__night.png`**: Use the base scene as reference. Floor-level perspective looking toward entrance. Bright interior lighting maintains the welcoming promotional look from the visitor's viewpoint. Holographic displays in the reef tunnel glow vibrantly against the dark exterior visible through the entrance. Exterior shows dark parking lot with scattered vehicle lights. Warm ceiling lights create an inviting atmosphere. The linear path recedes into the distance behind the camera position. Same layout, same graphic novel style, no people. Clean confident linework, painterly soft shading, bright promotional palette with high-contrast between interior and exterior.
 - **`__sunset.png`**: Use the base scene as reference. Floor-level perspective with warm golden-hour light spilling through the entrance, mixing with bright holographic displays to create a rich, promotional atmosphere. Holographic displays in the tunnel have amber-tinted highlights. The interior maintains its bright, welcoming look while the entrance glows with sunset warmth. Parking lot visible through the entrance is bathed in orange light. Same layout, same graphic novel style, no people. Clean confident linework, painterly soft shading, warm bright palette.
