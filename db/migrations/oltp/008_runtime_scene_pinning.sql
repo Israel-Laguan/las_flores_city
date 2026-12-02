@@ -15,3 +15,4 @@ CREATE TABLE IF NOT EXISTS runtime.game_dialogue_progress (
 
 REVOKE ALL ON TABLE runtime.game_dialogue_progress FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON TABLE runtime.game_dialogue_progress TO runtime;
+ALTER TABLE runtime.game_dialogue_progress OWNER TO owner;
