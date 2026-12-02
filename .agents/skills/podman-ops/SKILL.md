@@ -249,7 +249,7 @@ default_rootless_network_cmd = "slirp4netns"
 
 ## Notes
 
-- Fastest setup is the automated script: `./start-stack.sh` (see `docs/DEVELOPMENT_SETUP.md`).
+- Fastest setup is the automated script: `./start-stack.sh` (see `docs/operations/DEVELOPMENT_SETUP.md`).
 - Integration tests need the stack. Use `./scripts/run-tests-podman.sh server/tests/<dir|file>` (path includes the `server/` prefix). See the `podman-dev` skill for the confirmed-green baseline and runner details.
 - If container IPs change after recreate, re-run the Phase 3 discovery before restarting the server.
 - There is **no `dashboard` image** — the admin panel (`las-flores-admin`) replaced it.

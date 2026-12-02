@@ -582,8 +582,8 @@ function slugify(text) {
 }
 
 /**
- * Canonical variation block (per docs/PROMPT_AUTHORING_SPEC.md and
- * docs/ASSET_EXPRESSION_VOCABULARY.md). Replaces the retired two-stage
+ * Canonical variation block (per docs/authoring/PROMPT_AUTHORING_GUIDE.md and
+ * docs/authoring/ASSET_EXPRESSION_VOCABULARY.md). Replaces the retired two-stage
  * i2i variant format ("Variants (image-to-image)" + "**Edit prompt:**").
  *
  * Emits a `## Variations` checklist plus a `## Expression Variants` section of
@@ -604,7 +604,7 @@ function variationsBlock(name, mode) {
 ## Expression Variants
 <!-- Variants are staged as \`assets/${slug}__<tag>.png\` and wired into
      \`portrait_urls[]\` (characters) / \`background_urls[]\` (scenes) with an
-     \`expression\` tag — see docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     \`expression\` tag — see docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **\`__default.png\`**: Use the base portrait as reference. Premium contemporary graphic novel realism, refined editorial line art illustration. Neutral resting expression, looking at the camera, 3/4 take. Keep the same art style as reference, same clothing and backdrop.
 <!-- Add character-specific expression variants below as concrete prompts
@@ -622,7 +622,7 @@ function variationsBlock(name, mode) {
 ## Expression Variants
 <!-- Environment variants staged as \`assets/${slug}__<tag>.png\` and wired into
      \`background_urls[]\` (scenes) with an \`expression\` tag — see
-     docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **\`__default.png\`**: Use the base scene as reference. Day / neutral shot, same layout, same graphic novel style, no people.
 - **\`__night.png\`**: Use the base scene as reference. Re-light as a night scene: warm streetlights and neon accents, cooler palette, deeper shadows. Same layout, same graphic novel style, no people.
@@ -637,7 +637,7 @@ function variationsBlock(name, mode) {
 ## Expression Variants
 <!-- Variants are staged as \`assets/${slug}__<tag>.png\` and wired into the
      entity asset arrays with an \`expression\` tag — see
-     docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **\`__default.png\`**: Use the base asset as reference. Keep the same art style and layout.
 <!-- Add asset-specific variants below as concrete prompts (e.g.

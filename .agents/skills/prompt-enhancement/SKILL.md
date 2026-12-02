@@ -53,7 +53,7 @@ Every prompt must follow the **Modular Structure**:
 - **Technical Specs**: Always specify `8k`, `photorealistic` (or style), and output format (e.g., `PNG with alpha`).
 
 ### 4. Integration Process
-1. **Read** `docs/lore/guides/prompt_library.md`.
+1. **Read** `docs/lore/guides/prompt_library/prompt_library.md`.
 2. **Identify** the appropriate section (Character, Location, or create a new Object section).
 3. **Append** the refined prompts using the established Markdown style.
 4. **Update** the Changelog at the bottom of the file.

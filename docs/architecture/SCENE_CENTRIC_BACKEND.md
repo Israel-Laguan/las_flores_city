@@ -1,0 +1,71 @@
+# Scene-Centric Backend (`api/` + `@las-flores/db`)
+
+> **Status:** Active architecture reference. SC-M1 (Foundation & Flags) and SC-M2 (Scene model, composition, compile, atomic revision flip, personality pools) are **complete**. SC-M3 is in progress.
+> **Active Roadmap & Issues:** Tracked in GitHub Issues [#164](https://github.com/Israel-Laguan/las_flores_city/issues/164) (`@las-flores/db` baseline), [#165](https://github.com/Israel-Laguan/las_flores_city/issues/165) (World Tick & inbox), [#166](https://github.com/Israel-Laguan/las_flores_city/issues/166) (Event Cards & Ending Codex), [#167](https://github.com/Israel-Laguan/las_flores_city/issues/167) (AI Hangout Mode), [#169](https://github.com/Israel-Laguan/las_flores_city/issues/169) (SC-M3 HTTP & dialogue artifacts), [#170](https://github.com/Israel-Laguan/las_flores_city/issues/170) (SC-M4/M5 intake & checkers), [#171](https://github.com/Israel-Laguan/las_flores_city/issues/171) (SC-M6 activity/look & retirement).
+
+## 1. Thesis
+
+The scene-centric backend replaces the character-first authoring model with **scenes** as the unit of composition, built in `api/` alongside the legacy `server/` until each old component's retirement condition is met:
+
+- **Planning (`api/planning`)** owns authoring, validation, composition (`composeScene`), and compilation into immutable, content-addressed artifacts.
+- **Runtime (`api/runtime`)** owns revision-scoped artifact lookup, player state (`runtime.games`, `runtime.game_flags`, `runtime.game_resolution`), and deterministic resolution.
+- **Contracts (`api/contracts`)** is the shared leaf module holding pure Zod/TS types, condition evaluation, and merge logic.
+
+## 2. Module Layout & Enforced Boundaries
+
+```text
+api/
+├── contracts/    # Leaf module: schemas, condition grammar, scene/dialogue types (imports neither)
+├── planning/     # Imports contracts/ only; DB-free (persistence injected)
+└── runtime/      # Imports contracts/ only; DB-free (persistence injected)
+```
+
+- **ESLint boundary rule** (`api/eslint.boundary.cjs`): forbids `planning/` ↔ `runtime/` imports. Both may import `contracts/`; `contracts/` imports neither.
+- **Database & Role Separation**:
+  - `planning.*` and `runtime.*` schemas live in Postgres with separate roles; `runtime` cannot read or write `planning.*` (enforced by negative permission tests).
+  - Target state ([#164](https://github.com/Israel-Laguan/las_flores_city/issues/164)): extract DB access into `@las-flores/db` with fresh OLTP/OLAP baselines and `SC-315` one-way `content/` → `planning.*` importer.
+
+## 3. Planning ↔ Runtime Seam
+
+1. `compile-scenes` compiles base `SceneDef` + `SceneOverlay` layers + `PersonalityPool`s into **content-addressed artifacts** (lowercase hex SHA-256 IDs).
+2. Unchanged entities are skipped via `content_hash` idempotency (`upsertIfChanged`).
+3. An atomic **revision pointer** (`PgRevisionRepository`) flips compare-and-swap to publish a revision; rollback is a re-flip.
+4. **Client-owned session pin**: clients receive a `revisionId` on session start and pass `X-Revision-Id` on runtime requests so mid-session pointer flips never break active play.
+
+## 4. Core Invariants (R1–R14)
+
+1. **R1 — Stage before migrate**: Validate YAML/contracts before any DB mutation.
+2. **R2 — One-way canon import**: `content/` → `planning.*` is one-way; no write-back.
+3. **R3 — Enforced module boundary**: `planning` and `runtime` never import each other.
+4. **R4 — Separate schemas & roles**: `runtime` role has zero access to `planning.*`.
+5. **R5 — Content-addressed artifacts**: Artifacts are immutable and keyed by SHA-256 hash.
+6. **R6 — Atomic revision flip**: Publishing and rollback are single-transaction pointer flips.
+7. **R7 — Client-pinned sessions**: Active sessions pin to a revision ID.
+8. **R8 — Pure domain logic**: `api/contracts`, `api/planning`, `api/runtime` are DB-free; Postgres adapters are injected.
+9. **R9 — One writer per fact**: Each table/schema has a single owning writer.
+10. **R10 — Fail compile on dangling refs**: Missing locations, cast slugs, or equal-priority exclusive conflicts fail compilation.
+11. **R11 — Validate choices before effects**: Submitted choices must be reachable from the current node before applying effects.
+12. **R12 — Revision-scoped lookup**: Runtime never queries unpinned/latest chunks.
+13. **R13 — Measure before optimizing**: Performance claims require committed benchmark harnesses.
+14. **R14 — Graceful degradation**: Missing optional features (e.g., Neo4j, weather overrides) fall back deterministically.
+
+## 5. Completed Spike Verdicts (SC-S1 – SC-S14)
+
+Harnesses live in `server/scripts/spikes/`.
+
+| Spike | Question | Verdict |
+|---|---|---|
+| **SC-S1** | Project `entity_edges` from existing content? | **Yes** — natural projection from characters/dialogues/locations; `mission_scene` needs a structured mission field (`SC-700`). |
+| **SC-S2** | Recursive-CTE reachability cost? | **Fast** — 0.82 ms (1×) → 6.85 ms (10×); `requires_flag` edges must retain `choice_id`. |
+| **SC-S3** | Overlay view with `ADD` + `MODIFY`? | **Works**, but naive `jsonb \|\|` fails on arrays; requires array-aware merge (`SC-702`). |
+| **SC-S4** | `pg_trgm` alias detection vs `ILIKE`? | **Viable** as tier-2 duplicate hint (`SC-706`). |
+| **SC-S5** | Where does live weather come from? | **Compile-time snapshot**: `scene.weather` overrides `districts.weather` (default `clear`); never read live at runtime. |
+| **SC-S6** | Dialogue serving baseline? | **Committed harness** (`npm run spike:serving-baseline --workspace=server`). |
+| **SC-S7** | Commit SC-S1–S4 & S6 spike harnesses? | **Complete** (follow-up chore) — harnesses committed under `server/scripts/spikes/`. |
+| **SC-S8** | Knowledge-ledger shape (`knows_fact`)? | **Hybrid**: explicit `fact_refs` for blocking tier-3 checks + cheap-model hints. |
+| **SC-S9** | Inventory-ledger shape (`has_item`)? | **Per-character/location edges** with `acquired \| consumed \| lost` lifecycle. |
+| **SC-S10** | Cheap-model time-vs-prose check? | **Hint-only**; deterministic TB-cost linter (`SC-1006`) is the blocking check. |
+| **SC-S11** | Commit SC-S8–S10 harnesses? | **Pending** (follow-up chore) — tracks committing knowledge/inventory/time fixtures under `server/scripts/spikes/`. |
+| **SC-S12** | `content/scenes` vs new Scene model? | **Option (b)**: `content/scenes` remain `planning.locations`; situational data seeds `<folder>__ambient` `SceneDef`s. |
+| **SC-S13** | When are flag-gated overlays applied? | **Hybrid**: fold constant-TRUE prefix at compile time; evaluate flag-gated layers at runtime. |
+| **SC-S14** | Smallest runtime HTTP surface? | **3 endpoints** (`POST /runtime/sessions`, `POST /runtime/games`, `GET /runtime/games/:gameId/scenes/:slug`) in `api/runtime/src/serve/` (`SC-510`). |

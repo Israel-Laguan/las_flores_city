@@ -25,7 +25,7 @@ export function calculateInGameTime(timeBlocks: number): string {
 /**
  * Broad time-of-day band derived from the real in-game clock
  * (`phoneStore.timeBlocks`). Used by the VN viewport as a *game-driven*
- * background-environment hint (see docs/ASSET_EXPRESSION_VOCABULARY.md).
+ * background-environment hint (see docs/authoring/ASSET_EXPRESSION_VOCABULARY.md).
  *
  * Day cycle bands:
  *   - `day`   08:00–17:59

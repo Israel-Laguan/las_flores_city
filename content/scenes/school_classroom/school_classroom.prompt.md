@@ -28,7 +28,7 @@ School Classroom in Las Flores 2077. Cyberpunk aesthetic, neon-lit urban environ
 ## Environment Variants
 <!-- Environment variants staged as `assets/school_classroom__<tag>.png` and wired into
      `background_urls[]` (scenes) with a `variant` tag — see
-     docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **`__night.png`**: Use the base scene as reference. Re-light the classroom as a night scene: outside darkness, corporate billboard neon through the rain-streaked windows much brighter, electric shadows deeper across the desks, cool blue palette. Same layout, same graphic novel style, no people. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette.
 - **`__sunset.png`**: Use the base scene as reference. Re-light the classroom with golden-hour sun through the windows: warm amber mixing with the neon streaks, long soft shadows across the scanner desks. Same layout, same graphic novel style, no people. Clean confident linework with vector-like cleanliness, painterly soft shading, muted natural palette.

@@ -373,7 +373,7 @@ curl -s "https://gen.pollinations.ai/image/Cyberpunk%20city?model=flux&width=512
 
 ## Adapting Las Flores Prompts for Pollinations
 
-The project's `docs/lore/guides/prompt_library.md` contains ready-made prompts for Las Flores 2077. To use with Pollinations:
+The project's `docs/lore/guides/prompt_library/prompt_library.md` contains ready-made prompts for Las Flores 2077. To use with Pollinations:
 
 1. Remove the trailing `--no` negative prompts (Pollinations handles them differently)
 2. Use `--style raw` for photorealistic outputs

@@ -127,7 +127,7 @@ export default function AiConfigPage() {
       <div className={styles.links}>
         <h3>Reference</h3>
         <ul>
-          <li><a href="https://github.com/Israel-Laguan/las_flores_city/blob/main/docs/PROMPT_GUIDELINES.md" target="_blank" rel="noopener noreferrer">Prompt Guidelines</a></li>
+          <li><a href="https://github.com/Israel-Laguan/las_flores_city/blob/main/docs/lore/PROMPT_GUIDELINES.md" target="_blank" rel="noopener noreferrer">Prompt Guidelines</a></li>
           <li><a href="/assets" target="_blank" rel="noopener noreferrer">Asset Prompt Catalog</a></li>
           <li><a href="/story-builder" target="_blank" rel="noopener noreferrer">Story Builder</a></li>
         </ul>

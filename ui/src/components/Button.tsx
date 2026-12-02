@@ -31,7 +31,7 @@ export type ButtonProps<C extends React.ElementType = 'button'> =
  *
  * Opt-in: pages that prefer composing classes with `cn()` can ignore
  * this component. The CSS contract is the source of truth — see
- * `docs/UI_STYLE_SYSTEM.md`.
+ * `docs/architecture/UI_STYLE_SYSTEM.md`.
  */
 export function Button<C extends React.ElementType = 'button'>({
   as,

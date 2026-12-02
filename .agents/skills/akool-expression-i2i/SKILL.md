@@ -31,7 +31,7 @@ scripts/akool-expression-i2i.sh carlos_konibo https://akool.com/share/K7p77CZOnA
 
 - Direct API, Flux Kontext (`wavespeed-ai/flux-kontext-dev`), `1080p`, one image: **3 credits**. 4k costs 4. The CLI costs 8. The MCP also costs 3 but cannot set `negative_prompt`, resolution or similarity.
 - The reported `deduction_credit` can understate the balance change by 1-2 credits. Check the balance before and after a large batch.
-- Details and caveats: `docs/tutorials/akool-image-cli.md`.
+- Details and caveats: `docs/authoring/AKOOL_IMAGE_CLI.md`.
 
 ## Rules
 
