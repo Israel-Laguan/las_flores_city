@@ -1,4 +1,4 @@
--- Baseline 006: every object ends up owned by `owner` (run via `migrator`, a member of `owner`).
+-- Baseline 006: every table, sequence and function ends up owned by `owner` (runner is `migrator`, a member of `owner`, or a superuser).
 DO $$
 DECLARE r RECORD;
 BEGIN
@@ -8,9 +8,12 @@ BEGIN
   LOOP
     EXECUTE format('ALTER %s %I.%I OWNER TO owner', CASE r.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, r.nspname, r.relname);
   END LOOP;
-  EXECUTE 'ALTER SCHEMA planning OWNER TO owner';
-  EXECUTE 'ALTER SCHEMA publish OWNER TO owner';
-  EXECUTE 'ALTER SCHEMA runtime OWNER TO owner';
-  EXECUTE 'ALTER SCHEMA identity OWNER TO owner';
+  -- Schemas already belong to `owner` (001). Functions are created by the runner, so hand them over too
+  -- (ALTER ... OWNER keeps trigger bindings intact).
+  FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname IN ('planning', 'publish', 'runtime', 'identity')
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO owner', r.sig);
+  END LOOP;
 END
 $$;

@@ -17,10 +17,12 @@ BEGIN
 END
 $$;
 
-CREATE SCHEMA IF NOT EXISTS planning;
-CREATE SCHEMA IF NOT EXISTS publish;
-CREATE SCHEMA IF NOT EXISTS runtime;
-CREATE SCHEMA IF NOT EXISTS identity;
+-- Schemas are created owned by `owner` so later ownership transfers (006) never need CREATE-on-schema grants
+-- or a database-level CREATE for `owner`. The runner role must be a member of `owner` (or a superuser).
+CREATE SCHEMA IF NOT EXISTS planning AUTHORIZATION owner;
+CREATE SCHEMA IF NOT EXISTS publish AUTHORIZATION owner;
+CREATE SCHEMA IF NOT EXISTS runtime AUTHORIZATION owner;
+CREATE SCHEMA IF NOT EXISTS identity AUTHORIZATION owner;
 
 REVOKE ALL ON SCHEMA planning, publish, runtime, identity FROM PUBLIC;
 GRANT USAGE ON SCHEMA planning TO planning;

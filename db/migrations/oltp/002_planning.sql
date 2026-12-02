@@ -29,7 +29,7 @@ CREATE TRIGGER _update_flag_definitions_updated_at BEFORE UPDATE ON planning.fla
 CREATE TABLE planning.scene_defs (
   slug TEXT PRIMARY KEY CHECK (slug <> '' AND length(slug) <= 256 AND slug ~ '^[A-Za-z_][A-Za-z0-9_]*$'),
   schema_version INTEGER NOT NULL CHECK (schema_version > 0),
-  payload JSONB NOT NULL CHECK (payload ->> 'slug' = slug),
+  payload JSONB NOT NULL CHECK ((payload ->> 'slug' = slug) IS TRUE),
   content_hash TEXT NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -49,7 +49,7 @@ CREATE INDEX scene_overlays_base_priority_idx ON planning.scene_overlays (base_s
 CREATE TABLE planning.personality_pools (
   slug TEXT PRIMARY KEY CHECK (slug <> '' AND length(slug) <= 256 AND slug ~ '^[A-Za-z_][A-Za-z0-9_]*$'),
   schema_version INTEGER NOT NULL CHECK (schema_version > 0),
-  payload JSONB NOT NULL CHECK (payload ->> 'slug' = slug),
+  payload JSONB NOT NULL CHECK ((payload ->> 'slug' = slug) IS TRUE),
   content_hash TEXT NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

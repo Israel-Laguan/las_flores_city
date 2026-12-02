@@ -8,7 +8,7 @@
  * cluster-global; the baseline only creates them if missing and this test never sets their passwords.
  */
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -47,7 +47,8 @@ describe('@las-flores/db baseline (#164)', () => {
     await admin.query(`CREATE DATABASE ${OLAP_DB}`);
     oltp = new pg.Pool({ connectionString: urlFor(OLTP_DB), max: 4 });
     olap = new pg.Pool({ connectionString: urlFor(OLAP_DB), max: 2 });
-    await runMigrations('oltp', MIGRATIONS, { pool: oltp });
+    // env: {} — never let inherited PLANNING/RUNTIME_DB_PASSWORD change cluster-global role passwords.
+    await runMigrations('oltp', MIGRATIONS, { pool: oltp, env: {} });
     await runMigrations('olap', MIGRATIONS, { pool: olap });
     rt = await oltp.connect();
     await rt.query('SET ROLE runtime');
@@ -64,7 +65,7 @@ describe('@las-flores/db baseline (#164)', () => {
   });
 
   test('migrations are idempotent and OLAP gets the analytics baseline', async () => {
-    expect((await runMigrations('oltp', MIGRATIONS, { pool: oltp })).applied).toEqual([]);
+    expect((await runMigrations('oltp', MIGRATIONS, { pool: oltp, env: {} })).applied).toEqual([]);
     const { rows } = await olap.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`);
     expect(rows.map((r) => r.table_name)).toEqual(expect.arrayContaining(['player_events', 'player_sessions', 'mystery_progress', 'db_schema_migrations']));
     await expect(olap.query(`INSERT INTO player_events (user_id, event_type) VALUES ($1, 'alignment_locked')`, [randomUUID()])).resolves.toBeDefined();
@@ -80,6 +81,24 @@ describe('@las-flores/db baseline (#164)', () => {
     } finally {
       await oltp.query('DROP TABLE identity.guard_probe');
     }
+  });
+
+  test('every table, function and schema is owned by `owner`', async () => {
+    const { rows: fns } = await oltp.query(
+      `SELECT n.nspname || '.' || p.proname AS fn FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname IN ('planning','publish','runtime','identity') AND pg_get_userbyid(p.proowner) <> 'owner'`);
+    const { rows: schemas } = await oltp.query(
+      `SELECT nspname FROM pg_namespace WHERE nspname IN ('planning','publish','runtime','identity') AND pg_get_userbyid(nspowner) <> 'owner'`);
+    expect(fns).toEqual([]);
+    expect(schemas).toEqual([]);
+  });
+
+  test('payload slug CHECK rejects a missing or mismatched slug (NULL must not pass)', async () => {
+    const ins = (slug: string, payload: object) => oltp.query(
+      `INSERT INTO planning.scene_defs (slug, schema_version, payload, content_hash) VALUES ($1, 1, $2, repeat('a', 64))`, [slug, JSON.stringify(payload)]);
+    expect(await sqlstate(() => ins('demo', {}))).toBe('23514');
+    expect(await sqlstate(() => ins('demo', { slug: 'other' }))).toBe('23514');
+    expect(await sqlstate(() => ins('demo', { slug: 'demo' }))).toBeUndefined();
   });
 
   test('every object is owned by `owner`', async () => {
@@ -182,6 +201,15 @@ describe('@las-flores/db baseline (#164)', () => {
       await rm(path.join(dir, 'characters/bo_test'), { recursive: true });
       expect(await importContent(dir, { withTransaction })).toMatchObject({ changed: 1 }); // a retire-only run still reports it
       expect((await oltp.query(`SELECT retired_at IS NOT NULL AS retired FROM planning.characters WHERE slug = 'bo_test'`)).rows[0].retired).toBe(true);
+
+      // A file moved to another district keeps its payload hash but must still update district_slug.
+      await mkdir(path.join(dir, 'districts/north/locations'), { recursive: true });
+      await rename(path.join(dir, 'districts/port/locations/dock'), path.join(dir, 'districts/north/locations/dock'));
+      await importContent(dir, { withTransaction });
+      expect((await oltp.query(`SELECT district_slug FROM planning.locations WHERE slug = 'dock'`)).rows[0].district_slug).toBe('north');
+
+      await expect(importContent(path.join(dir, 'does-not-exist'), { withTransaction })).rejects.toThrow(/ENOENT/);
+      expect((await oltp.query(`SELECT count(*)::int AS n FROM planning.locations WHERE retired_at IS NULL`)).rows[0].n).toBeGreaterThan(0);
 
       await put('characters/ana_test/char_ana_test.yaml', 'name: broken, no id\n');
       await expect(importContent(dir, { withTransaction })).rejects.toThrow(/nothing imported/);

@@ -18,8 +18,16 @@ export interface DistrictRow { slug: string; name: string | null; weather: strin
 export interface LoadedContent { characters: CharacterRow[]; locations: LocationRow[]; districts: DistrictRow[]; errors: string[] }
 export type ImportResult = { characters: number; locations: number; districts: number; changed: number; dryRun: boolean };
 
-const subdirs = async (dir: string): Promise<string[]> =>
-  (await readdir(dir, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+/** Subfolders of `dir`. A required directory that cannot be read throws (a wrong contentDir must never look like
+ *  "no content" — the retire pass would then retire every row); an optional one may be absent (ENOENT only). */
+const subdirs = async (dir: string, optional = false): Promise<string[]> => {
+  try {
+    return (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch (e) {
+    if (optional && (e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw e;
+  }
+};
 
 const slugify = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
@@ -74,7 +82,7 @@ export async function loadContent(contentDir: string): Promise<LoadedContent> {
     if (dfile && dr && dr.data.slug !== district) fail(path.join(ddir, dfile), `slug "${dr.data.slug}" does not match folder "${district}"`);
     out.districts.push({ slug: district, name: dr?.data.name ?? null, weather: dfile ? weatherOf(path.join(ddir, dfile), dr?.raw.weather) : null, payload: dr?.raw ?? { type: 'district', slug: district } });
 
-    for (const slug of await subdirs(path.join(ddir, 'locations'))) {
+    for (const slug of await subdirs(path.join(ddir, 'locations'), true)) {
       const dir = path.join(ddir, 'locations', slug);
       checkSlug(dir, slug);
       const file = await find(dir, 'location_');
@@ -125,7 +133,9 @@ export async function importContent(
         ON CONFLICT (kind, slug) DO UPDATE SET content_id = EXCLUDED.content_id, name = EXCLUDED.name, district_slug = EXCLUDED.district_slug,
           weather = EXCLUDED.weather, payload = EXCLUDED.payload, content_hash = EXCLUDED.content_hash, retired_at = NULL
         WHERE planning.locations.content_hash <> EXCLUDED.content_hash OR planning.locations.retired_at IS NOT NULL`,
-        [l.slug, l.kind, l.contentId, l.name, l.districtSlug, l.weather, l.payload, hashPayload(l.payload)]);
+        [l.slug, l.kind, l.contentId, l.name, l.districtSlug, l.weather, l.payload,
+          // district_slug comes from the folder, not the payload: hash it too or a moved file would never update.
+          hashPayload({ payload: l.payload, districtSlug: l.districtSlug, weather: l.weather })]);
     }
     for (const ch of c.characters) {
       await upsert(`INSERT INTO planning.characters (slug, content_id, name, physical_description, psychological_description, background_and_role, birth_year, payload, content_hash)
