@@ -15,11 +15,15 @@ const LOOKUP_STATUS: Record<ArtifactLookupError['code'], number> = {
   revision_missing: 409, artifact_not_in_revision: 404, artifact_missing: 500, artifact_corrupt: 500,
 };
 
+export type SceneLookup =
+  | (Pick<RevisionScopedLookup, 'getSceneWithId'> & Partial<Pick<RevisionScopedLookup, 'getScene' | 'get'>>)
+  | (Pick<RevisionScopedLookup, 'getScene' | 'get'> & { getSceneWithId?: undefined });
+
 export const createSceneHandler = (deps: {
   games: Pick<GameRepository, 'getGame'>;
   flags: GameFlagRepository;
   threads: Pick<StoryThreadStore, 'listForGame'>;
-  lookup: Pick<RevisionScopedLookup, 'getScene'> & Partial<Pick<RevisionScopedLookup, 'getSceneWithId' | 'get'>>;
+  lookup: SceneLookup;
   resolutions?: ResolutionRepository;
   telemetry?: RuntimeTelemetry;
 }) =>
@@ -33,19 +37,21 @@ export const createSceneHandler = (deps: {
     if ((await deps.games.getGame(req.playerId, gameId)) === undefined) return fail(404, 'game not found');
     try {
       let scene: Awaited<ReturnType<RevisionScopedLookup['getScene']>>['scene'];
-      let artifactId: string | undefined;
+      let resolvedArtifactId: string | undefined;
       if (deps.lookup.getSceneWithId) {
         const withId = await deps.lookup.getSceneWithId(revisionId, slug);
         scene = withId.payload.scene;
-        artifactId = withId.artifactId;
+        resolvedArtifactId = withId.artifactId;
       } else {
         scene = (await deps.lookup.getScene(revisionId, slug)).scene;
+        if (deps.resolutions) {
+          resolvedArtifactId = (await deps.lookup.get(revisionId, 'scene', slug)).artifact.artifact_id;
+        }
       }
       let resolved = await resolvePlayerScene(scene, req.playerId, flagsForGame(deps.flags, gameId));
       let pinnedCast = extractPinnedCast(resolved.scene);
-      if (deps.resolutions) {
+      if (deps.resolutions && resolvedArtifactId !== undefined) {
         const candidateCast = pinnedCast;
-        const resolvedArtifactId = artifactId ?? (await deps.lookup.get!(revisionId, 'scene', slug)).artifact.artifact_id;
         if (deps.resolutions.pinIfUnpinned) {
           const committed = await deps.resolutions.pinIfUnpinned({
             playerId: req.playerId,
