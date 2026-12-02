@@ -3,8 +3,27 @@
 // Reads the player's flags (read-only) and selects + applies the active layers with the
 // shared contracts engine — runtime never sorts layers or re-checks conflicts.
 
-import { resolveSceneForPlayer, type PlayerScene, type ResolvedScene } from '@las-flores/api-contracts';
+import { resolveSceneForPlayer, type ComposedScene, type PlayerScene, type ResolvedScene } from '@las-flores/api-contracts';
 import type { FlagStateRepository } from '../flags.js';
+
+/** Extracts a `slot_id -> character_slug` map of cast assignments for scene pinning (SC-507). */
+export function extractPinnedCast(scene: ComposedScene): Record<string, string> {
+  const pinned: Record<string, string> = {};
+  for (const slot of scene.role_slots) {
+    if (slot.cast !== null) pinned[slot.slot_id] = slot.cast;
+  }
+  return pinned;
+}
+
+/** Applies a previously pinned cast onto a resolved scene's role_slots (SC-507). */
+export function applyPinnedCast(scene: ComposedScene, pinnedCast: Readonly<Record<string, string>>): ComposedScene {
+  return {
+    ...scene,
+    role_slots: scene.role_slots.map((slot) =>
+      slot.slot_id in pinnedCast ? { ...slot, cast: pinnedCast[slot.slot_id] } : slot,
+    ),
+  };
+}
 
 /**
  * Resolves the player-visible scene from a compiled artifact.

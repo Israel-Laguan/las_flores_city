@@ -16,15 +16,18 @@
 // DB-free: persistence is injected through ports (`RevisionManifestReader`, `ArtifactReader`).
 
 import {
+  InvalidDialogueArtifactError,
   InvalidPoolArtifactError,
   InvalidSceneArtifactError,
   characterPoolsArtifactFromBytes,
+  dialogueArtifactFromBytes,
   personalityPoolArtifactFromBytes,
   sceneArtifactPayloadFromJSON,
   sha256Hex,
   type ArtifactReader,
   type ArtifactType,
   type CharacterPoolsArtifactPayload,
+  type DialogueArtifactPayload,
   type PersonalityPool,
   type RevisionReader,
   type RevisionId,
@@ -93,6 +96,11 @@ export class RevisionScopedLookup {
   async getScene(revisionId: RevisionId, slug: string): Promise<SceneArtifactPayload> {
     const rec = await this.get(revisionId, 'scene', slug);
     return this.parse(revisionId, 'scene', slug, () => sceneArtifactPayloadFromJSON(JSON.parse(rec.payload)), InvalidSceneArtifactError);
+  }
+
+  async getDialogue(revisionId: RevisionId, slug: string): Promise<DialogueArtifactPayload> {
+    const rec = await this.get(revisionId, 'dialogue', slug);
+    return this.parse(revisionId, 'dialogue', slug, () => dialogueArtifactFromBytes(rec.payload), InvalidDialogueArtifactError);
   }
 
   async getPool(revisionId: RevisionId, slug: string): Promise<PersonalityPool> {

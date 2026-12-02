@@ -1,0 +1,110 @@
+import { describe, expect, test } from '@jest/globals';
+import { DIALOGUE_SCHEMA_VERSION, flag, type DialogueDef } from '@las-flores/api-contracts';
+import { inMemoryWorld } from '../effects/in-memory.js';
+import {
+  InMemoryDialogueProgressRepository,
+  InMemoryGameFlagRepository,
+  InMemoryGameRepository,
+} from '../state/in-memory.js';
+import {
+  DialogueChoiceError,
+  applyDialogueChoice,
+  getAvailableChoices,
+  isNodeReachable,
+  validateDialogueChoice,
+} from './dialogue.js';
+
+const sampleDialogue: DialogueDef = {
+  schema_version: DIALOGUE_SCHEMA_VERSION,
+  slug: 'camila_intro',
+  title: 'Camila Intro',
+  start_node_id: 'n1',
+  nodes: {
+    n1: {
+      id: 'n1',
+      type: 'character',
+      speaker_id: 'camila',
+      text: 'Hello.',
+      choices: [
+        {
+          id: 'open',
+          text: 'Nice to meet you',
+          next_node_id: 'n2',
+          time_block_cost: 2,
+          effects: { flag_set: { met_camila: true }, stat_set: { trust: 1 } },
+        },
+        {
+          id: 'secret',
+          text: 'Ask about the leak',
+          next_node_id: 'n3',
+          condition: flag('has_badge', true),
+        },
+      ],
+    },
+    n2: {
+      id: 'n2',
+      type: 'character',
+      speaker_id: 'camila',
+      text: 'See you around.',
+      is_end: true,
+      effects: { flag_set: { finished_intro: true }, stat_set: { trust: 2 }, story_beat: 'camila_met' },
+    },
+    n3: {
+      id: 'n3',
+      type: 'character',
+      speaker_id: 'camila',
+      text: 'How did you know?',
+      is_end: true,
+    },
+  },
+};
+
+describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
+  test('filters available choices and checks BFS reachability by player flags', () => {
+    expect(getAvailableChoices(sampleDialogue, 'n1', new Set()).map((c) => c.id)).toEqual(['open']);
+    expect(getAvailableChoices(sampleDialogue, 'n1', new Set(['has_badge'])).map((c) => c.id)).toEqual(['open', 'secret']);
+
+    expect(isNodeReachable(sampleDialogue, 'n1', 'n3', new Set())).toBe(false);
+    expect(isNodeReachable(sampleDialogue, 'n1', 'n3', new Set(['has_badge']))).toBe(true);
+  });
+
+  test('rejects unreachable or missing choices BEFORE mutating state (R11)', async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const world = inMemoryWorld();
+    const { gameId } = await games.startGame('p1');
+
+    await expect(
+      applyDialogueChoice({ flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'secret' }),
+    ).rejects.toThrow(DialogueChoiceError);
+
+    expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set());
+    expect(await world.clock.get(gameId)).toEqual({ day: 1, timeBlocks: 0 });
+    expect(await progress.get('p1', gameId, 'camila_intro')).toBeUndefined();
+
+    expect(() => validateDialogueChoice(sampleDialogue, 'n1', 'nope', new Set())).toThrow(DialogueChoiceError);
+  });
+
+  test('applies choice + destination effects, advances world clock, and persists progress cursor', async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const world = inMemoryWorld();
+    const { gameId } = await games.startGame('p1');
+
+    const res = await applyDialogueChoice(
+      { flags, progress, world },
+      { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' },
+    );
+
+    expect(res.previousNodeId).toBe('n1');
+    expect(res.nextNode.id).toBe('n2');
+    expect(res.appliedFlags).toEqual(['met_camila', 'finished_intro']);
+    expect(res.statSet).toEqual({ trust: 3 });
+    expect(res.storyBeat).toBe('camila_met');
+    expect(res.tickResult?.clock).toEqual({ day: 1, timeBlocks: 2 });
+    expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set(['met_camila', 'finished_intro']));
+    expect(await progress.get('p1', gameId, 'camila_intro')).toMatchObject({ currentNodeId: 'n2', revisionId: 'r1' });
+  });
+});

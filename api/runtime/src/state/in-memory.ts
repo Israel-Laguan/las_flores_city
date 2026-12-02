@@ -7,6 +7,9 @@ import { validateFlagSlug } from '@las-flores/api-contracts';
 import type { FlagStateRepository } from '../flags.js';
 import {
   GameNotFoundError,
+  type DialogueProgress,
+  type DialogueProgressInput,
+  type DialogueProgressRepository,
   type Game,
   type GameFlagRepository,
   type GameRepository,
@@ -63,12 +66,41 @@ export class InMemoryResolutionRepository implements ResolutionRepository {
     if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
       throw new GameNotFoundError(input.playerId, input.gameId);
     }
-    this.rows.set(key(input.playerId, input.gameId), { ...input, resolvedAt: new Date() });
+    this.rows.set(key(input.playerId, input.gameId), {
+      ...input,
+      pinnedCast: { ...(input.pinnedCast ?? {}) },
+      resolvedAt: new Date(),
+    });
   }
 
   async get(playerId: string, gameId: string): Promise<GameResolution | undefined> {
     const row = this.rows.get(key(playerId, gameId));
+    return row === undefined ? undefined : { ...row, pinnedCast: { ...row.pinnedCast } };
+  }
+}
+
+export class InMemoryDialogueProgressRepository implements DialogueProgressRepository {
+  private rows = new Map<string, DialogueProgress>();
+
+  constructor(private readonly games: GameRepository) {}
+
+  private dKey(playerId: string, gameId: string, dialogueSlug: string): string {
+    return `${playerId}\u0000${gameId}\u0000${dialogueSlug}`;
+  }
+
+  async get(playerId: string, gameId: string, dialogueSlug: string): Promise<DialogueProgress | undefined> {
+    const row = this.rows.get(this.dKey(playerId, gameId, dialogueSlug));
     return row === undefined ? undefined : { ...row };
+  }
+
+  async upsert(input: DialogueProgressInput): Promise<void> {
+    if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
+      throw new GameNotFoundError(input.playerId, input.gameId);
+    }
+    this.rows.set(this.dKey(input.playerId, input.gameId, input.dialogueSlug), {
+      ...input,
+      updatedAt: new Date(),
+    });
   }
 }
 

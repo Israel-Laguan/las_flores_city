@@ -48,6 +48,17 @@ export {
   stringifyPersonalityPoolArtifact,
 } from './pool-artifact.js';
 
+export type { DialogueArtifactPayload } from './dialogue-artifact.js';
+export {
+  DIALOGUE_ARTIFACT_SCHEMA_VERSION,
+  InvalidDialogueArtifactError,
+  dialogueArtifactContentHash,
+  dialogueArtifactFromBytes,
+  dialogueArtifactPayloadFromJSON,
+  dialogueArtifactPayloadToJSON,
+  stringifyDialogueArtifact,
+} from './dialogue-artifact.js';
+
 export type {
   CompileIssue,
   CompileIssueCode,

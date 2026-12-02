@@ -3,11 +3,20 @@
 // inside withOLTPTransaction so a tick is atomic. clock.get locks the game row (FOR UPDATE), which serializes
 // concurrent ticks ONLY inside that transaction; outside one the lock is released immediately.
 import type { WorldPorts } from '@las-flores/api-runtime';
-import { queryOLTP } from '@las-flores/infra';
+import { withOLTPTransaction } from '@las-flores/infra';
 import type { QueryFn } from '../queryFn.js';
 import { PgCommitmentRepository, PgInboxRepository, PgRelationshipRepository, PgStoryThreadRepository } from './PgSimulationRepositories.js';
 
-export function pgWorldPorts(query: QueryFn = queryOLTP): WorldPorts {
+/**
+ * Constructs WorldPorts bound to a caller-supplied query function.
+ * Callers running a world tick MUST pass a transaction-bound query function
+ * (e.g. via `withPgWorldPorts` or `withOLTPTransaction`) so clock + effect writes
+ * share one transaction and roll back together on failure.
+ */
+export function pgWorldPorts(query: QueryFn): WorldPorts {
+  if (typeof query !== 'function') {
+    throw new TypeError('pgWorldPorts requires a transaction-bound QueryFn');
+  }
   return {
     clock: {
       async get(gameId) {
@@ -24,4 +33,9 @@ export function pgWorldPorts(query: QueryFn = queryOLTP): WorldPorts {
     commitments: new PgCommitmentRepository(query),
     inbox: new PgInboxRepository(query),
   };
+}
+
+/** Runs `fn` with `WorldPorts` bound to a single `withOLTPTransaction` client. */
+export async function withPgWorldPorts<T>(fn: (ports: WorldPorts) => Promise<T>): Promise<T> {
+  return withOLTPTransaction((client) => fn(pgWorldPorts(client.query.bind(client) as QueryFn)));
 }

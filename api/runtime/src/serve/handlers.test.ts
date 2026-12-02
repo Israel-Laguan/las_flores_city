@@ -1,10 +1,26 @@
 import { describe, expect, test } from '@jest/globals';
-import { createSceneDef, flag, sceneArtifactPayloadToJSON, toComposedScene, type RevisionReader } from '@las-flores/api-contracts';
+import {
+  DIALOGUE_SCHEMA_VERSION,
+  createSceneDef,
+  flag,
+  sceneArtifactPayloadToJSON,
+  stringifyDialogueArtifact,
+  toComposedScene,
+  type DialogueDef,
+  type RevisionReader,
+} from '@las-flores/api-contracts';
 import { InMemoryArtifactReader, InMemoryRevisionManifestReader } from '../resolve/in-memory.js';
 import { RevisionScopedLookup } from '../resolve/lookup.js';
 import { stored } from '../resolve/test-support.js';
-import { InMemoryGameFlagRepository, InMemoryGameRepository } from '../state/in-memory.js';
+import {
+  InMemoryDialogueProgressRepository,
+  InMemoryGameFlagRepository,
+  InMemoryGameRepository,
+  InMemoryResolutionRepository,
+} from '../state/in-memory.js';
+import { InMemoryTelemetrySink } from '../telemetry/metrics.js';
 import { inMemoryWorld } from '../effects/in-memory.js';
+import { createDialogueChoiceHandler, createDialogueHandler } from './dialogues.js';
 import { createGameHandler } from './games.js';
 import { createSceneHandler } from './scenes.js';
 import { createSessionHandler } from './sessions.js';
@@ -89,5 +105,123 @@ describe('GET /runtime/games/:gameId/scenes/:slug', () => {
     expect((await handler({ ...req(gameId), playerId: 'other' })).status).toBe(404);
     expect((await handler(req(gameId, 's1', 'r9'))).status).toBe(409);
     expect((await handler(req(gameId, 'zzz'))).status).toBe(404);
+  });
+
+  test('scene pinning persists pinnedCast on first entry and preserves it on re-entry (SC-507)', async () => {
+    const baseWithCast = toComposedScene(
+      createSceneDef({
+        id: 'c3000000-0000-4000-8000-000000000004',
+        slug: 's_pin',
+        title: 'Pinned',
+        description: 'D',
+        location: 'a1b2c3d4-e5f6-7890-abcd-ef1234567001',
+        weather: 'clear',
+        role_slots: [{ slot_id: 'lead', cast: 'camila', position: 'left' }],
+      }),
+    );
+    const pinScene = {
+      scene_slug: 's_pin',
+      base: baseWithCast,
+      layers: [{ slug: 'recast', priority: 1, availability: flag('f_recast', true), ops: [{ op: 'cast_slot' as const, slot_id: 'lead', cast: 'ana' }] }],
+      flags: ['f_recast'],
+      issues: [],
+    };
+    const pinArt = stored('scene', 's_pin', JSON.stringify(sceneArtifactPayloadToJSON({ scene: pinScene, district_weather: 'clear' })));
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const resolutions = new InMemoryResolutionRepository(games);
+    const artifacts = new InMemoryArtifactReader();
+    artifacts.add(pinArt);
+    const revisions = new InMemoryRevisionManifestReader();
+    revisions.add('r1', [pinArt]);
+    const world = inMemoryWorld();
+    const telemetry = new InMemoryTelemetrySink();
+    const handler = createSceneHandler({
+      games,
+      flags,
+      threads: world.threads,
+      lookup: new RevisionScopedLookup({ revisions, artifacts }),
+      resolutions,
+      telemetry,
+    });
+    const { gameId } = await games.startGame('p');
+
+    const first = await handler(req(gameId, 's_pin', 'r1'));
+    expect(first.status).toBe(200);
+    expect((first.body as { data: { pinnedCast: Record<string, string> } }).data.pinnedCast).toEqual({ lead: 'camila' });
+
+    await flags.setFlag('p', gameId, 'f_recast');
+    const second = await handler(req(gameId, 's_pin', 'r1'));
+    expect((second.body as { data: { scene: { role_slots: { cast: string }[] }; pinnedCast: Record<string, string> } }).data.pinnedCast).toEqual({ lead: 'camila' });
+    expect((second.body as { data: { scene: { role_slots: { cast: string }[] } } }).data.scene.role_slots[0].cast).toBe('camila');
+    expect(telemetry.countByType('scene_resolved')).toBe(2);
+  });
+});
+
+describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
+  const dlg: DialogueDef = {
+    schema_version: DIALOGUE_SCHEMA_VERSION,
+    slug: 'd1',
+    title: 'D1',
+    start_node_id: 'n1',
+    nodes: {
+      n1: {
+        id: 'n1',
+        type: 'character',
+        speaker_id: 'camila',
+        text: 'Start',
+        choices: [
+          { id: 'c1', text: 'Open', next_node_id: 'n2', time_block_cost: 2, effects: { flag_set: { did_open: true } } },
+          { id: 'c_locked', text: 'Locked', next_node_id: 'n2', condition: flag('has_key', true) },
+        ],
+      },
+      n2: { id: 'n2', type: 'character', speaker_id: 'camila', text: 'End', is_end: true },
+    },
+  };
+
+  test('serves dialogue with X-Revision-Id, rejects unreachable choice 409, and applies valid choice', async () => {
+    const art = stored('dialogue', 'd1', stringifyDialogueArtifact({ dialogue: dlg, flags: ['did_open', 'has_key'] }));
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const world = inMemoryWorld();
+    const artifacts = new InMemoryArtifactReader();
+    artifacts.add(art);
+    const revisions = new InMemoryRevisionManifestReader();
+    revisions.add('r1', [art]);
+    const lookup = new RevisionScopedLookup({ revisions, artifacts });
+    const telemetry = new InMemoryTelemetrySink();
+
+    const getHandler = createDialogueHandler({ games, flags, progress, lookup, telemetry });
+    const chooseHandler = createDialogueChoiceHandler({ games, lookup, ports: { flags, progress, world }, telemetry });
+    const { gameId } = await games.startGame('p');
+
+    const missingPin = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: {} });
+    expect(missingPin.status).toBe(400);
+
+    const initial = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' } });
+    expect(initial.status).toBe(200);
+    expect((initial.body as { data: { availableChoices: { id: string }[] } }).data.availableChoices.map((c) => c.id)).toEqual(['c1']);
+
+    const locked = await chooseHandler({
+      playerId: 'p',
+      params: { gameId, slug: 'd1' },
+      headers: { 'x-revision-id': 'r1' },
+      body: { choiceId: 'c_locked' },
+    });
+    expect(locked.status).toBe(409);
+
+    const okRes = await chooseHandler({
+      playerId: 'p',
+      params: { gameId, slug: 'd1' },
+      headers: { 'x-revision-id': 'r1' },
+      body: { choiceId: 'c1' },
+    });
+    expect(okRes.status).toBe(200);
+    expect((okRes.body as { data: { nextNode: { id: string }; appliedFlags: string[] } }).data.nextNode.id).toBe('n2');
+    expect((okRes.body as { data: { appliedFlags: string[] } }).data.appliedFlags).toEqual(['did_open']);
+    expect(await world.clock.get(gameId)).toEqual({ day: 1, timeBlocks: 2 });
+    expect(telemetry.countByType('dialogue_resolved')).toBe(1);
+    expect(telemetry.countByType('dialogue_choice_applied')).toBe(1);
   });
 });
