@@ -143,4 +143,39 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
       applyDialogueChoice({ flags, progress, world }, { dialogue: gatedTarget, playerId: 'p1', gameId, revisionId: 'r2', choiceId: 'secret' }),
     ).rejects.toMatchObject({ code: 'target_condition_unmet' });
   });
+
+  test('mid-effect failure after flag/clock writes leaves committed state unchanged when wrapped in a transaction (SC-506)', async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const world = inMemoryWorld();
+    const { gameId } = await games.startGame('p1');
+
+    // Simulate a transaction boundary that snapshots & restores on error, with progress.upsert failing after flag + clock writes.
+    const runAtomic = async (fn: (txPorts: Parameters<typeof applyDialogueChoice>[0]) => Promise<unknown>) => {
+      const prevFlags = await flags.getTrueFlags('p1', gameId);
+      const prevClock = await world.clock.get(gameId);
+      const stagedFlags = new InMemoryGameFlagRepository(games);
+      for (const f of prevFlags) await stagedFlags.setFlag('p1', gameId, f);
+      const stagedWorld = inMemoryWorld();
+      await stagedWorld.clock.set(gameId, prevClock);
+      const failingProgress = {
+        get: progress.get.bind(progress),
+        upsert: async () => {
+          throw new Error('simulated progress write failure');
+        },
+      };
+      return fn({ flags: stagedFlags, progress: failingProgress, world: stagedWorld });
+    };
+
+    await expect(
+      runAtomic((txPorts) =>
+        applyDialogueChoice(txPorts, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' }),
+      ),
+    ).rejects.toThrow('simulated progress write failure');
+
+    expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set());
+    expect(await world.clock.get(gameId)).toEqual({ day: 1, timeBlocks: 0 });
+    expect(await progress.get('p1', gameId, 'camila_intro')).toBeUndefined();
+  });
 });

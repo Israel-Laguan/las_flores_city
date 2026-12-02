@@ -32,7 +32,8 @@ export function summarizeLatencies(values: readonly number[]): LatencySummary {
     return { count: 0, minMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0 };
   }
   const sorted = [...values].sort((a, b) => a - b);
-  const at = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+  // Nearest-rank percentile: ceil(p * n) - 1 (clamped to [0, n - 1]).
+  const at = (p: number) => sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)];
   return {
     count: sorted.length,
     minMs: sorted[0],

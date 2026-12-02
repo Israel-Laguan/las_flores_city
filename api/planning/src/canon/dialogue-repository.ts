@@ -92,7 +92,9 @@ export class InMemoryDialogueRepository implements DialogueRepository {
       if (!options.includeRetired && rec.retiredAt !== null) continue;
       out.push(cloneRecord(rec));
     }
-    return out.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+    return out.sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0,
+    );
   }
 
   async upsertIfChanged(dialogue: DialogueDef): Promise<UpsertResult<DialogueRecord>> {
