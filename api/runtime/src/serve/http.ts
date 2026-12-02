@@ -1,6 +1,6 @@
 // api/runtime/src/serve/http.ts
 // SC-510: framework-free HTTP shape. Handlers return {status, body}; the Express mount (server/) only translates.
-// Envelope matches the legacy server: { success: true, data } | { success: false, error, timestamp }.
+// Envelope matches the legacy server: { success: true, data, timestamp } | { success: false, error, timestamp }.
 export interface HandlerRequest {
   /** Authenticated player, filled in by the mount (never read from the client body). */
   playerId: string;
