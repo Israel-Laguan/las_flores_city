@@ -108,7 +108,12 @@ export class PgResolutionRepository implements ResolutionRepository {
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (player_id, game_id) DO UPDATE
            SET scene_slug = EXCLUDED.scene_slug,
-               artifact_id = EXCLUDED.artifact_id,
+               artifact_id = CASE
+                 WHEN runtime.game_resolution.scene_slug = EXCLUDED.scene_slug
+                  AND runtime.game_resolution.revision_id = EXCLUDED.revision_id
+                 THEN runtime.game_resolution.artifact_id
+                 ELSE EXCLUDED.artifact_id
+               END,
                revision_id = EXCLUDED.revision_id,
                pinned_cast = CASE
                  WHEN runtime.game_resolution.scene_slug = EXCLUDED.scene_slug
@@ -116,7 +121,12 @@ export class PgResolutionRepository implements ResolutionRepository {
                  THEN runtime.game_resolution.pinned_cast
                  ELSE EXCLUDED.pinned_cast
                END,
-               resolved_at = NOW()
+               resolved_at = CASE
+                 WHEN runtime.game_resolution.scene_slug = EXCLUDED.scene_slug
+                  AND runtime.game_resolution.revision_id = EXCLUDED.revision_id
+                 THEN runtime.game_resolution.resolved_at
+                 ELSE NOW()
+               END
          RETURNING player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast, resolved_at`,
         [input.playerId, input.gameId, input.sceneSlug, input.artifactId, input.revisionId, JSON.stringify(input.pinnedCast ?? {})],
       );
@@ -168,6 +178,10 @@ export class PgDialogueProgressRepository implements DialogueProgressRepository 
     opts?: { forUpdate?: boolean },
   ): Promise<DialogueProgress | undefined> {
     if (!hasValidKey(playerId, gameId)) return undefined;
+    if (opts?.forUpdate) {
+      // Lock the parent game row first so concurrent first-choice requests serialize even before a progress row exists.
+      await this.query('SELECT 1 FROM runtime.games WHERE player_id = $1 AND game_id = $2 FOR UPDATE', [playerId, gameId]);
+    }
     const lock = opts?.forUpdate ? ' FOR UPDATE' : '';
     const { rows } = await this.query(
       `SELECT player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat, updated_at

@@ -172,8 +172,9 @@ export async function applyDialogueChoice(
   input: ApplyDialogueChoiceInput,
 ): Promise<ApplyDialogueChoiceResult> {
   const { dialogue, playerId, gameId, revisionId, choiceId } = input;
-  const trueFlags = await ports.flags.getTrueFlags(playerId, gameId);
+  // Acquire the progress lock before reading flags so serialized concurrent choices see committed flags.
   const existingProgress = await ports.progress.get(playerId, gameId, dialogue.slug, { forUpdate: true });
+  const trueFlags = await ports.flags.getTrueFlags(playerId, gameId);
   const sameRevision = existingProgress !== undefined && existingProgress.revisionId === revisionId;
   const previousNodeId = sameRevision ? existingProgress.currentNodeId : dialogue.start_node_id;
 

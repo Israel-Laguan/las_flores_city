@@ -122,9 +122,9 @@ export class InMemoryDialogueProgressRepository implements DialogueProgressRepos
       dialogueSlug: input.dialogueSlug,
       currentNodeId: input.currentNodeId,
       revisionId: input.revisionId,
-      state: { ...(input.state ?? {}) },
-      stats: { ...(input.stats ?? {}) },
-      storyBeat: input.storyBeat ?? null,
+      state: { ...input.state },
+      stats: { ...input.stats },
+      storyBeat: input.storyBeat,
       updatedAt: new Date(),
     });
   }

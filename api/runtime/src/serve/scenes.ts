@@ -19,7 +19,7 @@ export const createSceneHandler = (deps: {
   games: Pick<GameRepository, 'getGame'>;
   flags: GameFlagRepository;
   threads: Pick<StoryThreadStore, 'listForGame'>;
-  lookup: Pick<RevisionScopedLookup, 'getScene' | 'get'>;
+  lookup: Pick<RevisionScopedLookup, 'getScene'> & Partial<Pick<RevisionScopedLookup, 'getSceneWithId' | 'get'>>;
   resolutions?: ResolutionRepository;
   telemetry?: RuntimeTelemetry;
 }) =>
@@ -32,18 +32,26 @@ export const createSceneHandler = (deps: {
     if (!revisionId) return fail(400, 'missing X-Revision-Id header');
     if ((await deps.games.getGame(req.playerId, gameId)) === undefined) return fail(404, 'game not found');
     try {
-      const { scene } = await deps.lookup.getScene(revisionId, slug);
+      let scene: Awaited<ReturnType<RevisionScopedLookup['getScene']>>['scene'];
+      let artifactId: string | undefined;
+      if (deps.lookup.getSceneWithId) {
+        const withId = await deps.lookup.getSceneWithId(revisionId, slug);
+        scene = withId.payload.scene;
+        artifactId = withId.artifactId;
+      } else {
+        scene = (await deps.lookup.getScene(revisionId, slug)).scene;
+      }
       let resolved = await resolvePlayerScene(scene, req.playerId, flagsForGame(deps.flags, gameId));
       let pinnedCast = extractPinnedCast(resolved.scene);
       if (deps.resolutions) {
         const candidateCast = pinnedCast;
+        const resolvedArtifactId = artifactId ?? (await deps.lookup.get!(revisionId, 'scene', slug)).artifact.artifact_id;
         if (deps.resolutions.pinIfUnpinned) {
-          const rec = await deps.lookup.get(revisionId, 'scene', slug);
           const committed = await deps.resolutions.pinIfUnpinned({
             playerId: req.playerId,
             gameId,
             sceneSlug: slug,
-            artifactId: rec.artifact.artifact_id,
+            artifactId: resolvedArtifactId,
             revisionId,
             pinnedCast: candidateCast,
           });
@@ -55,12 +63,11 @@ export const createSceneHandler = (deps: {
             pinnedCast = existing.pinnedCast;
             resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
           } else {
-            const rec = await deps.lookup.get(revisionId, 'scene', slug);
             await deps.resolutions.upsert({
               playerId: req.playerId,
               gameId,
               sceneSlug: slug,
-              artifactId: rec.artifact.artifact_id,
+              artifactId: resolvedArtifactId,
               revisionId,
               pinnedCast,
             });

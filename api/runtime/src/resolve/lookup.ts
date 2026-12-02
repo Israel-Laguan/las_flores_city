@@ -98,6 +98,12 @@ export class RevisionScopedLookup {
     return this.parse(revisionId, 'scene', slug, () => sceneArtifactPayloadFromJSON(JSON.parse(rec.payload)), InvalidSceneArtifactError);
   }
 
+  async getSceneWithId(revisionId: RevisionId, slug: string): Promise<{ artifactId: string; payload: SceneArtifactPayload }> {
+    const rec = await this.get(revisionId, 'scene', slug);
+    const payload = this.parse(revisionId, 'scene', slug, () => sceneArtifactPayloadFromJSON(JSON.parse(rec.payload)), InvalidSceneArtifactError);
+    return { artifactId: rec.artifact.artifact_id, payload };
+  }
+
   async getDialogue(revisionId: RevisionId, slug: string): Promise<DialogueArtifactPayload> {
     const rec = await this.get(revisionId, 'dialogue', slug);
     return this.parse(revisionId, 'dialogue', slug, () => dialogueArtifactFromBytes(rec.payload), InvalidDialogueArtifactError);

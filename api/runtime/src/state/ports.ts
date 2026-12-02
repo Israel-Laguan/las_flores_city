@@ -79,11 +79,7 @@ export interface DialogueProgress {
   updatedAt: Date;
 }
 
-export type DialogueProgressInput = Omit<DialogueProgress, 'updatedAt' | 'state' | 'stats' | 'storyBeat'> & {
-  state?: Record<string, string>;
-  stats?: Record<string, number>;
-  storyBeat?: string | null;
-};
+export type DialogueProgressInput = Omit<DialogueProgress, 'updatedAt'>;
 
 export interface DialogueProgressRepository {
   get(playerId: string, gameId: string, dialogueSlug: string, opts?: { forUpdate?: boolean }): Promise<DialogueProgress | undefined>;
