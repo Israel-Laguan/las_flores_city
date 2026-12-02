@@ -141,7 +141,7 @@ Data persists because it's mounted to `~/las_flores_minio_data`
 ### Scenario 2: Accidental Container Removal
 ```bash
 # Recreate container (data is safe in ~/las_flores_minio_data)
-MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin ./scripts/setup-persistent-minio.sh
+MINIO_ROOT_USER=<your_username> MINIO_ROOT_PASSWORD=<your_strong_password> ./scripts/setup-persistent-minio.sh
 ```
 
 ### Scenario 3: Data Corruption or Loss
@@ -183,9 +183,7 @@ mc cp /path/to/las_flores_city/content/characters/joe/assets/character_portrait.
 # content/characters/joe/char_joe.yaml
 asset_paths:
   portrait: character_portrait.png
-
-# 4. (Optional) Remove local copy if not needed
-# rm /path/to/las_flores_city/content/characters/joe/assets/character_portrait.png
+# Keep the local file in assets/ as staging; AssetPublishService uploads it and populates portrait_urls[].
 ```
 
 ## Maintenance
@@ -353,42 +351,41 @@ To use these assets in the admin UI and create variations, you need to:
    - This imports only the drafts for that specific asset
 
 5. **View imported assets**:
-   - After import, you'll see the base proposals in Step 1
-   - Each base will have its variants listed in Step 2
+   - After import, you'll see the imported base proposals in Step 1 (`asset_bases`); `asset_variants` are not created by the importer itself
 
 6. **Create variations**:
    - Approve a base by clicking "Approve"
-   - Then use "Generate Variant" or "Generate All Variants" to create i2i (image-to-image) variations
+   - Then use "Generate Variant" or "Generate All Variants" in Step 2 to create i2i (image-to-image) `asset_variants`
 
 ### Method 2: Using API Directly
 
 Import routes run on the authenticated **intake-worker** at port `3001` (obtain an admin JWT token first via `/auth/login`).
 
-#### Import all drafts:
-```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?all=true"
-```
+> **Note:** `collectDraftsFolders` scans only the top-level `PROMPT_ROOT` when `?all=true` is used. For nested `content/<type>/<slug>/` folders, pass `?prompt_rel=<type>/<slug>/<slug>` per entity.
 
-#### Import specific asset:
+#### Import drafts for a specific entity:
 ```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=isometric-map/assets/tile_street"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=characters/joe/joe"
 ```
 
 #### Import single image as base:
+Stage the file inside that prompt's `drafts/` directory first, then pass its filename/path relative to `drafts/`:
 ```bash
 curl -X POST "http://localhost:3001/assets/import-base" \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"prompt_rel": "custom/my_asset", "file_path": "/path/to/image.png"}'
+  -d '{"prompt_rel": "custom/my_asset", "file_path": "image.png"}'
 ```
 
 ## API Endpoints
 
+> **Legacy Route Note:** `/assets/import-drafts` is currently implemented as a `GET` handler even though it writes to MinIO and Postgres; treat it as a mutating operation.
+
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/assets/import-drafts?all=true` | Import all drafts from filesystem |
+| GET | `/assets/import-drafts?all=true` | Import drafts from top-level `PROMPT_ROOT` |
 | GET | `/assets/import-drafts?prompt_rel=...` | Import drafts for specific asset |
-| POST | `/assets/import-base` | Import single image as base |
+| POST | `/assets/import-base` | Import single image from `drafts/` as base |
 | DELETE | `/assets/imported-drafts?all=true` | Delete all imported drafts |
 | DELETE | `/assets/imported-drafts?prompt_rel=...` | Delete imported drafts for asset |
 
@@ -396,11 +393,11 @@ curl -X POST "http://localhost:3001/assets/import-base" \
 
 ### 1. Import existing drafts
 ```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?all=true"
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "http://localhost:3001/assets/import-drafts?prompt_rel=characters/joe/joe"
 ```
 
 ### 2. View in admin UI
-- Go to http://localhost:3001/assets
+- Go to http://localhost:3002/assets
 - Select an asset category (e.g., "🗺️ Isometric Map")
 - Click on an asset (e.g., "tile_street")
 - You should see 3 bases (base, night_variant, wet_rainy_variant) already imported
@@ -512,14 +509,14 @@ s3://las-flores/phone/app_mapa.png
 - Check PostgreSQL connection
 
 ### 404 on import endpoints
-- Make sure you're using the correct server URL (http://localhost:3000)
+- Make sure you're using the intake-worker URL (http://localhost:3001) and passing an admin `Authorization: Bearer` token
 
 ### "Asset file not found" warnings during `schema:migrate` / `validate`
 - Entity `assets/` folders and `*.png` binaries are **gitignored** (see `.gitignore`: `*.png` and `content/**/assets/`). They are local-only working files and are published to MinIO/CDN out of band, never committed to git.
 - Because of this, CI (GitHub Actions) checks out the repo **without** any `__default.png` files. The `lorePathValidation` step logs a `Asset file not found: <slug>__default.png` **warning** for every location/character/etc., but this is non-fatal: `migrateContent` only fails on `filesFailed`/`errors` (not warnings), and `validateContent` only fails on `severity: 'error'` errors.
 - These warnings are therefore **expected in CI and should be ignored there**. They disappear locally once you generate the image and place it at `content/<type>/<slug>/assets/<slug>__default.png` (matching the YAML `asset_paths.image`). Do **not** force-add binaries to git to silence them — that contradicts the `.gitignore` policy.
 - If you need a fully clean local run, generate the missing assets locally; the warning is a local-authoring signal, not a CI gate.
-- Check that the assets-import route is mounted in server/src/index.ts
+- Check that `assetsImportRouter` is mounted in `server/src/routes/intakeRoutes.ts`
 
 ### Slow import
 - Importing 145 images can take a few minutes
@@ -552,9 +549,9 @@ See `content/README.md` for the current per-folder layout and asset selection mo
 1. **server/src/routes/assets-import.ts** (NEW)
    - New route file with import endpoints
 
-2. **server/src/index.ts** (MODIFIED)
-   - Added import for assetsImportRouter
-   - Mounted at /assets
+2. **server/src/routes/intakeRoutes.ts** (MODIFIED)
+   - Added import for `assetsImportRouter`
+   - Mounted at `/assets` on the intake-worker
 
 3. **admin/src/app/assets/page.tsx** (MODIFIED)
    - Added "Import All Local Drafts" button in catalog view

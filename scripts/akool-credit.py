@@ -2,7 +2,7 @@
 """Check AKOOL credit balance via akool-cli in a clean environment.
 
 The project .env sets AKOOL_CLIENT_ID / AKOOL_API_KEY which confuses the CLI
-(it reads different names), so run it with a clean env per docs/tutorials/akool-image-cli.md.
+(it reads different names), so run it with a clean env per docs/authoring/AKOOL_IMAGE_CLI.md.
 Never prints secrets. Usage: python3 scripts/akool-credit.py
 """
 import os

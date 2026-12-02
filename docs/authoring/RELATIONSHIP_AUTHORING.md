@@ -11,7 +11,7 @@ relationships. Dialogue uses `required_relationship`, `hidden_if_relationship`,
 and `effects.relationship_effect`; persisted relationship state lives in
 `user_relationships`.
 
-## Authoring Rules
+### Authoring Rules
 
 - Keep relationship gates and effects in the canonical relationship contract.
 - Add `state_set: { last_<slug>_encounter_at: NOW }` beside every relationship effect.
@@ -21,19 +21,19 @@ and `effects.relationship_effect`; persisted relationship state lives in
 - Use `neutral_default: true` only when a first-contact choice must remain visible
   without an existing relationship row.
 
-## Completed Rollout
+### Completed Rollout
 
 The converted arcs are covered by `server/tests/integration/arcBatchGates.test.ts`,
 with character-specific backfill migrations under
 `server/src/database/migrations/`. The rollout is complete; future changes should
-follow the authoring rules above and the checklist in Part 2 below.
+follow the authoring rules above and the structural beat/threshold checklist in Part 2 below (using `user_relationships` gates and effects rather than legacy `<slug>_*` stat keys).
 
-## Future Work
+### Future Work
 
 - Extend relationship-aware date and intimacy mechanics without bypassing the
   canonical contract.
-- Add new relationship arcs through the reusable checklist in
-  Part 2 below.
+- Add new relationship arcs through the beat-sheet and threshold design checklist in
+  Part 2 below, wired to `user_relationships` (`required_relationship`, `hidden_if_relationship`, `effects.relationship_effect`).
 - Re-run the audit when new dialogue content introduces relationship stats or gates.
 - Keep backfill migrations idempotent and scoped to the affected character.
 
@@ -41,7 +41,9 @@ follow the authoring rules above and the checklist in Part 2 below.
 
 ## Part 2 — Relationship Template
 
-Part 2 provides a reusable template for implementing the canonical relationship contract (see Part 1). Follow this template when designing new NPC relationships.
+Part 2 provides a reusable beat-sheet, dimension, and threshold template for designing new NPC relationships.
+
+> **Storage Note (Legacy vs. Canonical):** The `<slug>_trust` / `<slug>_act` naming convention below reflects the **legacy** dialogue-state store. For all new or updated arcs, persist relationship state in `user_relationships` via the canonical contract in Part 1 (`required_relationship`, `hidden_if_relationship`, `effects.relationship_effect`).
 
 ## Naming Convention
 

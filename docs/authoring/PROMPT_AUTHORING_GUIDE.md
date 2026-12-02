@@ -15,7 +15,7 @@ Conventions for where `.prompt.md` files live and how they are named across
 
 ## Primary prompt file
 
-Every entity folder has one primary asset prompt file:
+Asset-bearing content folders have one primary asset prompt file:
 
 ```text
 content/<type>/<slug>/<slug>.prompt.md
@@ -171,7 +171,7 @@ blurry, low quality, ethnicity exclusions, …> (<200 chars)
 ## Expression Variants
 <!-- Variants are staged as `assets/<slug>__<tag>.png` and wired into
      `portrait_urls[]` (characters) / `background_urls[]` (scenes) with an
-     `expression` tag — see docs/ASSET_EXPRESSION_VOCABULARY.md. -->
+     `expression` tag — see docs/authoring/ASSET_EXPRESSION_VOCABULARY.md. -->
 
 - **`__default.png`**: Use the base portrait as reference. <…, neutral resting
   expression, looking at the camera, 3/4 take…> Keep the same art style as
@@ -214,7 +214,7 @@ Expression variants are **not** moved to frontmatter. They remain in the
 2. They are managed via `portrait_urls[]` with `expression` tags in the entity YAML.
 3. Each variant is a full usable prompt, not a single metadata value.
 
-See `docs/ASSET_EXPRESSION_VOCABULARY.md` for the expression vocabulary and
+See `docs/authoring/ASSET_EXPRESSION_VOCABULARY.md` for the expression vocabulary and
 file-naming convention (`assets/<slug>__<tag>.png`).
 
 ---
@@ -258,7 +258,7 @@ Any failed box is a **hard block**. Fix and re-check before proceeding.
   Variant block. Names may appear only in frontmatter `name:`, the document
   title, and the `## Variations` list (for human readability).
 - `__default` is **always first and required**. Additional expressions are
-  chosen from the core vocabulary in `docs/ASSET_EXPRESSION_VOCABULARY.md`.
+  chosen from the core vocabulary in `docs/authoring/ASSET_EXPRESSION_VOCABULARY.md`.
 - `source:` MUST be `content/characters/<slug>/<slug>.md`. The legacy
   `docs/lore/figures/<slug>/<slug>.md` path is deprecated and must not be used.
 - Every Expression Variant is a **usable prompt**. It MUST start with
@@ -417,7 +417,7 @@ Any failed box is a **hard block**. Fix and re-check before proceeding.
 
 ## Reference: Core Expression Vocabulary
 
-From `docs/ASSET_EXPRESSION_VOCABULARY.md`. Characters need not use all — choose
+From `docs/authoring/ASSET_EXPRESSION_VOCABULARY.md`. Characters need not use all — choose
 per character from role and lore context.
 
 | Tag | Meaning |
@@ -585,7 +585,7 @@ name: Character Name
 type: portrait
 size: 1024x1024
 source: content/characters/<slug>/<slug>.md
-target: `portrait_urls[].url` in `content/characters/char_<slug>.yaml`
+target: `portrait_urls[].url` in `content/characters/<slug>/char_<slug>.yaml`
 consumer: portrait
 ---
 ```
@@ -671,6 +671,6 @@ Before generating any character assets, verify:
 ## 📚 Related Documentation
 
 - [ASSET_EXPRESSION_VOCABULARY.md](ASSET_EXPRESSION_VOCABULARY.md) - Expression tag conventions
-- [PROMPT_AUTHORING_SPEC.md](#part-2--character-portrait-prompt-authoring-spec-v2) - Canonical character prompt authoring spec (template, static map, AI contract, quality gate)
+- [PROMPT_AUTHORING_GUIDE.md](#part-2--character-portrait-prompt-authoring-spec-v2) - Canonical character prompt authoring spec (template, static map, AI contract, quality gate)
 - [content/characters/adeyemi_ogunbiyi/adeyemi_ogunbiyi.prompt.md](../../content/characters/adeyemi_ogunbiyi/adeyemi_ogunbiyi.prompt.md) - Reference implementation
 - [content/characters/aisha_al_sayed/aisha_al_sayed.prompt.md](../../content/characters/aisha_al_sayed/aisha_al_sayed.prompt.md) - Reference implementation

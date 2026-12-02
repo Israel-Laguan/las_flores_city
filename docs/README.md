@@ -60,4 +60,4 @@ Central index for project architecture, content authoring, game design, and oper
 | [#171](https://github.com/Israel-Laguan/las_flores_city/issues/171) | `SC-M6`: Activity, Look/Asset model & legacy DB retirement |
 | [#172](https://github.com/Israel-Laguan/las_flores_city/issues/172) | RFC: Dialogue caching & character casting |
 
-> **Temporarily Deferred (in place):** `docs/CHARACTER_REGEN_QUEUE.md` (active asset generation) and `docs/milestones/` (pending M52/M54 spike).
+> **Temporarily Deferred (in place):** `docs/CHARACTER_REGEN_QUEUE.md` (active asset generation) and `docs/milestones/` (proposed M52–M54 milestones).

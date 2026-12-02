@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,15 +59,16 @@ def read_prompt(slug):
     if not os.path.exists(pf):
         sys.exit(f"missing {pf}")
     text = open(pf).read()
-    # The canonical prompt is the text under the "## Prompt" heading (not "## Prompt (Draft)").
-    m = re.search(r"^## Prompt\s*\n+(.+?)\n", text, re.M)
+    # The canonical prompt is the text under "## Prompt" up to the next "##" heading.
+    m = re.search(r"^## Prompt\s*\n+(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         sys.exit(f"no '## Prompt' section in {pf}")
-    prompt = m.group(1).strip()
+    prompt = " ".join(line.strip() for line in m.group(1).strip().splitlines() if line.strip())
     neg = ""
-    n = re.search(r"## Negative Prompt\s*\n+(.+?)\n", text, re.S)
+    n = re.search(r"^## Negative Prompt\s*\n+(.*?)(?=^## |\Z)", text, re.M | re.S)
     if n:
-        neg = re.sub(r"^--no\s*", "", n.group(1).strip())
+        neg_raw = " ".join(line.strip() for line in n.group(1).strip().splitlines() if line.strip())
+        neg = re.sub(r"^--no\s*", "", neg_raw)
     return prompt, neg
 
 
@@ -77,8 +79,15 @@ def api_post(path, body, key):
         headers={"x-api-key": key, "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        return json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            return {"error": f"HTTP {e.code}", "body": raw[:300]}
 
 
 def api_get(path, key):
@@ -93,8 +102,15 @@ def download(url, dest):
     tmp = dest + ".jpg"
     with open(tmp, "wb") as fh:
         fh.write(data)
-    from PIL import Image
-    Image.open(tmp).save(dest)
+    try:
+        from PIL import Image
+        Image.open(tmp).save(dest)
+    except ImportError:
+        import subprocess
+        try:
+            subprocess.run(["convert", tmp, dest], check=True)
+        except (FileNotFoundError, subprocess.CalledProcessError) as err:
+            sys.exit(f"saved {tmp} (URL: {url}), but PNG conversion failed — install Pillow or ImageMagick: {err}")
     os.remove(tmp)
 
 
@@ -103,6 +119,8 @@ def main():
     if not pos:
         sys.exit("usage: akool-text2image.py <slug> [--scale 3:4] [--resolution 1080p] [--force] [--dry-run]")
     slug = pos[0]
+    if not re.fullmatch(r"[a-z0-9_]+", slug):
+        sys.exit(f"invalid slug {slug!r}: must match ^[a-z0-9_]+$")
     load_env()
     key = os.environ.get("AKOOL_API_KEY")
     if not key:
@@ -148,7 +166,11 @@ def main():
     image_url = None
     for _ in range(60):
         time.sleep(5)
-        info = api_get(f"/v3/content/image/infobymodelid?image_model_id={jid}", key)
+        try:
+            info = api_get(f"/v3/content/image/infobymodelid?image_model_id={jid}", key)
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as err:
+            print(f"transient poll error for job {jid}: {err}", file=sys.stderr)
+            continue
         d = info.get("data") or {}
         status = d.get("image_status")
         if status == 3:

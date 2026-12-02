@@ -171,7 +171,7 @@ Retirement verification consists of:
 
 - Full server build and relevant unit/integration tests.
 - `npm run validate:content`.
-- Content URL coverage probe with zero unreachable rows.
+- `npm run probe:content-urls --workspace=server` reports zero unreachable rows.
 - In-container health checks for both game and intake workers.
 - Repository search confirming no live imports of retired services, routes, or methods.
 

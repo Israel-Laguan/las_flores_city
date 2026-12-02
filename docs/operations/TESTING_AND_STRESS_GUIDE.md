@@ -186,12 +186,12 @@ If a `server/` unit run reports spurious Babel/TypeScript syntax errors across m
 cd server && npx --no-install jest tests/unit tests/smoke --no-cache --forceExit
 ```
 
-For `api/` workspaces:
+For `api/` workspaces (which use separate Jest configs without `/tmp/jest_rs`; pass `-- --no-cache` if needed):
 
 ```bash
-npm test --workspace=api/contracts
-npm test --workspace=api/planning
-npm test --workspace=api/runtime
+npm test --workspace=api/contracts -- --no-cache
+npm test --workspace=api/planning -- --no-cache
+npm test --workspace=api/runtime -- --no-cache
 ```
 
 ## Related Docs
@@ -273,8 +273,10 @@ runs 200-300ms slower due to container networking and file system overhead.
 
 ## What the Test Validates
 
+The script (`server/tests/load/breakthrough_rush.js`) targets:
+
 1. **Authentication throughput** — 500 concurrent logins via `/auth/login`
-2. **Cache-heavy reads** — `/player/state` fetches from Redis
+2. **Cache-heavy reads** — `/player/state` fetches from Redis *(note: `/auth/login` now sets an `HttpOnly` session cookie instead of returning a `token` field in JSON, so `breakthrough_rush.js` currently short-circuits after login until updated to use cookies)*
 3. **Dialogue resolution under load** — `/dialogue/start` triggers tree resolution via `DialogueResolver`
 4. **OLTP write + telemetry** — `/dialogue/choose` writes state and fire-and-forgets OLAP
 
@@ -312,6 +314,6 @@ If PostgreSQL errors on "too many connections":
 - Consider reducing VU count or adding PgBouncer
 
 ### High Latency (>150ms P95)
-- Check if Redis cache is populated (run `npm run migrate` if needed)
+- Check if Redis cache is populated; a cold cache refills on the next request
 - Monitor OLAP telemetry background load
 - Consider reducing time_blocks spent per user
