@@ -231,14 +231,14 @@ describe('@las-flores/db baseline (#164)', () => {
     await new PgCommitmentRepository(q).add({ gameId: g, commitmentId: 'dinner', characterId: 'ana', deadlineDay: 2, sceneId: null, onMissEffects: [] });
     const ports = pgWorldPorts(q);
 
-    const r = await advanceTime(ports, g, 24 * 2);
+    const r = await advanceTime(ports, g, 48 * 2);
     expect(r).toMatchObject({ clock: { day: 3, timeBlocks: 0 }, missedCommitments: ['dinner'] });
     expect(await ports.clock.get(g)).toEqual({ day: 3, timeBlocks: 0 });
     const ana = await new PgRelationshipRepository(q).get(g, 'ana');
     expect(ana).toMatchObject({ trust: 6, familiarity: 3, tension: 12, lastDecayDay: 3 });
     expect((await new PgInboxRepository(q).listUnread(g)).map((e) => e.eventType)).toEqual(['commitment_missed']);
 
-    await advanceTime(ports, g, 24 * 0 + 1); // same day: nothing re-applies
+    await advanceTime(ports, g, 1); // same day: nothing re-applies
     expect(await new PgRelationshipRepository(q).get(g, 'ana')).toEqual(ana);
   });
 });

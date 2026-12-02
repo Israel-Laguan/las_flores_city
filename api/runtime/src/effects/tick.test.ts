@@ -19,7 +19,7 @@ describe('World Tick', () => {
     await w.commitments.add({ gameId: G, commitmentId: 'k', characterId: 'c', deadlineDay: 2, sceneId: null, status: 'PENDING', onMissEffects: [] });
     await w.threads.put({ gameId: G, threadId: 't', state: 'ACTIVE', clock: 45, canInterrupt: true, metadata: { progress: { type: 'time', rate: 10 } }, updatedDay: 1 });
 
-    const r = await advanceTime(w, G, 24 * 2); // day 1 -> 3
+    const r = await advanceTime(w, G, 48 * 2); // day 1 -> 3
     expect(r.clock).toEqual({ day: 3, timeBlocks: 0 });
     expect(r.missedCommitments).toEqual(['k']);
     const [c] = await w.relationships.listForGame(G);
@@ -33,8 +33,8 @@ describe('World Tick', () => {
     const w = inMemoryWorld();
     await w.relationships.put(rel);
     await w.commitments.add({ gameId: G, commitmentId: 'k', characterId: 'c', deadlineDay: 2, sceneId: null, status: 'PENDING', onMissEffects: [] });
-    expect((await advanceTime(w, G, 24)).missedCommitments).toEqual([]);
-    await advanceTime(w, G, 24); // day 3 -> missed
+    expect((await advanceTime(w, G, 48)).missedCommitments).toEqual([]);
+    await advanceTime(w, G, 48); // day 3 -> missed
     const once = await w.inbox.listUnread(G);
     await advanceTime(w, G, 1);
     expect(await w.inbox.listUnread(G)).toEqual(once);

@@ -7,8 +7,9 @@ import { decayRelationship } from './decay.js';
 import { threadEvents } from './inbox.js';
 import type { NewInboxEvent, WorldClock, WorldPorts } from './ports.js';
 
-// shortcut: no existing time-block-per-day constant found in the repo; make it a tick option, default 24.
-export const DEFAULT_BLOCKS_PER_DAY = 24;
+// Matches the legacy clock (client/src/utils/time.ts: a 24h cycle is 48 blocks of 30 min). NOTE: here `timeBlocks` is
+// ELAPSED blocks in the current day; legacy player_states.time_blocks is REMAINING (elapsed = 48 - remaining).
+export const DEFAULT_BLOCKS_PER_DAY = 48;
 
 export interface TickOptions { blocksPerDay?: number }
 export interface TickResult { clock: WorldClock; daysAdvanced: number; missedCommitments: string[]; events: NewInboxEvent[] }

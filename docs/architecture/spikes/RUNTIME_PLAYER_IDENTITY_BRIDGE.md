@@ -1,0 +1,26 @@
+# Spike: runtime player identity bridge (follow-up to #165 / #169 SC-510)
+
+**Status:** proposed, not started. Time-box: 1 day. Output: a decision + a 1-page ADR, then a small implementation PR.
+
+## Problem
+The `/runtime/*` mount (`server/src/routes/runtimeRoutes.ts`) passes `req.userId` from the legacy `authMiddleware` as `playerId`.
+`runtime.games.player_id` references `identity.players(player_id)` (`db/migrations/oltp/004_identity.sql`), and nothing in `server/` creates or reads `identity.players`.
+A legacy `users.id` therefore violates the FK on `POST /runtime/games`. Until this is solved the mount is **off by default** (`RUNTIME_HTTP_ENABLED=true` to enable).
+
+## Questions to answer
+1. Is passkey auth (`identity.passkeys`) landing soon enough that a bridge would be throwaway?
+2. If a bridge is needed: which of these?
+   - **A. Mapping table** `identity.legacy_user_map(user_id, player_id)`; lazily mint a player (handle `u_<short id>`, matches `^[a-z0-9_-]{3,24}$`) on first runtime call. Explicit, reversible; needs a migration and a `runtime` INSERT grant.
+   - **B. Deterministic UUID v5** of `users.id`, inserted into `identity.players` on first use. No new table; the derivation is permanent and invisible in the schema.
+   - **C. Issue a new JWT** whose subject is the `player_id` (the runtime API gets its own auth middleware). Cleanest long term; largest change.
+3. Does the handle PII rule (`schemaGuard`) allow a handle derived from a legacy user at all? (Must not embed email/username.)
+
+## Recommendation to test in the spike
+Option A behind a small `resolvePlayerId(userId)` port in `server/`, so C can replace it later without touching `api/runtime` handlers (they only see an opaque `playerId`).
+
+## Other follow-ups found during #165/#169
+- **Clock mapping:** tick `timeBlocks` is *elapsed* in the day (0..47); legacy `player_states.time_blocks` is *remaining* (48 = 08:00). Decide the single source of truth before any caller bridges the two (`elapsed = 48 - remaining`).
+- **Tick callers:** `advanceTime` / `sleep` have no HTTP or event caller yet. Decide which endpoint/event drives them and run each tick inside `withOLTPTransaction` using `pgWorldPorts((t, p) => client.query(t, p))`.
+- **Thread owner:** `runtime.story_threads` has no character column; inbox events fall back to `metadata.characterId`, then the thread id. Add a column or standardise the metadata key.
+- **dailyVibe decay:** legacy decayed a numeric vibe; the new column is a label. Define the label ladder or drop it.
+- **Integration coverage:** the Pg tick test lives in `server/tests/integration/db-baseline.test.ts`; it has not been run against a real DB yet.

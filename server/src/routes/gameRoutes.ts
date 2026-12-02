@@ -50,7 +50,9 @@ export function registerGameRoutes(app: express.Express, opts?: { skipShared?: b
     app.use('/auth', authRouter);
   }
 
-  app.use('/runtime', createRuntimeRouter());
+  // Off by default: authMiddleware yields a legacy users.id, but runtime.games.player_id is an identity.players id
+  // (see docs/architecture/spikes/RUNTIME_PLAYER_IDENTITY_BRIDGE.md). Enable only where those ids line up.
+  if (process.env.RUNTIME_HTTP_ENABLED === 'true') app.use('/runtime', createRuntimeRouter());
   app.use('/player', playerRouter);
   app.use('/location', locationRouter);
   app.use('/dialogue', dialogueRouter);
