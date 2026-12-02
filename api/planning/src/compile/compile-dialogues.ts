@@ -24,7 +24,7 @@ export const DIALOGUE_COMPILE_ISSUE_CODES = {
 
 export interface CompileDialoguesDeps {
   dialogues: DialogueRepository;
-  content?: Pick<ContentLookup, 'characters'>;
+  content: Pick<ContentLookup, 'characters'>;
   now?: () => Date;
 }
 
@@ -95,20 +95,18 @@ export async function compileDialogues(
     };
   }
 
-  if (deps.content) {
-    const speakerSlugs = [...new Set(pending.flatMap((p) => p.speakers.map((s) => s.slug)))].sort();
-    const known = speakerSlugs.length > 0 ? await deps.content.characters(speakerSlugs) : new Set<string>();
-    for (const p of pending) {
-      for (const s of p.speakers) {
-        if (!known.has(s.slug)) {
-          p.issues.push(
-            err(
-              DIALOGUE_COMPILE_ISSUE_CODES.COMPILE_DIALOGUE_SPEAKER_MISSING,
-              s.path,
-              `speaker character '${s.slug}' does not exist`,
-            ),
-          );
-        }
+  const speakerSlugs = [...new Set(pending.flatMap((p) => p.speakers.map((s) => s.slug)))].sort();
+  const known = speakerSlugs.length > 0 ? await deps.content.characters(speakerSlugs) : new Set<string>();
+  for (const p of pending) {
+    for (const s of p.speakers) {
+      if (!known.has(s.slug)) {
+        p.issues.push(
+          err(
+            DIALOGUE_COMPILE_ISSUE_CODES.COMPILE_DIALOGUE_SPEAKER_MISSING,
+            s.path,
+            `speaker character '${s.slug}' does not exist`,
+          ),
+        );
       }
     }
   }

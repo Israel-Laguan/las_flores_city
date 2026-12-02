@@ -27,6 +27,9 @@ const CHOICE_STATUS: Record<DialogueChoiceError['code'], number> = {
   choice_not_on_node: 400,
   choice_condition_unmet: 409,
   target_node_not_found: 500,
+  target_condition_unmet: 409,
+  cursor_mismatch: 409,
+  world_ports_required: 500,
 };
 
 export const createDialogueHandler = (deps: {
@@ -49,7 +52,7 @@ export const createDialogueHandler = (deps: {
       const { dialogue } = await deps.lookup.getDialogue(revisionId, slug);
       const trueFlags = await deps.flags.getTrueFlags(req.playerId, gameId);
       const progress = await deps.progress.get(req.playerId, gameId, slug);
-      const currentNodeId = progress?.currentNodeId ?? dialogue.start_node_id;
+      const currentNodeId = progress && progress.revisionId === revisionId ? progress.currentNodeId : dialogue.start_node_id;
       const currentNode = dialogue.nodes[currentNodeId];
       if (!currentNode) return fail(500, 'current_node_missing');
       const availableChoices = getAvailableChoices(dialogue, currentNodeId, trueFlags);

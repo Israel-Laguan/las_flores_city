@@ -61,6 +61,12 @@ export async function runServingBenchmark(
 ): Promise<ServingBenchmarkResult> {
   const warmup = options.warmup ?? 3;
   const iterations = options.iterations ?? 30;
+  if (!Number.isSafeInteger(warmup) || warmup < 0) {
+    throw new RangeError(`warmup must be a non-negative safe integer, got ${warmup}`);
+  }
+  if (!Number.isSafeInteger(iterations) || iterations < 1) {
+    throw new RangeError(`iterations must be a positive safe integer, got ${iterations}`);
+  }
   const revId = '11111111-1111-4111-8111-111111111111';
 
   const scene = {

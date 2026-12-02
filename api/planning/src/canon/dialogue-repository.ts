@@ -122,7 +122,8 @@ export class InMemoryDialogueRepository implements DialogueRepository {
     const existing = this.rows.get(slug);
     if (!existing) return { success: false, error: `Dialogue '${slug}' not found` };
     if (existing.retiredAt !== null) return { success: false, error: `Dialogue '${slug}' is already retired` };
-    this.rows.set(slug, { ...existing, retiredAt: new Date().toISOString() });
+    const now = new Date().toISOString();
+    this.rows.set(slug, { ...existing, retiredAt: now, updatedAt: now });
     return { success: true, retiredSlug: slug };
   }
 }

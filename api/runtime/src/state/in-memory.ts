@@ -73,6 +73,23 @@ export class InMemoryResolutionRepository implements ResolutionRepository {
     });
   }
 
+  async pinIfUnpinned(input: GameResolutionInput): Promise<GameResolution> {
+    if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
+      throw new GameNotFoundError(input.playerId, input.gameId);
+    }
+    const existing = this.rows.get(key(input.playerId, input.gameId));
+    if (existing && existing.sceneSlug === input.sceneSlug && existing.revisionId === input.revisionId) {
+      return { ...existing, pinnedCast: { ...existing.pinnedCast } };
+    }
+    const row: GameResolution = {
+      ...input,
+      pinnedCast: { ...(input.pinnedCast ?? {}) },
+      resolvedAt: new Date(),
+    };
+    this.rows.set(key(input.playerId, input.gameId), row);
+    return { ...row, pinnedCast: { ...row.pinnedCast } };
+  }
+
   async get(playerId: string, gameId: string): Promise<GameResolution | undefined> {
     const row = this.rows.get(key(playerId, gameId));
     return row === undefined ? undefined : { ...row, pinnedCast: { ...row.pinnedCast } };
@@ -90,7 +107,9 @@ export class InMemoryDialogueProgressRepository implements DialogueProgressRepos
 
   async get(playerId: string, gameId: string, dialogueSlug: string): Promise<DialogueProgress | undefined> {
     const row = this.rows.get(this.dKey(playerId, gameId, dialogueSlug));
-    return row === undefined ? undefined : { ...row };
+    return row === undefined
+      ? undefined
+      : { ...row, state: { ...row.state }, stats: { ...row.stats } };
   }
 
   async upsert(input: DialogueProgressInput): Promise<void> {
@@ -98,7 +117,14 @@ export class InMemoryDialogueProgressRepository implements DialogueProgressRepos
       throw new GameNotFoundError(input.playerId, input.gameId);
     }
     this.rows.set(this.dKey(input.playerId, input.gameId, input.dialogueSlug), {
-      ...input,
+      playerId: input.playerId,
+      gameId: input.gameId,
+      dialogueSlug: input.dialogueSlug,
+      currentNodeId: input.currentNodeId,
+      revisionId: input.revisionId,
+      state: { ...(input.state ?? {}) },
+      stats: { ...(input.stats ?? {}) },
+      storyBeat: input.storyBeat ?? null,
       updatedAt: new Date(),
     });
   }

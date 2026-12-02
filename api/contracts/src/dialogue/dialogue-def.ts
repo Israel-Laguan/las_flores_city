@@ -60,6 +60,7 @@ export const DIALOGUE_ISSUE_CODES = {
   DIALOGUE_SLUG_INVALID: 'DIALOGUE_SLUG_INVALID',
   DIALOGUE_FIELD_MISSING: 'DIALOGUE_FIELD_MISSING',
   DIALOGUE_FIELD_TYPE: 'DIALOGUE_FIELD_TYPE',
+  DIALOGUE_FIELD_UNKNOWN: 'DIALOGUE_FIELD_UNKNOWN',
   DIALOGUE_START_NODE_MISSING: 'DIALOGUE_START_NODE_MISSING',
   DIALOGUE_NODE_INVALID: 'DIALOGUE_NODE_INVALID',
   DIALOGUE_NODE_ID_MISMATCH: 'DIALOGUE_NODE_ID_MISMATCH',
@@ -93,11 +94,25 @@ const issue = (code: DialogueIssueCode, path: string, message: string): Validati
   severity: 'error',
 });
 
+const ROOT_KEYS = new Set(['schema_version', 'slug', 'title', 'start_node_id', 'nodes']);
+const NODE_KEYS = new Set(['id', 'type', 'speaker_id', 'text', 'thought', 'is_end', 'condition', 'choices', 'effects']);
+const CHOICE_KEYS = new Set(['id', 'text', 'next_node_id', 'condition', 'time_block_cost', 'effects']);
+const EFFECTS_KEYS = new Set(['flag_set', 'state_set', 'stat_set', 'story_beat']);
+
+function checkUnknownKeys(obj: Record<string, unknown>, allowed: ReadonlySet<string>, at: string, issues: ValidationIssue[]): void {
+  for (const k of Object.keys(obj)) {
+    if (!allowed.has(k)) {
+      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_UNKNOWN, at ? `${at}.${k}` : k, `unknown field '${k}'`));
+    }
+  }
+}
+
 function validateEffects(raw: unknown, at: string, issues: ValidationIssue[]): void {
   if (!isPlainObject(raw)) {
     issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, at, 'effects must be an object'));
     return;
   }
+  checkUnknownKeys(raw, EFFECTS_KEYS, at, issues);
   if (raw.flag_set !== undefined) {
     if (!isPlainObject(raw.flag_set)) {
       issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.flag_set`, 'flag_set must be an object'));
@@ -145,6 +160,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
     issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_NOT_OBJECT, '', 'dialogue must be an object'));
     return createValidationResult(issues);
   }
+  checkUnknownKeys(value, ROOT_KEYS, '', issues);
 
   if (value.schema_version !== DIALOGUE_SCHEMA_VERSION) {
     issues.push(
@@ -174,7 +190,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
   }
 
   const nodes = value.nodes as Record<string, unknown>;
-  if (typeof value.start_node_id === 'string' && value.start_node_id.length > 0 && !(value.start_node_id in nodes)) {
+  if (typeof value.start_node_id === 'string' && value.start_node_id.length > 0 && !Object.hasOwn(nodes, value.start_node_id)) {
     issues.push(
       issue(
         DIALOGUE_ISSUE_CODES.DIALOGUE_START_NODE_MISSING,
@@ -190,6 +206,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
       issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_NODE_INVALID, at, 'node must be an object'));
       continue;
     }
+    checkUnknownKeys(rawNode, NODE_KEYS, at, issues);
     if (rawNode.id !== key) {
       issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_NODE_ID_MISMATCH, `${at}.id`, `node id '${String(rawNode.id)}' does not match key '${key}'`));
     }
@@ -225,6 +242,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
             issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, cat, 'choice must be an object'));
             return;
           }
+          checkUnknownKeys(rawChoice, CHOICE_KEYS, cat, issues);
           if (typeof rawChoice.id !== 'string' || rawChoice.id.length === 0) {
             issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_MISSING, `${cat}.id`, 'choice id must be a non-empty string'));
           } else if (seenChoiceIds.has(rawChoice.id)) {
@@ -237,7 +255,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
           }
           if (typeof rawChoice.next_node_id !== 'string' || rawChoice.next_node_id.length === 0) {
             issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_MISSING, `${cat}.next_node_id`, 'next_node_id must be a non-empty string'));
-          } else if (!(rawChoice.next_node_id in nodes)) {
+          } else if (!Object.hasOwn(nodes, rawChoice.next_node_id)) {
             issues.push(
               issue(
                 DIALOGUE_ISSUE_CODES.DIALOGUE_CHOICE_TARGET_MISSING,
@@ -305,13 +323,24 @@ function canonicalNode(n: DialogueNodeDef): Record<string, unknown> {
   return out;
 }
 
-/** Canonical JSON representation (keys sorted at every level). */
+function canonicalValue(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonicalValue);
+  if (isPlainObject(v)) {
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(v).sort()) {
+      Object.defineProperty(out, k, { value: canonicalValue(v[k]), enumerable: true, configurable: true, writable: true });
+    }
+    return out;
+  }
+  return v;
+}
+
+/** Canonical JSON representation (deeply key-sorted at every level). */
 export function dialogueDefToJSON(def: DialogueDef): Record<string, unknown> {
-  const sortedNodes = Object.fromEntries(
-    Object.keys(def.nodes)
-      .sort()
-      .map((k) => [k, canonicalNode(def.nodes[k])]),
-  );
+  const sortedNodes: Record<string, unknown> = {};
+  for (const k of Object.keys(def.nodes).sort()) {
+    Object.defineProperty(sortedNodes, k, { value: canonicalValue(canonicalNode(def.nodes[k])), enumerable: true, configurable: true, writable: true });
+  }
   return {
     nodes: sortedNodes,
     schema_version: DIALOGUE_SCHEMA_VERSION,
@@ -355,7 +384,7 @@ export function dialogueDefFromJSON(value: unknown): DialogueDef {
         return c;
       });
     }
-    nodes[key] = node;
+    Object.defineProperty(nodes, key, { value: node, enumerable: true, configurable: true, writable: true });
   }
   return {
     schema_version: DIALOGUE_SCHEMA_VERSION,

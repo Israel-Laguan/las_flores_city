@@ -58,22 +58,34 @@ export type GameResolutionInput = Omit<GameResolution, 'resolvedAt' | 'pinnedCas
 export interface ResolutionRepository {
   /** One row per game: a second write replaces the first. Throws GameNotFoundError for an unknown game. */
   upsert(input: GameResolutionInput): Promise<void>;
+  /**
+   * Atomically returns the existing pin if it already matches `(sceneSlug, revisionId)` or
+   * inserts/updates to `input` and returns the committed row (SC-507).
+   */
+  pinIfUnpinned?(input: GameResolutionInput): Promise<GameResolution>;
   get(playerId: string, gameId: string): Promise<GameResolution | undefined>;
 }
 
-/** Per-dialogue node cursor for a (player, game) under a pinned revision (SC-506). */
+/** Per-dialogue node cursor + durable dialogue state for a (player, game) under a pinned revision (SC-506). */
 export interface DialogueProgress {
   playerId: string;
   gameId: string;
   dialogueSlug: string;
   currentNodeId: string;
   revisionId: string;
+  state: Record<string, string>;
+  stats: Record<string, number>;
+  storyBeat: string | null;
   updatedAt: Date;
 }
 
-export type DialogueProgressInput = Omit<DialogueProgress, 'updatedAt'>;
+export type DialogueProgressInput = Omit<DialogueProgress, 'updatedAt' | 'state' | 'stats' | 'storyBeat'> & {
+  state?: Record<string, string>;
+  stats?: Record<string, number>;
+  storyBeat?: string | null;
+};
 
 export interface DialogueProgressRepository {
-  get(playerId: string, gameId: string, dialogueSlug: string): Promise<DialogueProgress | undefined>;
+  get(playerId: string, gameId: string, dialogueSlug: string, opts?: { forUpdate?: boolean }): Promise<DialogueProgress | undefined>;
   upsert(input: DialogueProgressInput): Promise<void>;
 }

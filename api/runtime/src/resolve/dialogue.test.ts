@@ -105,6 +105,42 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     expect(res.storyBeat).toBe('camila_met');
     expect(res.tickResult?.clock).toEqual({ day: 1, timeBlocks: 2 });
     expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set(['met_camila', 'finished_intro']));
-    expect(await progress.get('p1', gameId, 'camila_intro')).toMatchObject({ currentNodeId: 'n2', revisionId: 'r1' });
+    expect(await progress.get('p1', gameId, 'camila_intro')).toMatchObject({
+      currentNodeId: 'n2',
+      revisionId: 'r1',
+      stats: { trust: 3 },
+      storyBeat: 'camila_met',
+    });
+  });
+
+  test('rejects cursor_mismatch, missing world ports, and unmet target node condition before writes', async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const world = inMemoryWorld();
+    const { gameId } = await games.startGame('p1');
+
+    await expect(
+      applyDialogueChoice({ flags, progress }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' }),
+    ).rejects.toMatchObject({ code: 'world_ports_required' });
+    expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set());
+
+    await applyDialogueChoice({ flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' });
+    await expect(
+      applyDialogueChoice({ flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open', currentNodeId: 'n1' }),
+    ).rejects.toMatchObject({ code: 'cursor_mismatch' });
+
+    const gatedTarget: DialogueDef = {
+      ...sampleDialogue,
+      nodes: {
+        ...sampleDialogue.nodes,
+        n3: { ...sampleDialogue.nodes.n3, condition: flag('impossible', true) },
+      },
+    };
+    expect(isNodeReachable(gatedTarget, 'n1', 'n3', new Set(['has_badge']))).toBe(false);
+    await flags.setFlag('p1', gameId, 'has_badge');
+    await expect(
+      applyDialogueChoice({ flags, progress, world }, { dialogue: gatedTarget, playerId: 'p1', gameId, revisionId: 'r2', choiceId: 'secret' }),
+    ).rejects.toMatchObject({ code: 'target_condition_unmet' });
   });
 });

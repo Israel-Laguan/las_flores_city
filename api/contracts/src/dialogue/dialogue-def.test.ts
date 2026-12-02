@@ -51,6 +51,15 @@ describe('DialogueDef contract (SC-407)', () => {
     const parsed = dialogueDefFromJSON(dialogueDefToJSON(def));
     expect(parsed).toEqual(def);
     expect(extractDialogueFlags(def)).toEqual(['asked_lab', 'lab_unlocked', 'met_camila']);
+
+    const reordered: DialogueDef = {
+      title: def.title,
+      start_node_id: def.start_node_id,
+      slug: def.slug,
+      schema_version: def.schema_version,
+      nodes: { n2: def.nodes.n2, n1: def.nodes.n1 },
+    };
+    expect(JSON.stringify(dialogueDefToJSON(def))).toBe(JSON.stringify(dialogueDefToJSON(reordered)));
   });
 
   test('rejects missing start node, dangling choice target, and duplicate choice ids', () => {
@@ -59,6 +68,13 @@ describe('DialogueDef contract (SC-407)', () => {
     expect(validateDialogueDef(missingStart).issues.map((i) => i.code)).toContain(
       DIALOGUE_ISSUE_CODES.DIALOGUE_START_NODE_MISSING,
     );
+
+    const protoTarget = baseDialogue();
+    protoTarget.start_node_id = 'toString';
+    protoTarget.nodes.n1.choices![0].next_node_id = 'constructor';
+    const protoCodes = validateDialogueDef(protoTarget).issues.map((i) => i.code);
+    expect(protoCodes).toContain(DIALOGUE_ISSUE_CODES.DIALOGUE_START_NODE_MISSING);
+    expect(protoCodes).toContain(DIALOGUE_ISSUE_CODES.DIALOGUE_CHOICE_TARGET_MISSING);
 
     const dangling = baseDialogue();
     dangling.nodes.n1.choices![0].next_node_id = 'missing_node';
@@ -74,11 +90,31 @@ describe('DialogueDef contract (SC-407)', () => {
     expect(() => dialogueDefFromJSON(dup)).toThrow(InvalidDialogueDefError);
   });
 
-  test('rejects invalid flag slug in condition or effects', () => {
+  test('rejects invalid flag slug in effects and malformed conditions', () => {
     const bad = baseDialogue();
     bad.nodes.n2.effects = { flag_set: { 'bad flag!': true } };
     expect(validateDialogueDef(bad).issues.map((i) => i.code)).toContain(
       DIALOGUE_ISSUE_CODES.DIALOGUE_FLAG_INVALID,
     );
+
+    const badCond = baseDialogue();
+    (badCond.nodes.n1.choices![0] as unknown as Record<string, unknown>).condition = { kind: 'bogus' };
+    expect(validateDialogueDef(badCond).issues.map((i) => i.code)).toContain(
+      DIALOGUE_ISSUE_CODES.DIALOGUE_CONDITION_INVALID,
+    );
+  });
+
+  test('rejects unknown fields and preserves own __proto__ node during parsing', () => {
+    const withUnknown = { ...baseDialogue(), extra_field: 123 };
+    expect(validateDialogueDef(withUnknown).issues.map((i) => i.code)).toContain(
+      DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_UNKNOWN,
+    );
+
+    const rawWithProto = JSON.parse(
+      '{"schema_version":1,"slug":"proto_dlg","title":"Proto","start_node_id":"__proto__","nodes":{"__proto__":{"id":"__proto__","type":"narrator","text":"Safe","is_end":true}}}',
+    );
+    const parsed = dialogueDefFromJSON(rawWithProto);
+    expect(Object.hasOwn(parsed.nodes, '__proto__')).toBe(true);
+    expect(parsed.nodes['__proto__'].text).toBe('Safe');
   });
 });

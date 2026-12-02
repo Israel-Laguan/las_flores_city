@@ -18,7 +18,10 @@ export type DialogueChoiceErrorCode =
   | 'node_condition_unmet'
   | 'choice_not_on_node'
   | 'choice_condition_unmet'
-  | 'target_node_not_found';
+  | 'target_node_not_found'
+  | 'target_condition_unmet'
+  | 'cursor_mismatch'
+  | 'world_ports_required';
 
 export class DialogueChoiceError extends Error {
   constructor(
@@ -55,12 +58,12 @@ export function isNodeReachable(
   const queue: string[] = [fromNodeId];
   while (queue.length > 0) {
     const id = queue.shift()!;
-    if (id === targetNodeId) return true;
     if (visited.has(id)) continue;
     visited.add(id);
     const node = dialogue.nodes[id];
     if (!node) continue;
     if (node.condition !== undefined && !evaluate(node.condition, trueFlags)) continue;
+    if (id === targetNodeId) return true;
     for (const c of node.choices ?? []) {
       if (c.condition === undefined || evaluate(c.condition, trueFlags)) {
         if (!visited.has(c.next_node_id)) queue.push(c.next_node_id);
@@ -170,24 +173,57 @@ export async function applyDialogueChoice(
 ): Promise<ApplyDialogueChoiceResult> {
   const { dialogue, playerId, gameId, revisionId, choiceId } = input;
   const trueFlags = await ports.flags.getTrueFlags(playerId, gameId);
-  const existingProgress = await ports.progress.get(playerId, gameId, dialogue.slug);
-  const previousNodeId = input.currentNodeId ?? existingProgress?.currentNodeId ?? dialogue.start_node_id;
+  const existingProgress = await ports.progress.get(playerId, gameId, dialogue.slug, { forUpdate: true });
+  const sameRevision = existingProgress !== undefined && existingProgress.revisionId === revisionId;
+  const previousNodeId = sameRevision ? existingProgress.currentNodeId : dialogue.start_node_id;
+
+  if (input.currentNodeId !== undefined && input.currentNodeId !== previousNodeId) {
+    throw new DialogueChoiceError(
+      'cursor_mismatch',
+      `submitted currentNodeId '${input.currentNodeId}' does not match cursor '${previousNodeId}'`,
+    );
+  }
 
   const { choice, nextNode } = validateDialogueChoice(dialogue, previousNodeId, choiceId, trueFlags);
   const { flagsToSet, stateSet, statSet, storyBeat } = collectEffects([choice.effects, nextNode.effects]);
+  const postChoiceFlags = new Set(trueFlags);
+  for (const f of flagsToSet) postChoiceFlags.add(f);
+
+  if (nextNode.condition !== undefined && !evaluate(nextNode.condition, postChoiceFlags)) {
+    throw new DialogueChoiceError(
+      'target_condition_unmet',
+      `condition on destination node '${nextNode.id}' is not met`,
+    );
+  }
+
+  const timeCost = choice.time_block_cost ?? 0;
+  if (timeCost > 0 && !ports.world) {
+    throw new DialogueChoiceError(
+      'world_ports_required',
+      `choice '${choice.id}' has time_block_cost=${timeCost} but no world ports were provided`,
+    );
+  }
 
   const appliedFlags: string[] = [];
-  const updatedFlags = new Set(trueFlags);
   for (const flagSlug of flagsToSet) {
     const res = await ports.flags.setFlag(playerId, gameId, flagSlug);
-    updatedFlags.add(flagSlug);
     if (res === 'set') appliedFlags.push(flagSlug);
   }
 
   let tickResult: TickResult | undefined;
-  if (choice.time_block_cost !== undefined && choice.time_block_cost > 0 && ports.world) {
-    tickResult = await advanceTime(ports.world, gameId, choice.time_block_cost);
+  if (timeCost > 0 && ports.world) {
+    tickResult = await advanceTime(ports.world, gameId, timeCost);
   }
+
+  const mergedState: Record<string, string> = {
+    ...(sameRevision ? existingProgress.state : {}),
+    ...stateSet,
+  };
+  const mergedStats: Record<string, number> = { ...(sameRevision ? existingProgress.stats : {}) };
+  for (const [k, delta] of Object.entries(statSet)) {
+    mergedStats[k] = (mergedStats[k] ?? 0) + delta;
+  }
+  const mergedStoryBeat = storyBeat ?? (sameRevision ? existingProgress.storyBeat : null);
 
   await ports.progress.upsert({
     playerId,
@@ -195,13 +231,16 @@ export async function applyDialogueChoice(
     dialogueSlug: dialogue.slug,
     currentNodeId: nextNode.id,
     revisionId,
+    state: mergedState,
+    stats: mergedStats,
+    storyBeat: mergedStoryBeat,
   });
 
   return {
     previousNodeId,
     choice,
     nextNode,
-    availableChoices: getAvailableChoices(dialogue, nextNode.id, updatedFlags),
+    availableChoices: getAvailableChoices(dialogue, nextNode.id, postChoiceFlags),
     appliedFlags,
     stateSet,
     statSet,

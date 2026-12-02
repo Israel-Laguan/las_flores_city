@@ -13,4 +13,11 @@ describe('serving benchmark (SC-508)', () => {
     expect(res.sceneResolve.p50Ms).toBeLessThanOrEqual(res.sceneResolve.p95Ms);
     expect(res.sceneResolve.p95Ms).toBeLessThanOrEqual(res.sceneResolve.maxMs);
   });
+
+  test('rejects invalid warmup or iterations counts', async () => {
+    await expect(runServingBenchmark({ warmup: 0.5, iterations: 2 })).rejects.toThrow(RangeError);
+    await expect(runServingBenchmark({ warmup: -1, iterations: 2 })).rejects.toThrow(RangeError);
+    await expect(runServingBenchmark({ warmup: 0, iterations: 0 })).rejects.toThrow(RangeError);
+    await expect(runServingBenchmark({ warmup: 0, iterations: Infinity })).rejects.toThrow(RangeError);
+  });
 });

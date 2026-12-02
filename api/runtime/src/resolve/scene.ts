@@ -20,7 +20,7 @@ export function applyPinnedCast(scene: ComposedScene, pinnedCast: Readonly<Recor
   return {
     ...scene,
     role_slots: scene.role_slots.map((slot) =>
-      slot.slot_id in pinnedCast ? { ...slot, cast: pinnedCast[slot.slot_id] } : slot,
+      Object.hasOwn(pinnedCast, slot.slot_id) ? { ...slot, cast: pinnedCast[slot.slot_id] } : slot,
     ),
   };
 }

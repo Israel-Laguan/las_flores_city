@@ -36,20 +36,35 @@ export const createSceneHandler = (deps: {
       let resolved = await resolvePlayerScene(scene, req.playerId, flagsForGame(deps.flags, gameId));
       let pinnedCast = extractPinnedCast(resolved.scene);
       if (deps.resolutions) {
-        const existing = await deps.resolutions.get(req.playerId, gameId);
-        if (existing && existing.sceneSlug === slug && existing.revisionId === revisionId) {
-          pinnedCast = existing.pinnedCast;
-          resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
-        } else {
+        const candidateCast = pinnedCast;
+        if (deps.resolutions.pinIfUnpinned) {
           const rec = await deps.lookup.get(revisionId, 'scene', slug);
-          await deps.resolutions.upsert({
+          const committed = await deps.resolutions.pinIfUnpinned({
             playerId: req.playerId,
             gameId,
             sceneSlug: slug,
             artifactId: rec.artifact.artifact_id,
             revisionId,
-            pinnedCast,
+            pinnedCast: candidateCast,
           });
+          pinnedCast = committed.pinnedCast;
+          resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
+        } else {
+          const existing = await deps.resolutions.get(req.playerId, gameId);
+          if (existing && existing.sceneSlug === slug && existing.revisionId === revisionId) {
+            pinnedCast = existing.pinnedCast;
+            resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
+          } else {
+            const rec = await deps.lookup.get(revisionId, 'scene', slug);
+            await deps.resolutions.upsert({
+              playerId: req.playerId,
+              gameId,
+              sceneSlug: slug,
+              artifactId: rec.artifact.artifact_id,
+              revisionId,
+              pinnedCast,
+            });
+          }
         }
       }
       deps.telemetry?.record({
