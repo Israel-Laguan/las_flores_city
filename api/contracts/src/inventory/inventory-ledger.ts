@@ -1,0 +1,91 @@
+// api/contracts/src/inventory/inventory-ledger.ts
+// SC-1004: Per-character item possession ledger contract (per SC-S9 spike verdict).
+
+import { isValidSlug } from '../scene/slug.js';
+import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
+
+/** Active in v1: acquired | retired. Reserved for future item lifecycle: consumed | lost. */
+export const ITEM_POSSESSION_STATES = ['acquired', 'retired', 'consumed', 'lost'] as const;
+export type ItemPossessionState = (typeof ITEM_POSSESSION_STATES)[number];
+
+export const ITEM_EVENT_OPS = ['acquire', 'give', 'use', 'consume', 'lose', 'retire'] as const;
+export type ItemEventOp = (typeof ITEM_EVENT_OPS)[number];
+
+export interface ItemEvent {
+  readonly op: ItemEventOp;
+  readonly character_id: string;
+  readonly item_id: string;
+  readonly source_scene: string;
+  readonly recipient_id?: string;
+  readonly story_beat?: string;
+}
+
+export interface HasItemEdgeRow {
+  readonly from_type: 'character';
+  readonly from_slug: string;
+  readonly edge_kind: 'has_item';
+  readonly to_type: 'item';
+  readonly to_slug: string;
+  readonly attrs: {
+    readonly state: ItemPossessionState;
+    readonly source_scene: string;
+    readonly story_beat?: string;
+  };
+}
+
+export const ITEM_EVENT_ISSUE_CODES = {
+  ITEM_EVENT_NOT_OBJECT: 'ITEM_EVENT_NOT_OBJECT',
+  ITEM_EVENT_OP_INVALID: 'ITEM_EVENT_OP_INVALID',
+  ITEM_EVENT_CHARACTER_INVALID: 'ITEM_EVENT_CHARACTER_INVALID',
+  ITEM_EVENT_ITEM_INVALID: 'ITEM_EVENT_ITEM_INVALID',
+  ITEM_EVENT_SCENE_INVALID: 'ITEM_EVENT_SCENE_INVALID',
+  ITEM_EVENT_RECIPIENT_INVALID: 'ITEM_EVENT_RECIPIENT_INVALID',
+} as const;
+
+export type ItemEventIssueCode = (typeof ITEM_EVENT_ISSUE_CODES)[keyof typeof ITEM_EVENT_ISSUE_CODES];
+
+const OP_SET: ReadonlySet<string> = new Set(ITEM_EVENT_OPS);
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Validates an ItemEvent possession transition input. */
+export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssueCode> {
+  const issues: ValidationIssue<ItemEventIssueCode>[] = [];
+  const err = (code: ItemEventIssueCode, path: string, message: string) =>
+    issues.push({ code, path, message, severity: 'error' });
+
+  if (!isPlainObject(raw)) {
+    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_NOT_OBJECT, '', 'item event must be an object');
+    return createValidationResult(issues);
+  }
+
+  if (typeof raw.op !== 'string' || !OP_SET.has(raw.op)) {
+    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_OP_INVALID, 'op', `invalid item op '${String(raw.op)}'`);
+  }
+  if (!isValidSlug(raw.character_id)) {
+    err(
+      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_CHARACTER_INVALID,
+      'character_id',
+      `invalid character_id '${String(raw.character_id)}'`,
+    );
+  }
+  if (!isValidSlug(raw.item_id)) {
+    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_ITEM_INVALID, 'item_id', `invalid item_id '${String(raw.item_id)}'`);
+  }
+  if (!isValidSlug(raw.source_scene)) {
+    err(
+      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_SCENE_INVALID,
+      'source_scene',
+      `invalid source_scene '${String(raw.source_scene)}'`,
+    );
+  }
+  if (raw.op === 'give' && !isValidSlug(raw.recipient_id)) {
+    err(
+      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_RECIPIENT_INVALID,
+      'recipient_id',
+      'give event requires a valid recipient_id',
+    );
+  }
+
+  return createValidationResult(issues);
+}

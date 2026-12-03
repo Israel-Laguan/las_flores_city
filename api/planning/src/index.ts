@@ -230,5 +230,29 @@ export type {
 } from './compile/compile-living.js';
 export { COMPILE_LIVING_ISSUE_CODES, compileLiving } from './compile/compile-living.js';
 
+// SC-E6 + SC-E10: Scene-shaped intake, delta merge, and narrative consistency checkers
+export { applyModifyPatch, applyPlanDeltas, deltaKey } from './plan/merge-delta.js';
+export { expandSceneShapedProposal } from './intake/scene-shaped-intake.js';
+export type { Tier1IssueCode } from './validate/tier1-shape-checker.js';
+export { TIER1_ISSUE_CODES, checkTier1PlanShapes } from './validate/tier1-shape-checker.js';
+export type { PlanCanonLookup, Tier2IssueCode } from './validate/tier2-ref-checker.js';
+export { TIER2_ISSUE_CODES, checkTier2PlanRefs } from './validate/tier2-ref-checker.js';
+export type { KnowledgeProjectionInput } from './edges/knowledge-projection.js';
+export { projectKnowsFactEdges } from './edges/knowledge-projection.js';
+export type { FactAssertion, MetagameCheckInput, MetagameIssueCode } from './validate/metagame-checker.js';
+export { METAGAME_ISSUE_CODES, checkMetagame } from './validate/metagame-checker.js';
+export { projectHasItemEdges } from './edges/inventory-projection.js';
+export type { InventoryIssueCode } from './validate/inventory-checker.js';
+export { INVENTORY_ISSUE_CODES, checkInventoryConsistency } from './validate/inventory-checker.js';
+export type { TbCostIssueCode, TimeProseAssistPort } from './validate/tb-cost-checker.js';
+export {
+  TB_COST_ISSUE_CODES,
+  TB_MINUTES,
+  checkDialogueTbCost,
+  extractProseDurationMinutes,
+} from './validate/tb-cost-checker.js';
+export type { PlanReviewInput, PlanReviewReport } from './validate/review-plan.js';
+export { reviewPlan } from './validate/review-plan.js';
+
 // Legacy placeholder
 export const planningReady = true as const;

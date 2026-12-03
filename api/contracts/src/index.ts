@@ -409,3 +409,49 @@ export {
   validateCastAssignment,
   validateStoryTemplateSlot,
 } from './rfc/character-casting.js';
+
+// Plan deltas (SC-601 / SC-602)
+export type {
+  PlanDelta,
+  PlanDeltaIssueCode,
+  PlanDeltaOp,
+  PlanEntityType,
+  SceneShapedProposal,
+} from './plan/plan-delta.js';
+export {
+  PLAN_DELTA_ISSUE_CODES,
+  PLAN_DELTA_OPS,
+  PLAN_ENTITY_TYPES,
+  validatePlanDeltaShape,
+} from './plan/plan-delta.js';
+
+// Knowledge ledger (SC-1001)
+export type {
+  AcquiredVia,
+  CharacterKnowsFact,
+  FactDef,
+  FactExposure,
+  FactIssueCode,
+  KnowsFactEdgeRow,
+} from './knowledge/knowledge-ledger.js';
+export {
+  ACQUIRED_VIA_VALUES,
+  FACT_ISSUE_CODES,
+  PLAYER_CHARACTER_ID,
+  validateFactDef,
+} from './knowledge/knowledge-ledger.js';
+
+// Inventory possession ledger (SC-1004)
+export type {
+  HasItemEdgeRow,
+  ItemEvent,
+  ItemEventIssueCode,
+  ItemEventOp,
+  ItemPossessionState,
+} from './inventory/inventory-ledger.js';
+export {
+  ITEM_EVENT_ISSUE_CODES,
+  ITEM_EVENT_OPS,
+  ITEM_POSSESSION_STATES,
+  validateItemEvent,
+} from './inventory/inventory-ledger.js';
