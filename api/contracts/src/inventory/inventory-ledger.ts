@@ -49,7 +49,8 @@ export type ItemEventIssueCode = (typeof ITEM_EVENT_ISSUE_CODES)[keyof typeof IT
 const OP_SET: ReadonlySet<string> = new Set(ITEM_EVENT_OPS);
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-const safeStr = (v: unknown): string => (v === null || typeof v !== 'object' ? String(v) : 'object');
+const safeStr = (v: unknown): string =>
+  v === null || (typeof v !== 'object' && typeof v !== 'function') ? String(v) : typeof v;
 
 /** Validates an ItemEvent possession transition input. */
 export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssueCode> {

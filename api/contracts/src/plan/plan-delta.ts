@@ -59,7 +59,8 @@ const OP_SET: ReadonlySet<string> = new Set(PLAN_DELTA_OPS);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-const safeStr = (v: unknown): string => (v === null || typeof v !== 'object' ? String(v) : 'object');
+const safeStr = (v: unknown): string =>
+  v === null || (typeof v !== 'object' && typeof v !== 'function') ? String(v) : typeof v;
 
 /** Validates the structural envelope of a single PlanDelta. */
 export function validatePlanDeltaShape(raw: unknown): ValidationResult<PlanDeltaIssueCode> {
