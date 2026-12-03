@@ -81,5 +81,6 @@ describe('tb-cost-checker (SC-1006 / SC-1007)', () => {
 
     const malformed = await checkDialogueTbCost({} as unknown as DialogueDef);
     expect(malformed.valid).toBe(true);
+    expect(malformed.issues).toEqual([]);
   });
 });

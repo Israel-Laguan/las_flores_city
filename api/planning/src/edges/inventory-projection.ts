@@ -39,7 +39,10 @@ export function projectHasItemEdges(events: readonly ItemEvent[]): HasItemEdgeRo
   };
 
   for (const ev of events) {
-    if (ev.op === 'give' && ev.recipient_id) {
+    if (ev.op === 'give') {
+      if (!ev.recipient_id) {
+        throw new Error(`give event for '${ev.item_id}' by '${ev.character_id}' requires recipient_id`);
+      }
       setEdge(ev.character_id, ev.item_id, 'retired', ev.source_scene, ev.story_beat);
       setEdge(ev.recipient_id, ev.item_id, 'acquired', ev.source_scene, ev.story_beat);
       continue;

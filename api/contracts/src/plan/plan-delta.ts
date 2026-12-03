@@ -26,6 +26,7 @@ export interface PlanDelta {
   entity_slug: string;
   op: PlanDeltaOp;
   payload: Record<string, unknown> | null;
+  /** Optional sha256 of canon at authoring time; omitting it opts out of stale-hash checks. */
   base_hash?: string | null;
   position: number;
 }
@@ -97,7 +98,7 @@ export function validatePlanDeltaShape(raw: unknown): ValidationResult<PlanDelta
       err(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_PAYLOAD_INVALID, 'payload', 'MODIFY delta requires a non-empty object patch');
     }
   } else if (raw.op === 'DELETE') {
-    if (raw.payload !== null && raw.payload !== undefined) {
+    if (raw.payload !== null) {
       err(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_PAYLOAD_INVALID, 'payload', 'DELETE delta payload must be null');
     }
   }

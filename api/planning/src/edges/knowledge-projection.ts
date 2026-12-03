@@ -20,10 +20,10 @@ export interface KnowledgeProjectionInput {
  * Projects explicit FactExposure entries into `knows_fact` edge rows.
  * - `is_thought_only` exposures never create edges.
  * - Default audience is `sceneCast` + `player`, minus `excluded`.
- * - Registry owners do not need redundant seed edges (checked directly by metagame checker).
+ * - Inherits `FactDef.story_beat` floor when `exposure.story_beat` is omitted.
  */
 export function projectKnowsFactEdges(input: KnowledgeProjectionInput): KnowsFactEdgeRow[] {
-  const registered = new Set(input.facts.map((f) => f.fact_id));
+  const factById = new Map(input.facts.map((f) => [f.fact_id, f]));
   const edges: KnowsFactEdgeRow[] = [];
   const seen = new Set<string>();
 
@@ -40,9 +40,11 @@ export function projectKnowsFactEdges(input: KnowledgeProjectionInput): KnowsFac
     const acquired_via = exposure.acquired_via ?? 'witnessed';
 
     for (const fact_id of exposure.fact_refs) {
-      if (!registered.has(fact_id)) continue;
+      const fact = factById.get(fact_id);
+      if (!fact) continue;
+      const effectiveBeat = exposure.story_beat ?? fact.story_beat;
       for (const character_id of recipients) {
-        const key = `${character_id}|${fact_id}|${exposure.source_scene}|${exposure.story_beat ?? ''}`;
+        const key = `${character_id}|${fact_id}|${exposure.source_scene}|${effectiveBeat ?? ''}`;
         if (seen.has(key)) continue;
         seen.add(key);
         edges.push({
@@ -54,7 +56,7 @@ export function projectKnowsFactEdges(input: KnowledgeProjectionInput): KnowsFac
           attrs: {
             source_scene: exposure.source_scene,
             acquired_via,
-            ...(exposure.story_beat !== undefined ? { story_beat: exposure.story_beat } : {}),
+            ...(effectiveBeat !== undefined ? { story_beat: effectiveBeat } : {}),
           },
         });
       }

@@ -66,5 +66,24 @@ describe('validatePlanDeltaShape (SC-602)', () => {
       position: 0,
     });
     expect(badDelete.issues[0]?.code).toBe(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_PAYLOAD_INVALID);
+
+    const badOpAndUndefinedDelete = validatePlanDeltaShape({
+      entity_type: 'fact',
+      entity_slug: 'secret_a',
+      op: 'UPSERT',
+      payload: null,
+      position: 0,
+    });
+    expect(badOpAndUndefinedDelete.issues.map((i) => i.code)).toEqual([
+      PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_OP_INVALID,
+    ]);
+
+    const missingDeletePayload = validatePlanDeltaShape({
+      entity_type: 'fact',
+      entity_slug: 'secret_a',
+      op: 'DELETE',
+      position: 0,
+    });
+    expect(missingDeletePayload.issues[0]?.code).toBe(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_PAYLOAD_INVALID);
   });
 });

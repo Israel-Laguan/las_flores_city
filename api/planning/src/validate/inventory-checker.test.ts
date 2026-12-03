@@ -54,4 +54,20 @@ describe('checkInventoryConsistency (SC-1005 / SC-S9 S-A..S-E)', () => {
     expect(res.valid).toBe(false);
     expect(res.issues[0]?.code).toBe(INVENTORY_ISSUE_CODES.INVENTORY_GIVE_MISSING_RECIPIENT);
   });
+
+  it('allows recipient to use an item after give and flags lose/retire on unheld items', () => {
+    const ok = checkInventoryConsistency([
+      { op: 'acquire', character_id: 'marco', item_id: 'usb_drive', source_scene: 'docks' },
+      { op: 'give', character_id: 'marco', recipient_id: 'player', item_id: 'usb_drive', source_scene: 'docks' },
+      { op: 'use', character_id: 'player', item_id: 'usb_drive', source_scene: 'office' },
+      { op: 'retire', character_id: 'player', item_id: 'usb_drive', source_scene: 'epilogue' },
+    ]);
+    expect(ok.valid).toBe(true);
+
+    const badLose = checkInventoryConsistency([
+      { op: 'lose', character_id: 'player', item_id: 'usb_drive', source_scene: 'docks' },
+    ]);
+    expect(badLose.valid).toBe(false);
+    expect(badLose.issues[0]?.code).toBe(INVENTORY_ISSUE_CODES.INVENTORY_LOSE_UNHELD);
+  });
 });

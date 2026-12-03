@@ -92,6 +92,6 @@ describe('checkTier1PlanShapes (SC-603)', () => {
     const res = checkTier1PlanShapes(deltas);
     expect(res.valid).toBe(false);
     expect(res.issues.some((i) => i.code === TIER1_ISSUE_CODES.PLAN_DELTA_SLUG_MISMATCH)).toBe(true);
-    expect(res.issues.some((i) => i.path.startsWith('deltas[1].payload'))).toBe(true);
+    expect(res.issues.some((i) => i.code === 'POOL_FIELD_MISSING' && i.path.startsWith('deltas[1].payload'))).toBe(true);
   });
 });

@@ -21,12 +21,25 @@ export const TIER1_ISSUE_CODES = {
   PLAN_DELTA_SLUG_MISMATCH: 'PLAN_DELTA_SLUG_MISMATCH',
   PLAN_FLAG_MEANING_MISSING: 'PLAN_FLAG_MEANING_MISSING',
   PLAN_FLAG_SEMANTICS_INVALID: 'PLAN_FLAG_SEMANTICS_INVALID',
+  PLAN_FLAG_UNKNOWN_KEY: 'PLAN_FLAG_UNKNOWN_KEY',
   PLAN_ENTITY_SHAPE_ERROR: 'PLAN_ENTITY_SHAPE_ERROR',
 } as const;
 
 export type Tier1IssueCode = string;
 
+const FLAG_ALLOWED_KEYS = new Set(['slug', 'meaning', 'semantics']);
+
 function validateFlagPayload(payload: Record<string, unknown>, basePath: string, issues: ValidationIssue[]): void {
+  for (const key of Object.keys(payload)) {
+    if (!FLAG_ALLOWED_KEYS.has(key)) {
+      issues.push({
+        code: TIER1_ISSUE_CODES.PLAN_FLAG_UNKNOWN_KEY,
+        path: `${basePath}.${key}`,
+        message: `unknown flag field '${key}'`,
+        severity: 'error',
+      });
+    }
+  }
   if (typeof payload.slug !== 'string') {
     issues.push({
       code: TIER1_ISSUE_CODES.PLAN_ENTITY_SHAPE_ERROR,

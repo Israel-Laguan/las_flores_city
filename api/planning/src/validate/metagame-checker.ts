@@ -37,7 +37,8 @@ function beatVisible(
   requestedBeat: string | undefined,
   beatIndex: ReadonlyMap<string, number>,
 ): boolean {
-  if (!acquiredBeat || !requestedBeat) return true;
+  if (!acquiredBeat) return true;
+  if (!requestedBeat) return beatIndex.size === 0;
   const acqIdx = beatIndex.get(acquiredBeat);
   const reqIdx = beatIndex.get(requestedBeat);
   if (acqIdx === undefined || reqIdx === undefined) return true;

@@ -66,14 +66,17 @@ export async function checkDialogueTbCost(
   const visitedStates = new Set<string>();
   const reportedIssues = new Set<string>();
 
-  const walk = async (nodeId: string, pathTb: number, depth: number, inPath: Set<string>): Promise<void> => {
+  const walk = async (nodeId: string, pathTb: number, depth: number, inPath: Set<string>): Promise<boolean> => {
     const stateKey = `${nodeId}:${pathTb}`;
-    if (inPath.has(nodeId) || visitedStates.has(stateKey)) return;
-    visitedStates.add(stateKey);
+    if (inPath.has(nodeId)) return true; // cycle-truncated
+    if (visitedStates.has(stateKey)) return false;
     const node = dialogue.nodes[nodeId];
-    if (!node) return;
+    if (!node) {
+      visitedStates.add(stateKey);
+      return false;
+    }
 
-    if (depth > 0) {
+    if (depth > 0 && typeof node.text === 'string') {
       const claimed = extractProseDurationMinutes(node.text);
       if (claimed !== null && isDivergent(claimed, pathTb)) {
         const key = `${TB_COST_ISSUE_CODES.TB_PROSE_MISMATCH}:${nodeId}:${pathTb}`;
@@ -108,7 +111,8 @@ export async function checkDialogueTbCost(
     }
 
     inPath.add(nodeId);
-    for (const choice of node.choices ?? []) {
+    let truncated = false;
+    for (const choice of Array.isArray(node.choices) ? node.choices : []) {
       const cost = choice.time_block_cost ?? 0;
       if (!Number.isInteger(cost) || cost < 0) {
         const key = `${TB_COST_ISSUE_CODES.TB_COST_INVALID}:${nodeId}:${choice.id}`;
@@ -123,9 +127,13 @@ export async function checkDialogueTbCost(
         }
         continue;
       }
-      await walk(choice.next_node_id, pathTb + cost, depth + 1, inPath);
+      if (await walk(choice.next_node_id, pathTb + cost, depth + 1, inPath)) {
+        truncated = true;
+      }
     }
     inPath.delete(nodeId);
+    if (!truncated) visitedStates.add(stateKey);
+    return truncated;
   };
 
   await walk(dialogue.start_node_id, 0, 0, new Set());

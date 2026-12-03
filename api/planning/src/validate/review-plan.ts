@@ -2,6 +2,7 @@
 // SC-605 / SC-1008: Unified plan-time review orchestrating Tier-1, Tier-2, Metagame, Inventory, and TB-cost checkers.
 
 import {
+  validateDialogueDef,
   validateFactDef,
   validateItemEvent,
   type DialogueDef,
@@ -12,7 +13,7 @@ import {
 } from '@las-flores/api-contracts';
 import { projectKnowsFactEdges, type KnowledgeProjectionInput } from '../edges/knowledge-projection.js';
 import { checkInventoryConsistency } from './inventory-checker.js';
-import { checkMetagame, type FactAssertion } from './metagame-checker.js';
+import { checkMetagame, METAGAME_ISSUE_CODES, type FactAssertion } from './metagame-checker.js';
 import { checkDialogueTbCost, type TimeProseAssistPort } from './tb-cost-checker.js';
 import { checkTier1PlanShapes } from './tier1-shape-checker.js';
 import { checkTier2PlanRefs, type PlanCanonLookup } from './tier2-ref-checker.js';
@@ -58,6 +59,20 @@ export async function reviewPlan(
     }
   }
   const facts = [...factMap.values()];
+
+  (input.exposures ?? []).forEach((entry, idx) => {
+    for (const ref of entry.exposure.fact_refs) {
+      if (!factMap.has(ref)) {
+        issues.push({
+          code: METAGAME_ISSUE_CODES.METAGAME_UNKNOWN_FACT,
+          path: `exposures[${idx}].fact_refs`,
+          message: `exposure references unregistered fact '${ref}'`,
+          severity: 'error',
+        });
+      }
+    }
+  });
+
   if (input.assertions && input.assertions.length > 0) {
     const edges = projectKnowsFactEdges({ facts, exposures: input.exposures ?? [] });
     issues.push(
@@ -71,16 +86,21 @@ export async function reviewPlan(
   }
 
   if (input.itemEvents && input.itemEvents.length > 0) {
+    const validEvents: ItemEvent[] = [];
     input.itemEvents.forEach((ev, idx) => {
-      for (const i of validateItemEvent(ev).issues) {
+      const shape = validateItemEvent(ev);
+      for (const i of shape.issues) {
         issues.push({ ...i, path: i.path ? `itemEvents[${idx}].${i.path}` : `itemEvents[${idx}]` });
       }
+      if (shape.valid) validEvents.push(ev);
     });
-    issues.push(...checkInventoryConsistency(input.itemEvents).issues);
+    if (validEvents.length > 0) {
+      issues.push(...checkInventoryConsistency(validEvents).issues);
+    }
   }
 
   for (const d of input.deltas) {
-    if (d.entity_type === 'dialogue' && d.op === 'ADD' && d.payload) {
+    if (d.entity_type === 'dialogue' && d.op === 'ADD' && d.payload && validateDialogueDef(d.payload).valid) {
       const tbRes = await checkDialogueTbCost(d.payload as unknown as DialogueDef, {
         assist: input.timeProseAssist,
       });

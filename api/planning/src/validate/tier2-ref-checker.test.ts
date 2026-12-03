@@ -93,7 +93,10 @@ describe('checkTier2PlanRefs (SC-604)', () => {
         entity_slug: 'bad_dlg',
         op: 'ADD',
         payload: {
+          schema_version: 1,
           slug: 'bad_dlg',
+          title: 'Bad Dialogue',
+          start_node_id: 'n1',
           nodes: {
             n1: {
               id: 'n1',
@@ -144,6 +147,27 @@ describe('checkTier2PlanRefs (SC-604)', () => {
       TIER2_ISSUE_CODES.TIER2_DIALOGUE_MISSING,
       TIER2_ISSUE_CODES.TIER2_CHARACTER_MISSING,
       TIER2_ISSUE_CODES.TIER2_DIALOGUE_MISSING,
+    ]);
+  });
+
+  it('flags TIER2_SCENE_MISSING for missing or same-plan-deleted base_scene_slug and ignores empty speaker_id', async () => {
+    const deltas: PlanDelta[] = [
+      { entity_type: 'scene_def', entity_slug: 'deleted_scene', op: 'DELETE', payload: null, position: 0 },
+      { entity_type: 'scene_overlay', entity_slug: 'ov_missing', op: 'ADD', payload: { base_scene_slug: 'nowhere' }, position: 1 },
+      { entity_type: 'scene_overlay', entity_slug: 'ov_deleted', op: 'ADD', payload: { base_scene_slug: 'deleted_scene' }, position: 2 },
+      {
+        entity_type: 'dialogue',
+        entity_slug: 'narrator_dlg',
+        op: 'ADD',
+        payload: { slug: 'narrator_dlg', nodes: { n1: { id: 'n1', type: 'narrator', speaker_id: '', text: 'Hi' } } },
+        position: 3,
+      },
+    ];
+    const res = await checkTier2PlanRefs(deltas, makeLookup({ scenes: ['deleted_scene'] }));
+    expect(res.valid).toBe(false);
+    expect(res.issues.map((i) => i.code)).toEqual([
+      TIER2_ISSUE_CODES.TIER2_SCENE_MISSING,
+      TIER2_ISSUE_CODES.TIER2_SCENE_MISSING,
     ]);
   });
 });

@@ -20,4 +20,17 @@ describe('expandSceneShapedProposal (SC-601)', () => {
       [4, 'scene_overlay', 'docks_rain', 'ADD'],
     ]);
   });
+
+  it('handles non-object entries safely without throwing so Tier-1 can report them', () => {
+    const deltas = expandSceneShapedProposal({
+      title: 'Broken',
+      description: 'Malformed',
+      flags: [null as unknown as Record<string, unknown>],
+      scene: undefined as unknown as Record<string, unknown>,
+    });
+    expect(deltas.map((d) => [d.entity_type, d.entity_slug, d.payload])).toEqual([
+      ['flag', '', null],
+      ['scene_def', '', null],
+    ]);
+  });
 });

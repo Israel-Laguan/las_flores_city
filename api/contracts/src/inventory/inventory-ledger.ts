@@ -4,7 +4,7 @@
 import { isValidSlug } from '../scene/slug.js';
 import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
 
-/** Active in v1: acquired | retired. Reserved for future item lifecycle: consumed | lost. */
+/** Active in v1: acquired | retired | consumed | lost. */
 export const ITEM_POSSESSION_STATES = ['acquired', 'retired', 'consumed', 'lost'] as const;
 export type ItemPossessionState = (typeof ITEM_POSSESSION_STATES)[number];
 
@@ -40,6 +40,8 @@ export const ITEM_EVENT_ISSUE_CODES = {
   ITEM_EVENT_ITEM_INVALID: 'ITEM_EVENT_ITEM_INVALID',
   ITEM_EVENT_SCENE_INVALID: 'ITEM_EVENT_SCENE_INVALID',
   ITEM_EVENT_RECIPIENT_INVALID: 'ITEM_EVENT_RECIPIENT_INVALID',
+  ITEM_EVENT_SELF_GIVE: 'ITEM_EVENT_SELF_GIVE',
+  ITEM_EVENT_STORY_BEAT_INVALID: 'ITEM_EVENT_STORY_BEAT_INVALID',
 } as const;
 
 export type ItemEventIssueCode = (typeof ITEM_EVENT_ISSUE_CODES)[keyof typeof ITEM_EVENT_ISSUE_CODES];
@@ -79,11 +81,26 @@ export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssue
       `invalid source_scene '${String(raw.source_scene)}'`,
     );
   }
-  if (raw.op === 'give' && !isValidSlug(raw.recipient_id)) {
+  if (raw.op === 'give') {
+    if (!isValidSlug(raw.recipient_id)) {
+      err(
+        ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_RECIPIENT_INVALID,
+        'recipient_id',
+        'give event requires a valid recipient_id',
+      );
+    } else if (raw.recipient_id === raw.character_id) {
+      err(
+        ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_SELF_GIVE,
+        'recipient_id',
+        'give event recipient_id cannot equal character_id',
+      );
+    }
+  }
+  if (raw.story_beat !== undefined && !isValidSlug(raw.story_beat)) {
     err(
-      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_RECIPIENT_INVALID,
-      'recipient_id',
-      'give event requires a valid recipient_id',
+      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_STORY_BEAT_INVALID,
+      'story_beat',
+      `invalid story_beat '${String(raw.story_beat)}'`,
     );
   }
 

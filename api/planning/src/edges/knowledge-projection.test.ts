@@ -58,4 +58,12 @@ describe('projectKnowsFactEdges (SC-1002)', () => {
     expect(edges[0]?.to_slug).toBe('vault_code');
     expect(edges[0]?.attrs.acquired_via).toBe('witnessed');
   });
+
+  it('inherits FactDef.story_beat when exposure omits story_beat', () => {
+    const edges = projectKnowsFactEdges({
+      facts: [{ fact_id: 'gated_secret', summary: 'Gated', story_beat: 'beat_2' }],
+      exposures: [{ exposure: { fact_refs: ['gated_secret'], source_scene: 'office', audience: ['elena'] } }],
+    });
+    expect(edges[0]?.attrs.story_beat).toBe('beat_2');
+  });
 });

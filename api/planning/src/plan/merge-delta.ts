@@ -10,6 +10,10 @@ export function deltaKey(entityType: PlanEntityType, entitySlug: string): string
 function itemKey(item: unknown): unknown {
   if (typeof item === 'object' && item !== null) {
     const rec = item as Record<string, unknown>;
+    if (typeof rec.slot_id === 'string' && typeof rec.line_id === 'string') {
+      return `${rec.slot_id}.${rec.line_id}`;
+    }
+    if (typeof rec.line_id === 'string') return rec.line_id;
     if (typeof rec.id === 'string') return rec.id;
     if (typeof rec.slot_id === 'string') return rec.slot_id;
   }
@@ -18,8 +22,12 @@ function itemKey(item: unknown): unknown {
 
 function isArrayPatch(v: unknown): v is { $add?: unknown[]; $remove?: unknown[] } {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-  const keys = Object.keys(v);
-  return keys.length > 0 && keys.every((k) => k === '$add' || k === '$remove');
+  const rec = v as Record<string, unknown>;
+  const keys = Object.keys(rec);
+  if (keys.length === 0 || !keys.every((k) => k === '$add' || k === '$remove')) return false;
+  if (rec.$add !== undefined && !Array.isArray(rec.$add)) return false;
+  if (rec.$remove !== undefined && !Array.isArray(rec.$remove)) return false;
+  return true;
 }
 
 function mergeArrayField(baseArr: unknown[], patch: { $add?: unknown[]; $remove?: unknown[] }): unknown[] {
@@ -43,7 +51,10 @@ export function applyModifyPatch(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(patch)) {
-    if (isArrayPatch(v) && (Array.isArray(out[k]) || out[k] === undefined)) {
+    if (isArrayPatch(v)) {
+      if (out[k] !== undefined && !Array.isArray(out[k])) {
+        throw new Error(`Cannot apply array patch to non-array field '${k}'`);
+      }
       out[k] = mergeArrayField(Array.isArray(out[k]) ? (out[k] as unknown[]) : [], v);
     } else {
       out[k] = v;
@@ -66,7 +77,10 @@ export function applyPlanDeltas(
     } else if (d.op === 'ADD' && d.payload) {
       view.set(key, { ...d.payload });
     } else if (d.op === 'MODIFY' && d.payload) {
-      const prev = view.get(key) ?? {};
+      const prev = view.get(key);
+      if (!prev) {
+        throw new Error(`Cannot MODIFY missing entity '${key}'`);
+      }
       view.set(key, applyModifyPatch(prev, d.payload));
     }
   }

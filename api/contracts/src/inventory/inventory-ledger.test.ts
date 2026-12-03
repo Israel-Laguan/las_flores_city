@@ -38,5 +38,19 @@ describe('validateItemEvent (SC-1004)', () => {
       ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_SCENE_INVALID,
       ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_RECIPIENT_INVALID,
     ]);
+
+    const badGiveAndBeat = validateItemEvent({
+      op: 'give',
+      character_id: 'marco',
+      recipient_id: 'marco',
+      item_id: 'usb_drive',
+      source_scene: 'docks',
+      story_beat: '1bad beat',
+    });
+    expect(badGiveAndBeat.valid).toBe(false);
+    expect(badGiveAndBeat.issues.map((i) => i.code)).toEqual([
+      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_SELF_GIVE,
+      ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_STORY_BEAT_INVALID,
+    ]);
   });
 });

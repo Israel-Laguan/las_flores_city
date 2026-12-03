@@ -115,4 +115,18 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
     expect(report.issues.some((i) => i.code === 'ITEM_EVENT_RECIPIENT_INVALID')).toBe(true);
     expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT')).toBe(false);
   });
+
+  it('does not throw on null itemEvents or malformed dialogue payloads and flags unknown exposure refs', async () => {
+    const report = await reviewPlan(
+      {
+        deltas: [{ entity_type: 'dialogue', entity_slug: 'bad_dlg', op: 'ADD', payload: { slug: 'bad_dlg' }, position: 0 }],
+        exposures: [{ exposure: { fact_refs: ['missing_fact'], source_scene: 'docks' } }],
+        itemEvents: [null as unknown as never],
+      },
+      makeLookup(),
+    );
+    expect(report.ok).toBe(false);
+    expect(report.issues.some((i) => i.code === 'ITEM_EVENT_NOT_OBJECT')).toBe(true);
+    expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT')).toBe(true);
+  });
 });

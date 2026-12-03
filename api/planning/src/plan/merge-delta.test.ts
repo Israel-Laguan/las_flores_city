@@ -27,6 +27,21 @@ describe('merge-delta (SC-S3 / SC-702)', () => {
       slug: 'alley',
       fact_refs: ['f1'],
     });
+
+    // SlotLine composite identity (slot_id + line_id) keeps distinct lines in the same slot
+    expect(
+      applyModifyPatch(
+        { slot_lines: [{ slot_id: 'lead', line_id: 'l1' }, { slot_id: 'lead', line_id: 'l2' }] },
+        { slot_lines: { $add: [{ slot_id: 'lead', line_id: 'l3' }], $remove: [{ slot_id: 'lead', line_id: 'l1' }] } },
+      ),
+    ).toEqual({
+      slot_lines: [{ slot_id: 'lead', line_id: 'l2' }, { slot_id: 'lead', line_id: 'l3' }],
+    });
+
+    // Array patch on a non-array field throws instead of leaking the directive object
+    expect(() => applyModifyPatch({ title: 'Old' }, { title: { $add: ['x'] } })).toThrow(
+      "Cannot apply array patch to non-array field 'title'",
+    );
   });
 
   it('builds an overlay view from ADD, MODIFY, and DELETE deltas without mutating canon', () => {
@@ -45,5 +60,10 @@ describe('merge-delta (SC-S3 / SC-702)', () => {
     expect(view.has(deltaKey('flag', 'stale_flag'))).toBe(false);
     expect(view.get(deltaKey('fact', 'secret_a'))).toEqual({ fact_id: 'secret_a', summary: 'S' });
     expect(canon.has(deltaKey('flag', 'stale_flag'))).toBe(true);
+    expect(canon.get(deltaKey('scene_def', 'alley'))).toEqual({ slug: 'alley', items: ['lamp'] });
+
+    expect(() =>
+      applyPlanDeltas(canon, [{ entity_type: 'scene_def', entity_slug: 'missing', op: 'MODIFY', payload: { title: 'X' }, position: 0 }]),
+    ).toThrow("Cannot MODIFY missing entity 'scene_def:missing'");
   });
 });

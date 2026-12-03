@@ -6,6 +6,7 @@ import {
   extractDialogueFlags,
   extractFlagSlugs,
   isConditionExpr,
+  validateDialogueDef,
   type DialogueDef,
   type PlanDelta,
   type ValidationIssue,
@@ -94,11 +95,13 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
     });
   } else if (d.entity_type === 'dialogue' && isObj(p.nodes)) {
     for (const [nid, node] of Object.entries(p.nodes)) {
-      if (isObj(node) && typeof node.speaker_id === 'string') {
+      if (isObj(node) && typeof node.speaker_id === 'string' && node.speaker_id.length > 0) {
         add('character', node.speaker_id, `${prefix}.payload.nodes.${nid}.speaker_id`);
       }
     }
-    extractDialogueFlags(p as unknown as DialogueDef).forEach((f) => add('flag', f, `${prefix}.payload.nodes`));
+    if (validateDialogueDef(p).valid) {
+      extractDialogueFlags(p as unknown as DialogueDef).forEach((f) => add('flag', f, `${prefix}.payload.nodes`));
+    }
   } else if (d.entity_type === 'fact' && typeof p.owner_character_id === 'string') {
     add('character', p.owner_character_id, `${prefix}.payload.owner_character_id`);
   }
@@ -167,10 +170,19 @@ export async function checkTier2PlanRefs(
   };
 
   for (const r of refs) {
+    const { added, deleted } = plan[r.kind];
+    if (deleted.has(r.id)) {
+      issues.push({
+        code: KIND_ISSUE_CODE[r.kind],
+        path: r.path,
+        message: `unknown ${r.kind} '${r.id}'`,
+        severity: 'error',
+      });
+      continue;
+    }
     const canon = canonByKind[r.kind];
     if (!canon) continue;
-    const { added, deleted } = plan[r.kind];
-    if (deleted.has(r.id) || (!added.has(r.id) && !canon.has(r.id))) {
+    if (!added.has(r.id) && !canon.has(r.id)) {
       issues.push({
         code: KIND_ISSUE_CODE[r.kind],
         path: r.path,
