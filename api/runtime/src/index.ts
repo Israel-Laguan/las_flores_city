@@ -98,8 +98,10 @@ export {
   InMemoryGameFlagRepository,
   InMemoryGameRepository,
   InMemoryResolutionRepository,
+  InMemoryDiscoveredEndingRepository,
   flagsForGame,
 } from './state/in-memory.js';
+export type { DiscoveredEnding, DiscoveredEndingRepository } from './state/ports.js';
 
 // Client-owned session pin (SC-504)
 export type { SessionStart } from './session/pin.js';
@@ -118,6 +120,18 @@ export { createSessionHandler } from './serve/sessions.js';
 export { createGameHandler } from './serve/games.js';
 export { createSceneHandler } from './serve/scenes.js';
 export { createDialogueChoiceHandler, createDialogueHandler } from './serve/dialogues.js';
+export type { HangoutHandlerDeps, HangoutRelationshipStore, HangoutTxPorts } from './serve/hangout.js';
+export { createHangoutOutcomeHandler } from './serve/hangout.js';
+export { createEndingsHandler } from './serve/endings.js';
+
+// Event cards, precedence & endings (#166)
+export type { LivingContentSource } from './resolve/living-source.js';
+export { InMemoryLivingContentSource } from './resolve/living-source.js';
+export type { PickEventCardContext } from './resolve/event-card.js';
+export { pickEventCard } from './resolve/event-card.js';
+export type { Beat, ResolveNextBeatInput } from './resolve/precedence.js';
+export { resolveNextBeat } from './resolve/precedence.js';
+export { discoverEndings, evaluateEndings } from './resolve/endings.js';
 
 // Runtime telemetry (SC-509) & serving benchmark (SC-508)
 export type { LatencySummary, RuntimeTelemetry, RuntimeTelemetryEvent } from './telemetry/metrics.js';

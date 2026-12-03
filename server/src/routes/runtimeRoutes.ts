@@ -2,13 +2,14 @@
 // Auth: legacy authMiddleware supplies req.userId, passed on as the handler's playerId.
 import express, { type Response } from 'express';
 import {
-  RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createGameHandler,
-  createSceneHandler, createSessionHandler,
+  RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createEndingsHandler,
+  createGameHandler, createHangoutOutcomeHandler, createSceneHandler, createSessionHandler,
   type HandlerRequest, type HandlerResponse,
 } from '@las-flores/api-runtime';
 import {
-  PgArtifactReader, PgDialogueProgressRepository, PgGameFlagRepository, PgGameRepository,
-  PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository, pgWorldPorts, withOLTPTransaction,
+  PgArtifactReader, PgDialogueProgressRepository, PgEndingCodexRepository, PgGameFlagRepository,
+  PgGameRepository, PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository,
+  pgWorldPorts, withOLTPTransaction,
 } from '@las-flores/db';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 
@@ -38,6 +39,15 @@ export function createRuntimeRouter(): express.Router {
           });
         }),
     }),
+    endings: createEndingsHandler({ endings: new PgEndingCodexRepository() }),
+    hangout: createHangoutOutcomeHandler({
+      games,
+      runInTransaction: (fn) =>
+        withOLTPTransaction((client) => {
+          const world = pgWorldPorts(client.query.bind(client) as never);
+          return fn({ clock: world.clock, relationships: world.relationships });
+        }),
+    }),
   };
 
   const mount = (h: (r: HandlerRequest) => Promise<HandlerResponse>): express.RequestHandler => async (req: AuthRequest, res: Response) => {
@@ -62,5 +72,7 @@ export function createRuntimeRouter(): express.Router {
   router.get('/games/:gameId/scenes/:slug', mount(handlers.scene));
   router.get('/games/:gameId/dialogues/:slug', mount(handlers.dialogue));
   router.post('/games/:gameId/dialogues/:slug/choose', mount(handlers.dialogueChoice));
+  router.post('/games/:gameId/hangout', mount(handlers.hangout));
+  router.get('/endings', mount(handlers.endings));
   return router;
 }

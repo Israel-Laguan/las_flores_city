@@ -22,6 +22,7 @@ const dlgPayload = stringifyDialogueArtifact({
 const dlgArtifactId = createHash('sha256').update(dlgPayload).digest('hex');
 const txSpy = jest.fn();
 const progressUpsertSpy = jest.fn();
+const relPutSpy = jest.fn();
 
 jest.mock('@las-flores/db', () => ({
   PgRevisionReader: class {
@@ -65,7 +66,35 @@ jest.mock('@las-flores/db', () => ({
         : undefined;
   },
   PgStoryThreadRepository: class {},
-  pgWorldPorts: () => ({}),
+  PgEndingCodexRepository: class {
+    list = async () => [{ playerId: 'player-1', characterId: 'hana', endingId: 'hana_friend', firstUnlockedAt: '2026-01-01T00:00:00.000Z' }];
+  },
+  pgWorldPorts: () => ({
+    clock: { get: async () => ({ day: 5, timeBlocks: 12 }) },
+    relationships: {
+      get: async () => ({
+        gameId: existingGameId,
+        characterId: 'hana',
+        trust: 10,
+        familiarity: 50,
+        alignment: 0,
+        tension: 20,
+        debt: 0,
+        visibility: 15,
+        status: 'acquaintance',
+        posture: 'guarded',
+        dailyVibe: 'calm',
+        memory: [],
+        flags: {},
+        lastEncounterDay: 1,
+        lastDecayDay: null,
+      }),
+      listForGame: async () => [],
+      put: async (r: unknown) => {
+        relPutSpy(r);
+      },
+    },
+  }),
   withOLTPTransaction: async (fn: (c: { query: () => Promise<{ rows: unknown[]; rowCount: number }> }) => unknown) => {
     txSpy();
     return fn({ query: async () => ({ rows: [], rowCount: 0 }) });
@@ -115,5 +144,20 @@ describe('runtime routes', () => {
     expect(chooseRes.body.data.nextNode.id).toBe('n2');
     expect(txSpy).toHaveBeenCalledTimes(1);
     expect(progressUpsertSpy).toHaveBeenCalledWith(expect.objectContaining({ currentNodeId: 'n2', revisionId: 'r1' }));
+  });
+  test('endings GET and hangout POST are mounted through the router', async () => {
+    const endingsRes = await request(app).get('/runtime/endings').set('authorization', 'x');
+    expect(endingsRes.status).toBe(200);
+    expect(endingsRes.body.data.endings).toEqual([
+      expect.objectContaining({ characterId: 'hana', endingId: 'hana_friend' }),
+    ]);
+
+    const hangoutRes = await request(app)
+      .post(`/runtime/games/${existingGameId}/hangout`)
+      .set('authorization', 'x')
+      .send({ character_id: 'hana', familiarity_delta: 2, daily_vibe: 'warm' });
+    expect(hangoutRes.status).toBe(200);
+    expect(hangoutRes.body.data.relationship).toEqual({ familiarity: 52, dailyVibe: 'warm' });
+    expect(relPutSpy).toHaveBeenCalledWith(expect.objectContaining({ familiarity: 52, dailyVibe: 'warm' }));
   });
 });

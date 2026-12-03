@@ -285,5 +285,97 @@ export {
   normaliseManifest,
 } from './revision/index.js';
 
+// Selective Simulation (#166 + #167): RelationshipGate, EventCard, Ending, Season, HangoutOutcomeIntent
+export type {
+  AxisBound,
+  GateIssue,
+  GateIssueCode,
+  GateTimeOfDay,
+  GateValidationResult,
+  RelationshipAxis,
+  RelationshipGate,
+  RelationshipSnapshot,
+} from './gate/relationship-gate.js';
+export {
+  GATE_ISSUE_CODES,
+  GATE_JSON_KEYS,
+  GATE_TIME_OF_DAY,
+  InvalidRelationshipGateError,
+  RELATIONSHIP_AXES,
+  RELATIONSHIP_AXIS_RANGES,
+  checkRelationshipGate,
+  evaluateRelationshipGate,
+  relationshipGateFromJSON,
+  relationshipGateToJSON,
+  validateRelationshipGate,
+} from './gate/relationship-gate.js';
+export type {
+  EventCard,
+  EventCardCategory,
+  EventCardIssue,
+  EventCardIssueCode,
+  EventCardValidationResult,
+} from './event-card/event-card.js';
+export {
+  EVENT_CARD_CATEGORIES,
+  EVENT_CARD_ISSUE_CODES,
+  EVENT_CARD_JSON_KEYS,
+  EVENT_CARD_REQUIRED_KEYS,
+  EVENT_CARD_SCHEMA_VERSION,
+  InvalidEventCardError,
+  eventCardFromJSON,
+  eventCardToJSON,
+  validateEventCard,
+} from './event-card/event-card.js';
+export type {
+  Ending,
+  EndingIssue,
+  EndingIssueCode,
+  EndingKind,
+  EndingValidationResult,
+} from './ending/ending.js';
+export {
+  ENDING_ISSUE_CODES,
+  ENDING_JSON_KEYS,
+  ENDING_KINDS,
+  ENDING_REQUIRED_KEYS,
+  ENDING_SCHEMA_VERSION,
+  InvalidEndingError,
+  endingFromJSON,
+  endingToJSON,
+  validateEnding,
+} from './ending/ending.js';
+export type {
+  Season,
+  SeasonIssue,
+  SeasonIssueCode,
+  SeasonValidationResult,
+} from './season/season.js';
+export {
+  DEFAULT_SEASON_LENGTH_DAYS,
+  InvalidSeasonError,
+  SEASON_ISSUE_CODES,
+  SEASON_JSON_KEYS,
+  SEASON_SCHEMA_VERSION,
+  seasonFromJSON,
+  seasonToJSON,
+  validateSeason,
+} from './season/season.js';
+export type {
+  HangoutIntentIssue,
+  HangoutIntentIssueCode,
+  HangoutOutcomeIntent,
+  HangoutVibe,
+  ParseHangoutIntentResult,
+} from './hangout/hangout-intent.js';
+export {
+  HANGOUT_INTENT_ISSUE_CODES,
+  HANGOUT_INTENT_JSON_KEYS,
+  HANGOUT_LIMITS,
+  HANGOUT_VIBES,
+  clampHangoutFamiliarityDelta,
+  parseHangoutIntent,
+} from './hangout/hangout-intent.js';
+
 // Legacy placeholder (for backwards compatibility)
 export const contractsReady = true as const;

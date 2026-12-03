@@ -85,3 +85,17 @@ export interface DialogueProgressRepository {
   get(playerId: string, gameId: string, dialogueSlug: string, opts?: { forUpdate?: boolean }): Promise<DialogueProgress | undefined>;
   upsert(input: DialogueProgressInput): Promise<void>;
 }
+
+/** Player-scoped unlocked ending in the Ending Codex (survives across replays). Mirrors db/ PgEndingCodexRepository. */
+export interface DiscoveredEnding {
+  playerId: string;
+  characterId: string;
+  endingId: string;
+  firstUnlockedAt: string;
+}
+
+export interface DiscoveredEndingRepository {
+  /** Insert-only: returns true when newly unlocked, false if already discovered. */
+  unlock(playerId: string, characterId: string, endingId: string): Promise<boolean>;
+  list(playerId: string): Promise<DiscoveredEnding[]>;
+}
