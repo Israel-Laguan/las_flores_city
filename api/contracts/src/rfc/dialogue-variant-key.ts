@@ -94,7 +94,7 @@ export function buildDialogueVariantKey(input: DialogueVariantKeyInput): string 
   const parts = [`s=${enc(status)}`, `a=[${axisSegments.join(',')}]`];
   if (input.tier) parts.push(`t=${input.tier}`);
   if (normalizedCastKey) parts.push(`c=${enc(normalizedCastKey)}`);
-  else if (input.castNeutral) parts.push('c=neutral');
+  else if (input.castNeutral) parts.push('cn=1');
   if (ctxEntries.length > 0) {
     parts.push(`ctx=[${ctxEntries.map(([k, v]) => `${enc(k)}:${enc(v!.trim().toLowerCase())}`).join(',')}]`);
   }

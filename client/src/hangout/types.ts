@@ -23,6 +23,7 @@ export interface HangoutTranscriptEntry {
   role: 'player' | 'npc';
   text: string;
   createdAt: string;
+  seq?: number;
   vibe?: HangoutVibe;
 }
 

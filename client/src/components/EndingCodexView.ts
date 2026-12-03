@@ -71,6 +71,7 @@ export class EndingCodexView {
       </div>
       <div class="codex-filters" role="group" aria-label="Ending categories"></div>
       <div class="codex-grid"></div>
+      <div class="codex-unmapped" hidden></div>
       <button class="view-back-btn" data-action="back">> BACK</button>
     `;
     return view;
@@ -97,13 +98,7 @@ export class EndingCodexView {
 
   async load(): Promise<void> {
     if (!this.hasExplicitDay) {
-      const freshDay = await this.fetchCurrentDay();
-      if (this.destroyed) return;
-      if (freshDay !== null) {
-        this.currentDay = freshDay;
-        const clockEl = this.container.querySelector('.codex-season-clock');
-        if (clockEl) clockEl.textContent = formatSeasonClock(this.currentDay);
-      }
+      void this.refreshCurrentDay();
     }
 
     let endings: DiscoveredEndingDTO[] | null = null;
@@ -123,6 +118,19 @@ export class EndingCodexView {
     }
     this.renderFilters();
     this.renderGrid();
+    this.renderUnmapped();
+  }
+
+  private async refreshCurrentDay(): Promise<void> {
+    try {
+      const freshDay = await this.fetchCurrentDay();
+      if (this.destroyed || freshDay === null) return;
+      this.currentDay = freshDay;
+      const clockEl = this.container.querySelector('.codex-season-clock');
+      if (clockEl) clockEl.textContent = formatSeasonClock(this.currentDay);
+    } catch {
+      // Keep default day if player state is temporarily unavailable.
+    }
   }
 
   private renderProgress(offlineNote?: string): void {
@@ -199,6 +207,38 @@ export class EndingCodexView {
       card.append(badge, title, meta);
       grid.appendChild(card);
     }
+  }
+
+  private renderUnmapped(): void {
+    const section = this.container.querySelector<HTMLElement>('.codex-unmapped');
+    if (!section) return;
+    section.innerHTML = '';
+    const extra = this.summary.unmappedDiscoveries;
+    if (extra.length === 0) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    const heading = document.createElement('h3');
+    heading.className = 'codex-unmapped-title';
+    heading.textContent = 'ADDITIONAL DISCOVERIES';
+    section.appendChild(heading);
+
+    const list = document.createElement('div');
+    list.className = 'codex-grid';
+    for (const item of extra) {
+      const card = document.createElement('div');
+      card.className = 'codex-card unlocked';
+      const title = document.createElement('div');
+      title.className = 'codex-card-title';
+      title.textContent = item.endingId;
+      const meta = document.createElement('div');
+      meta.className = 'codex-card-meta';
+      meta.textContent = `${item.characterId} · Unlocked ${item.firstUnlockedAt?.slice(0, 10) ?? ''}`;
+      card.append(title, meta);
+      list.appendChild(card);
+    }
+    section.appendChild(list);
   }
 
   destroy(): void {

@@ -19,14 +19,15 @@ async function requestRuntime<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: 'same-origin',
   });
 
-  const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const payload = await res.json().catch(() => ({}));
     const message = (payload as { error?: string }).error || `Runtime API error: ${res.status}`;
     const err = new Error(message) as Error & { status?: number };
     err.status = res.status;
     throw err;
   }
 
+  const payload = await res.json();
   return ((payload as { data?: T }).data ?? payload) as T;
 }
 
@@ -52,6 +53,9 @@ export async function postHangoutOutcome(
 
 /** Fetches the player-scoped Ending Codex from GET /api/runtime/endings. */
 export async function getEndingCodex(): Promise<DiscoveredEndingDTO[]> {
-  const data = await requestRuntime<{ endings?: DiscoveredEndingDTO[] }>('/endings');
-  return Array.isArray(data.endings) ? data.endings : [];
+  const data = await requestRuntime<{ endings?: unknown }>('/endings');
+  if (!data || !Array.isArray(data.endings)) {
+    throw new Error('Malformed endings response from runtime API');
+  }
+  return data.endings as DiscoveredEndingDTO[];
 }

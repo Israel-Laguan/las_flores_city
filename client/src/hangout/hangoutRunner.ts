@@ -14,12 +14,50 @@ export interface HangoutRunnerDeps {
   fetchImpl?: typeof fetch;
   submitOutcome?: (gameId: string, intent: HangoutOutcomePayload) => Promise<HangoutOutcomeResponse>;
   isEligible?: () => boolean;
+  isSessionActive?: () => boolean;
   timeoutMs?: number;
 }
 
 const DEFAULT_API_BASE = 'https://api.openai.com';
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const DEFAULT_TIMEOUT_MS = 20_000;
+
+let sessionGeneration = 0;
+
+/** Invalidates all in-flight hangout turns so they cannot persist rows after logout. */
+export function invalidateHangoutSession(): void {
+  sessionGeneration += 1;
+}
+
+async function fetchCompletionOnce(
+  fetchImpl: typeof fetch,
+  opts: {
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+    signal: AbortSignal;
+    useJsonFormat: boolean;
+  },
+): Promise<Response> {
+  const body: Record<string, unknown> = {
+    model: opts.model,
+    messages: opts.messages,
+    temperature: 0.7,
+  };
+  if (opts.useJsonFormat) {
+    body.response_format = { type: 'json_object' };
+  }
+  return fetchImpl(`${opts.baseUrl}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${opts.apiKey}`,
+    },
+    body: JSON.stringify(body),
+    signal: opts.signal,
+  });
+}
 
 async function callLlmEndpoint(
   fetchImpl: typeof fetch,
@@ -33,22 +71,29 @@ async function callLlmEndpoint(
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
-  let llmRes: Response;
   try {
-    llmRes = await fetchImpl(`${opts.baseUrl}/v1/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${opts.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: opts.model,
-        messages: opts.messages,
-        temperature: 0.7,
-        response_format: { type: 'json_object' },
-      }),
+    let llmRes = await fetchCompletionOnce(fetchImpl, {
+      ...opts,
       signal: controller.signal,
+      useJsonFormat: true,
     });
+    if (llmRes.status === 400 || llmRes.status === 422) {
+      llmRes = await fetchCompletionOnce(fetchImpl, {
+        ...opts,
+        signal: controller.signal,
+        useJsonFormat: false,
+      });
+    }
+    if (!llmRes.ok) {
+      const errBody = await llmRes.json().catch(() => ({}));
+      throw new Error(
+        (errBody as { error?: { message?: string } }).error?.message || `LLM error: ${llmRes.status}`,
+      );
+    }
+    const llmJson = (await llmRes.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    return llmJson.choices?.[0]?.message?.content ?? '';
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new Error('LLM request timed out. Check your local endpoint.');
@@ -57,18 +102,32 @@ async function callLlmEndpoint(
   } finally {
     clearTimeout(timer);
   }
+}
 
-  if (!llmRes.ok) {
-    const errBody = await llmRes.json().catch(() => ({}));
-    throw new Error(
-      (errBody as { error?: { message?: string } }).error?.message || `LLM error: ${llmRes.status}`,
-    );
+/**
+ * Replays pending hangout intents stored in IndexedDB, deleting each entry
+ * only after its runtime submission succeeds.
+ */
+export async function replayPendingHangoutIntents(
+  deps: Pick<HangoutRunnerDeps, 'idb' | 'submitOutcome' | 'isEligible'> = {},
+): Promise<number> {
+  const idb = deps.idb ?? hangoutIdb;
+  const submitOutcome = deps.submitOutcome ?? postHangoutOutcome;
+  if (deps.isEligible && !deps.isEligible()) return 0;
+
+  const pending = await idb.listPendingIntents();
+  let replayed = 0;
+  for (const item of pending) {
+    if (deps.isEligible && !deps.isEligible()) break;
+    try {
+      await submitOutcome(item.gameId, item.intent);
+      await idb.deletePendingIntent(item.id);
+      replayed += 1;
+    } catch {
+      // Retain failed intent for a later retry.
+    }
   }
-
-  const llmJson = (await llmRes.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  return llmJson.choices?.[0]?.message?.content ?? '';
+  return replayed;
 }
 
 /**
@@ -88,6 +147,9 @@ export async function runHangoutTurn(
   const idb = deps.idb ?? hangoutIdb;
   const fetchImpl = deps.fetchImpl ?? fetch;
   const submitOutcome = deps.submitOutcome ?? postHangoutOutcome;
+  const capturedGen = sessionGeneration;
+  const sessionStillActive = () =>
+    capturedGen === sessionGeneration && (!deps.isSessionActive || deps.isSessionActive());
 
   const credential = await idb.getCredential();
   if (!credential?.apiKey) {
@@ -117,6 +179,11 @@ export async function runHangoutTurn(
     messages: built.messages,
     timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   });
+
+  if (!sessionStillActive()) {
+    return { reply: '', intent: null, syncError: 'Session ended; hangout turn discarded.' };
+  }
+
   const { reply, intent } = parseHangoutLlmResponse(rawContent, input.context.characterId);
 
   await idb.appendTranscript({
@@ -124,7 +191,7 @@ export async function runHangoutTurn(
     role: 'player',
     text: input.playerMessage.trim(),
   });
-  if (reply) {
+  if (reply && sessionStillActive()) {
     await idb.appendTranscript({
       characterId: input.context.characterId,
       role: 'npc',
@@ -133,23 +200,25 @@ export async function runHangoutTurn(
     });
   }
 
-  if (!intent) {
-    return { reply, intent };
-  }
+  if (!intent) return { reply, intent };
   if (!input.gameId) {
     return { reply, intent, syncError: 'No active runtime game session; saved locally only.' };
+  }
+  if (!sessionStillActive()) {
+    return { reply, intent, syncError: 'Session ended; hangout sync skipped.' };
   }
   if (deps.isEligible && !deps.isEligible()) {
     return { reply, intent, syncError: 'Sync skipped: authored beat became active.' };
   }
 
+  await replayPendingHangoutIntents({ idb, submitOutcome, isEligible: deps.isEligible }).catch(() => 0);
+
   try {
     const serverSync = await submitOutcome(input.gameId, intent);
-    await idb.deletePendingIntent(`${input.gameId}:${intent.character_id}`).catch(() => undefined);
     return { reply, intent, serverSync };
   } catch (err) {
     const status = (err as { status?: number })?.status;
-    if (!status || status >= 500) {
+    if ((!status || status >= 500) && sessionStillActive()) {
       await idb.savePendingIntent(input.gameId, intent).catch(() => undefined);
     }
     return {

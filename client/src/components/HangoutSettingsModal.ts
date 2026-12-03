@@ -18,19 +18,23 @@ export class HangoutSettingsModal {
       this.dialog = this.buildDialog();
       document.body.appendChild(this.dialog);
     }
+    const dialog = this.dialog;
     try {
-      await this.populate();
+      await this.populate(dialog);
+      if (this.dialog !== dialog) return;
       this.setStatus('');
     } catch (err) {
+      if (this.dialog !== dialog) return;
       this.setStatus(
         err instanceof Error ? `Failed to read IndexedDB: ${err.message}` : 'IndexedDB unavailable.',
         true,
       );
     }
-    if (typeof this.dialog.showModal === 'function') {
-      if (!this.dialog.open) this.dialog.showModal();
+    if (this.dialog !== dialog) return;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
     } else {
-      this.dialog.setAttribute('open', '');
+      dialog.setAttribute('open', '');
     }
   }
 
@@ -80,16 +84,17 @@ export class HangoutSettingsModal {
     return dialog;
   }
 
-  private async populate(): Promise<void> {
-    if (!this.dialog) return;
+  private async populate(target: HTMLDialogElement | null = this.dialog): Promise<void> {
+    if (!target) return;
     const [cred, prompt] = await Promise.all([
       this.idb.getCredential(),
       this.idb.getPromptOverride('default'),
     ]);
-    const keyEl = this.dialog.querySelector<HTMLInputElement>('#idb-ai-key');
-    const baseEl = this.dialog.querySelector<HTMLInputElement>('#idb-ai-base');
-    const modelEl = this.dialog.querySelector<HTMLInputElement>('#idb-ai-model');
-    const promptEl = this.dialog.querySelector<HTMLTextAreaElement>('#idb-ai-prompt');
+    if (this.dialog !== target) return;
+    const keyEl = target.querySelector<HTMLInputElement>('#idb-ai-key');
+    const baseEl = target.querySelector<HTMLInputElement>('#idb-ai-base');
+    const modelEl = target.querySelector<HTMLInputElement>('#idb-ai-model');
+    const promptEl = target.querySelector<HTMLTextAreaElement>('#idb-ai-prompt');
     if (keyEl) keyEl.value = cred?.apiKey ?? '';
     if (baseEl) baseEl.value = cred?.apiBaseUrl ?? '';
     if (modelEl) modelEl.value = cred?.model ?? '';
@@ -107,15 +112,22 @@ export class HangoutSettingsModal {
     if (!raw) return null;
     try {
       const parsed = new URL(raw);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        return 'Base URL must use http:// or https://.';
+      const isLocal =
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === '[::1]';
+      if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+        return 'Base URL must use https:// (http:// is allowed only for localhost).';
+      }
+      if (parsed.search || parsed.hash) {
+        return 'Base URL must not include query parameters or fragments.';
       }
       if (/\/v1\/?$/i.test(parsed.pathname)) {
         return 'Base URL should omit the trailing /v1 path.';
       }
       return null;
     } catch {
-      return 'Base URL must be a valid http(s) URL.';
+      return 'Base URL must be a valid https:// URL.';
     }
   }
 

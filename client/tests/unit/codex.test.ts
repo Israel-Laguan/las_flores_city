@@ -43,13 +43,20 @@ describe('Season Ending Codex & HangoutPanel (#166 / #167)', () => {
           endingId: 'elena_friend',
           firstUnlockedAt: '2026-12-03T00:00:00.000Z',
         },
+        {
+          playerId: 'p1',
+          characterId: 'mateo',
+          endingId: 'mateo_unmapped_secret',
+          firstUnlockedAt: '2026-12-03T00:00:00.000Z',
+        },
       ],
     });
 
     await view.load();
     expect(container.querySelector('.codex-season-clock')?.textContent).toBe('DAY 14 / 30');
-    expect(container.querySelectorAll('.codex-card.unlocked')).toHaveLength(1);
+    expect(container.querySelectorAll('.codex-grid')[0]?.querySelectorAll('.codex-card.unlocked')).toHaveLength(1);
     expect(container.querySelectorAll('.codex-card.locked')).toHaveLength(4);
+    expect(container.querySelector('.codex-unmapped')?.textContent).toContain('mateo_unmapped_secret');
     expect(container.textContent).toContain('Signal Keepers');
     expect(container.textContent).toContain('???');
     view.destroy();
@@ -76,6 +83,7 @@ describe('Season Ending Codex & HangoutPanel (#166 / #167)', () => {
     eventBus.emit('dialogue:closed');
     eventBus.emit('story-thread:urgent');
     const blockedByThread = await panel.open({
+      urgentThreadActive: false,
       context: {
         characterId: 'elena',
         characterName: 'Elena',

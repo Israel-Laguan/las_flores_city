@@ -81,16 +81,28 @@ describe('dialogue-variant-key (#172 System A)', () => {
       }),
     ).toBe('s=friend|a=[trust:4,familiarity:*,alignment:*,tension:*,debt:*,visibility:*]|t=named|c=elena|ctx=[timeOfDay:night]');
 
-    expect(
-      buildDialogueVariantKey({
-        status: 'friend',
-        activeAxes: ['trust'],
-        axisValues: { trust: 60 },
-        tier: 'named',
-        castNeutral: true,
-        contextual: { timeOfDay: 'night' },
-      }),
-    ).toBe('s=friend|a=[trust:4,familiarity:*,alignment:*,tension:*,debt:*,visibility:*]|t=named|c=neutral|ctx=[timeOfDay:night]');
+    const neutralMarker = buildDialogueVariantKey({
+      status: 'friend',
+      activeAxes: ['trust'],
+      axisValues: { trust: 60 },
+      tier: 'named',
+      castNeutral: true,
+      contextual: { timeOfDay: 'night' },
+    });
+    expect(neutralMarker).toBe(
+      's=friend|a=[trust:4,familiarity:*,alignment:*,tension:*,debt:*,visibility:*]|t=named|cn=1|ctx=[timeOfDay:night]',
+    );
+
+    const literalNeutralCast = buildDialogueVariantKey({
+      status: 'friend',
+      activeAxes: ['trust'],
+      axisValues: { trust: 60 },
+      tier: 'named',
+      castKey: 'neutral',
+      contextual: { timeOfDay: 'night' },
+    });
+    expect(literalNeutralCast).not.toBe(neutralMarker);
+    expect(literalNeutralCast).toContain('|c=neutral|');
 
     // Delimiter injection in castKey cannot collide with structured ctx segments
     const injected = buildDialogueVariantKey({

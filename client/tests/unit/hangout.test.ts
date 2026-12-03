@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HangoutIdbStore } from '../../src/hangout/hangoutIdb';
-import { runHangoutTurn } from '../../src/hangout/hangoutRunner';
+import {
+  invalidateHangoutSession,
+  replayPendingHangoutIntents,
+  runHangoutTurn,
+} from '../../src/hangout/hangoutRunner';
 import { parseHangoutLlmResponse } from '../../src/hangout/outcomeParser';
 import { isHangoutEligible } from '../../src/hangout/postureCues';
 import { buildHangoutPrompt } from '../../src/hangout/promptBuilder';
@@ -181,5 +185,77 @@ describe('AI Hangout (#167)', () => {
       { idb, fetchImpl, submitOutcome: failSync, isEligible: () => false },
     );
     expect(skipped.syncError).toContain('authored beat');
+
+    // Replay stored pending intents when runtime recovers
+    const okSync = vi.fn(async () => ({
+      characterId: 'elena',
+      day: 3,
+      requested: { dailyVibe: 'calm' as const },
+      applied: { dailyVibe: 'calm' as const },
+      relationship: { familiarity: 10, dailyVibe: 'calm' },
+    }));
+    expect(await replayPendingHangoutIntents({ idb, submitOutcome: okSync })).toBe(1);
+    expect(await idb.listPendingIntents()).toHaveLength(0);
+  });
+
+  it('retries without response_format on HTTP 400 and discards turn after logout invalidation', async () => {
+    const idb = new HangoutIdbStore(createMemoryIdbFactory());
+    await idb.saveCredential({ apiKey: 'sk-local' });
+
+    let calls = 0;
+    const fallbackFetch = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return new Response(JSON.stringify({ error: { message: 'unsupported' } }), { status: 400 });
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ reply: 'Fallback worked.', outcome: { daily_vibe: 'warm' } }) } }],
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+
+    const okRes = await runHangoutTurn(
+      {
+        context: {
+          characterId: 'elena',
+          characterName: 'Elena',
+          characterLore: 'Netrunner.',
+          sceneName: 'Bar',
+          timeOfDay: 'night',
+          posture: 'WARM',
+        },
+        playerMessage: 'Hey.',
+      },
+      { idb, fetchImpl: fallbackFetch },
+    );
+    expect(okRes.reply).toBe('Fallback worked.');
+    expect(calls).toBe(2);
+
+    // Logout mid-flight must prevent writing transcript rows
+    const logoutFetch = vi.fn(async () => {
+      invalidateHangoutSession();
+      await idb.clearAll();
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ reply: 'Ghost reply' }) } }] }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+
+    const discarded = await runHangoutTurn(
+      {
+        context: {
+          characterId: 'elena',
+          characterName: 'Elena',
+          characterLore: 'Netrunner.',
+          sceneName: 'Bar',
+          timeOfDay: 'night',
+          posture: 'WARM',
+        },
+        playerMessage: 'Stale message',
+      },
+      { idb, fetchImpl: logoutFetch },
+    );
+    expect(discarded.reply).toBe('');
+    expect(await idb.listTranscript('elena')).toHaveLength(0);
   });
 });

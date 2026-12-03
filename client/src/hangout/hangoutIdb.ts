@@ -8,6 +8,12 @@ import type {
 export const HANGOUT_DB_NAME = 'las-flores-ai-hangout';
 export const HANGOUT_DB_VERSION = 2;
 
+let monotonicSeq = 0;
+
+function nextSeq(): number {
+  monotonicSeq += 1;
+  return monotonicSeq;
+}
 const STORES = {
   credentials: 'credentials',
   prompts: 'prompts',
@@ -67,7 +73,10 @@ export class HangoutIdbStore {
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('Failed to open IndexedDB'));
+      req.onerror = () => {
+        this.dbPromise = null;
+        reject(req.error ?? new Error('Failed to open IndexedDB'));
+      };
     });
 
     return this.dbPromise;
@@ -136,13 +145,15 @@ export class HangoutIdbStore {
   }
 
   async appendTranscript(
-    entry: Omit<HangoutTranscriptEntry, 'id' | 'createdAt'>,
+    entry: Omit<HangoutTranscriptEntry, 'id' | 'createdAt' | 'seq'>,
   ): Promise<HangoutTranscriptEntry> {
     const db = await this.openDb();
+    const seq = nextSeq();
     const record: HangoutTranscriptEntry = {
       ...entry,
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      id: `${Date.now()}_${seq}_${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
+      seq,
     };
     const tx = db.transaction(STORES.transcripts, 'readwrite');
     tx.objectStore(STORES.transcripts).put(record);
@@ -160,7 +171,7 @@ export class HangoutIdbStore {
     );
     await txDone(tx);
     return matched
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.seq ?? 0) - (b.seq ?? 0))
       .slice(-limit);
   }
 
@@ -179,8 +190,9 @@ export class HangoutIdbStore {
 
   async savePendingIntent(gameId: string, intent: PendingHangoutIntent['intent']): Promise<PendingHangoutIntent> {
     const db = await this.openDb();
+    const seq = nextSeq();
     const record: PendingHangoutIntent = {
-      id: `${gameId}:${intent.character_id}`,
+      id: `${gameId}:${intent.character_id}:${Date.now()}_${seq}`,
       gameId,
       intent,
       createdAt: new Date().toISOString(),

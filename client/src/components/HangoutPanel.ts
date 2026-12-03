@@ -84,8 +84,15 @@ export class HangoutPanel {
   private checkEligible(overrideUrgent?: boolean): boolean {
     return isHangoutEligible({
       dialogueActive: this.dialogueActive,
-      urgentThreadActive: overrideUrgent ?? this.urgentThreadActive,
+      urgentThreadActive: Boolean(this.urgentThreadActive || overrideUrgent),
     });
+  }
+
+  /** Resets rendered state on logout while keeping eventBus startup subscriptions active. */
+  reset(): void {
+    this.close();
+    this.busy = false;
+    this.container.innerHTML = '';
   }
 
   async open(payload: HangoutOpenPayload): Promise<boolean> {
@@ -214,7 +221,7 @@ export class HangoutPanel {
           ...this.runnerDeps,
         },
       );
-      if (!this.current || this.current.context.characterId !== activeCharId) return;
+      if (this.current !== activePayload) return;
       if (input && input.value.trim() === message) input.value = '';
       await this.refreshTranscript(activeCharId);
 
@@ -227,7 +234,7 @@ export class HangoutPanel {
       if (result.syncError) parts.push(`(Sync: ${result.syncError})`);
       this.setStatus(parts.join(' · ') || 'Saved locally.');
     } catch (err) {
-      if (this.current?.context.characterId === activeCharId) {
+      if (this.current === activePayload) {
         this.setStatus(err instanceof Error ? err.message : 'Hangout failed', true);
       }
     } finally {
