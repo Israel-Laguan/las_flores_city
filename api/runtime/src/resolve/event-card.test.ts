@@ -115,7 +115,18 @@ describe('pickEventCard', () => {
         timeOfDay: 'day',
         flags: new Set(),
       }),
-    ).toThrow(/at least 1/);
+    ).toThrow(/positive safe integer/);
+  });
+
+  test('handles weights exceeding 2^32 without making lighter cards unreachable', () => {
+    const heavy: EventCard = { ...cardA, slug: 'a_heavy', weight: 2 ** 32 };
+    const light: EventCard = { ...cardB, slug: 'z_light', weight: 2 ** 32 };
+    const picked = new Set<string>();
+    for (let day = 1; day <= 20; day++) {
+      const c = pickEventCard([heavy, light], { gameId: 'g1', day, relationship: rel, timeOfDay: 'day', flags: new Set() });
+      if (c) picked.add(c.slug);
+    }
+    expect(picked).toEqual(new Set(['a_heavy', 'z_light']));
   });
 
   test('respects cooldown_days', () => {

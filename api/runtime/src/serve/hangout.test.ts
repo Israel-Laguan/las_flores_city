@@ -211,4 +211,15 @@ describe('POST /runtime/games/:gameId/hangout (validation, caps, and auth)', () 
       },
     });
   });
+
+  test('serializes concurrent direct-port requests so only one succeeds per day', async () => {
+    const { gameId, world, handler } = await setup();
+    const [r1, r2] = await Promise.all([
+      handler({ playerId: 'p1', params: { gameId }, body: { character_id: 'hana', familiarity_delta: 2 } }),
+      handler({ playerId: 'p1', params: { gameId }, body: { character_id: 'hana', familiarity_delta: 2 } }),
+    ]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 409]);
+    const [stored] = await world.relationships.listForGame(gameId);
+    expect(stored?.familiarity).toBe(52);
+  });
 });

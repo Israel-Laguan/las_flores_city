@@ -41,8 +41,20 @@ async function findRelationship(
   return all.find((r) => r.characterId === characterId);
 }
 
-export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) =>
-  async (req: HandlerRequest): Promise<HandlerResponse> => {
+export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) => {
+  const directQueues = new Map<string, Promise<unknown>>();
+  const runSerialized = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
+    const prev = directQueues.get(key) ?? Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tail = next.then(() => undefined, () => undefined);
+    directQueues.set(key, tail);
+    void tail.then(() => {
+      if (directQueues.get(key) === tail) directQueues.delete(key);
+    });
+    return next;
+  };
+
+  return async (req: HandlerRequest): Promise<HandlerResponse> => {
     const gameId = req.params?.gameId;
     if (!gameId || !isUuid(gameId)) return fail(400, 'invalid gameId');
     if ((await deps.games.getGame(req.playerId, gameId)) === undefined) return fail(404, 'game not found');
@@ -107,5 +119,7 @@ export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) =>
     if (!deps.clock || !deps.relationships) {
       return fail(500, 'hangout handler misconfigured');
     }
-    return execute({ clock: deps.clock, relationships: deps.relationships });
+    const { clock, relationships } = deps;
+    return runSerialized(`${gameId}\u0000${intent.character_id}`, () => execute({ clock, relationships }));
   };
+};

@@ -1,6 +1,7 @@
 // api/runtime/src/resolve/event-card.ts
 // #166: Deterministic posture/gate-driven EventCard selection.
 
+import { createHash } from 'node:crypto';
 import {
   evaluateRelationshipGate,
   type EventCard,
@@ -19,14 +20,10 @@ export interface PickEventCardContext {
   lastPlayedDayByCard?: ReadonlyMap<string, number>;
 }
 
-/** Deterministic 32-bit FNV-1a hash (no Math.random / Date). */
-function fnv1a32(input: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
+/** Deterministic 64-bit unsigned hash from SHA-256 (covers full safe-integer weights). */
+function hash64(input: string): bigint {
+  const digest = createHash('sha256').update(input).digest();
+  return digest.readBigUInt64BE(0);
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -54,16 +51,20 @@ export function pickEventCard(
 
   if (eligible.length === 0) return undefined;
 
-  const totalWeight = eligible.reduce((sum, c) => sum + c.weight, 0);
-  if (totalWeight < 1) {
-    throw new Error('pickEventCard: eligible card weights must sum to at least 1');
+  let totalWeight = 0n;
+  for (const c of eligible) {
+    if (!Number.isSafeInteger(c.weight) || c.weight < 1) {
+      throw new Error(`pickEventCard: card '${c.slug}' weight must be a positive safe integer`);
+    }
+    totalWeight += BigInt(c.weight);
   }
   const seed = `${ctx.gameId}|${ctx.day}|${charId}`;
-  let target = fnv1a32(seed) % totalWeight;
+  let target = hash64(seed) % totalWeight;
 
   for (const card of eligible) {
-    if (target < card.weight) return card;
-    target -= card.weight;
+    const w = BigInt(card.weight);
+    if (target < w) return card;
+    target -= w;
   }
   throw new Error('pickEventCard: unreachable weighted selection state');
 }
