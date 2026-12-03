@@ -62,8 +62,7 @@ export type FactIssueCode = (typeof FACT_ISSUE_CODES)[keyof typeof FACT_ISSUE_CO
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-const safeStr = (v: unknown): string =>
-  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v == null ? String(v) : typeof v;
+const safeStr = (v: unknown): string => (v === null || typeof v !== 'object' ? String(v) : 'object');
 
 /** Validates a FactDef registry entry. */
 export function validateFactDef(raw: unknown): ValidationResult<FactIssueCode> {

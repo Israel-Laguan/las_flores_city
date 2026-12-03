@@ -189,6 +189,7 @@ export {
   InvalidDialogueDefError,
   dialogueDefFromJSON,
   dialogueDefToJSON,
+  extractDialogueFlagRefs,
   extractDialogueFlags,
   validateDialogueDef,
 } from './dialogue/dialogue-def.js';

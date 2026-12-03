@@ -404,21 +404,36 @@ function cloneEffects(e: DialogueEffects): DialogueEffects {
   return out;
 }
 
-/** Extracts all flag slugs referenced in node/choice conditions or effects.flag_set (sorted, unique). */
-export function extractDialogueFlags(def: DialogueDef): string[] {
-  const flags = new Set<string>();
-  const addEffects = (e?: DialogueEffects) => {
-    if (e?.flag_set) {
-      for (const k of Object.keys(e.flag_set)) flags.add(k);
-    }
-  };
-  for (const node of Object.values(def.nodes)) {
-    if (node.condition) for (const f of extractFlagSlugs(node.condition)) flags.add(f);
-    addEffects(node.effects);
-    for (const choice of node.choices ?? []) {
-      if (choice.condition) for (const f of extractFlagSlugs(choice.condition)) flags.add(f);
-      addEffects(choice.effects);
+function collectNodeOrChoiceFlags(
+  obj: Record<string, unknown>,
+  basePath: string,
+  out: Array<{ flag: string; path: string }>,
+): void {
+  if (isConditionExpr(obj.condition)) {
+    for (const f of extractFlagSlugs(obj.condition)) out.push({ flag: f, path: `${basePath}.condition` });
+  }
+  if (isPlainObject(obj.effects) && isPlainObject(obj.effects.flag_set)) {
+    for (const k of Object.keys(obj.effects.flag_set)) out.push({ flag: k, path: `${basePath}.effects.flag_set.${k}` });
+  }
+}
+
+/** Path-aware, shape-tolerant extractor for flag slugs in a dialogue `nodes` map (shared by planning). */
+export function extractDialogueFlagRefs(nodes: unknown): Array<{ flag: string; path: string }> {
+  const out: Array<{ flag: string; path: string }> = [];
+  if (!isPlainObject(nodes)) return out;
+  for (const [nid, node] of Object.entries(nodes)) {
+    if (!isPlainObject(node)) continue;
+    collectNodeOrChoiceFlags(node, `nodes.${nid}`, out);
+    if (Array.isArray(node.choices)) {
+      node.choices.forEach((choice, ci) => {
+        if (isPlainObject(choice)) collectNodeOrChoiceFlags(choice, `nodes.${nid}.choices[${ci}]`, out);
+      });
     }
   }
-  return [...flags].sort();
+  return out;
+}
+
+/** Extracts all flag slugs referenced in node/choice conditions or effects.flag_set (sorted, unique). */
+export function extractDialogueFlags(def: DialogueDef): string[] {
+  return [...new Set(extractDialogueFlagRefs(def.nodes).map((r) => r.flag))].sort();
 }

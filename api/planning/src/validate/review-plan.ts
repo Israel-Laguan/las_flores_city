@@ -57,10 +57,11 @@ export async function reviewPlan(
 
   const factMap = new Map<string, FactDef>();
   for (const f of input.facts ?? []) factMap.set(f.fact_id, f);
-  for (const d of validDeltas) {
-    if (d.entity_type === 'fact' && d.op === 'DELETE') {
+  for (const d of input.deltas) {
+    if (!isPlainObject(d)) continue;
+    if (d.entity_type === 'fact' && d.op === 'DELETE' && typeof d.entity_slug === 'string') {
       factMap.delete(d.entity_slug);
-    } else if (d.entity_type === 'fact' && d.op === 'ADD' && d.payload && validateFactDef(d.payload).valid) {
+    } else if (d.entity_type === 'fact' && d.op === 'ADD' && isPlainObject(d.payload) && validateFactDef(d.payload).valid) {
       const f = d.payload as unknown as FactDef;
       factMap.set(f.fact_id, f);
     }

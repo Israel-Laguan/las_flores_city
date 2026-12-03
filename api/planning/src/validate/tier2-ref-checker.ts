@@ -3,6 +3,7 @@
 
 import {
   createValidationResult,
+  extractDialogueFlagRefs,
   extractFlagSlugs,
   isConditionExpr,
   type PlanDelta,
@@ -56,21 +57,6 @@ function collectPlanSets(deltas: readonly PlanDelta[]) {
   };
 }
 
-function collectConditionAndEffectFlags(
-  obj: Record<string, unknown>,
-  basePath: string,
-  add: (kind: RefItem['kind'], id: string, path: string) => void,
-): void {
-  if (isConditionExpr(obj.condition)) {
-    extractFlagSlugs(obj.condition).forEach((f) => add('flag', f, `${basePath}.condition`));
-  }
-  if (isObj(obj.effects) && isObj(obj.effects.flag_set)) {
-    for (const f of Object.keys(obj.effects.flag_set)) {
-      add('flag', f, `${basePath}.effects.flag_set.${f}`);
-    }
-  }
-}
-
 function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
   if (d.op === 'DELETE' || !d.payload) return [];
   const p = d.payload;
@@ -107,17 +93,12 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
     }
   } else if (d.entity_type === 'dialogue' && isObj(p.nodes)) {
     for (const [nid, node] of Object.entries(p.nodes)) {
-      if (!isObj(node)) continue;
-      const nodePath = `${prefix}.payload.nodes.${nid}`;
-      if (typeof node.speaker_id === 'string' && node.speaker_id.length > 0) {
-        add('character', node.speaker_id, `${nodePath}.speaker_id`);
+      if (isObj(node) && typeof node.speaker_id === 'string' && node.speaker_id.length > 0) {
+        add('character', node.speaker_id, `${prefix}.payload.nodes.${nid}.speaker_id`);
       }
-      collectConditionAndEffectFlags(node, nodePath, add);
-      if (Array.isArray(node.choices)) {
-        node.choices.forEach((c, ci) => {
-          if (isObj(c)) collectConditionAndEffectFlags(c, `${nodePath}.choices[${ci}]`, add);
-        });
-      }
+    }
+    for (const ref of extractDialogueFlagRefs(p.nodes)) {
+      add('flag', ref.flag, `${prefix}.payload.${ref.path}`);
     }
   } else if (d.entity_type === 'fact' && typeof p.owner_character_id === 'string') {
     add('character', p.owner_character_id, `${prefix}.payload.owner_character_id`);

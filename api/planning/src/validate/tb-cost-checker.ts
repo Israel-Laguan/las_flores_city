@@ -15,6 +15,7 @@ export const TB_COST_ISSUE_CODES = {
   TB_COST_INVALID: 'TB_COST_INVALID',
   TB_PROSE_MISMATCH: 'TB_PROSE_MISMATCH',
   TB_PROSE_LLM_HINT: 'TB_PROSE_LLM_HINT',
+  TB_WALK_TRUNCATED: 'TB_WALK_TRUNCATED',
 } as const;
 
 export type TbCostIssueCode = (typeof TB_COST_ISSUE_CODES)[keyof typeof TB_COST_ISSUE_CODES];
@@ -72,9 +73,21 @@ export async function checkDialogueTbCost(
   const visitedStates = new Set<string>();
   const reportedIssues = new Set<string>();
   let walkVisits = 0;
+  let limitHit = false;
 
   const walk = async (nodeId: string, pathTb: number, depth: number, inPath: Set<string>): Promise<boolean> => {
-    if (++walkVisits > MAX_WALK_VISITS) return true;
+    if (++walkVisits > MAX_WALK_VISITS) {
+      if (!limitHit) {
+        limitHit = true;
+        issues.push({
+          code: TB_COST_ISSUE_CODES.TB_WALK_TRUNCATED,
+          path: 'nodes',
+          message: `dialogue TB traversal truncated after ${MAX_WALK_VISITS} node visits`,
+          severity: 'warning',
+        });
+      }
+      return true;
+    }
     const stateKey = `${nodeId}:${pathTb}`;
     if (inPath.has(nodeId)) return true; // cycle-truncated
     if (visitedStates.has(stateKey)) return false;
