@@ -2,7 +2,7 @@
 // SC-1004: Per-character item possession ledger contract (per SC-S9 spike verdict).
 
 import { isValidSlug } from '../scene/slug.js';
-import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
+import { createValidationResult, safeStr, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
 
 /** Active in v1: acquired | retired | consumed | lost. */
 export const ITEM_POSSESSION_STATES = ['acquired', 'retired', 'consumed', 'lost'] as const;
@@ -49,8 +49,6 @@ export type ItemEventIssueCode = (typeof ITEM_EVENT_ISSUE_CODES)[keyof typeof IT
 const OP_SET: ReadonlySet<string> = new Set(ITEM_EVENT_OPS);
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-const safeStr = (v: unknown): string =>
-  v === null || (typeof v !== 'object' && typeof v !== 'function') ? String(v) : typeof v;
 
 /** Validates an ItemEvent possession transition input. */
 export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssueCode> {

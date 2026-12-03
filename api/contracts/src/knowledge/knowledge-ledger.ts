@@ -2,7 +2,7 @@
 // SC-1001: Explicit-only knowledge ledger contract (per SC-S8 spike verdict).
 
 import { isValidSlug } from '../scene/slug.js';
-import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
+import { createValidationResult, safeStr, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
 
 export const PLAYER_CHARACTER_ID = 'player' as const;
 export const ACQUIRED_VIA_VALUES = ['witnessed', 'told', 'inferred'] as const;
@@ -62,8 +62,6 @@ export type FactIssueCode = (typeof FACT_ISSUE_CODES)[keyof typeof FACT_ISSUE_CO
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-const safeStr = (v: unknown): string =>
-  v === null || (typeof v !== 'object' && typeof v !== 'function') ? String(v) : typeof v;
 
 /** Validates a FactDef registry entry. */
 export function validateFactDef(raw: unknown): ValidationResult<FactIssueCode> {

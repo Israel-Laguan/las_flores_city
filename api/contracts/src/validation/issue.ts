@@ -34,6 +34,11 @@ export function createValidationResult<Code extends string>(
   return { valid: !issues.some((i) => i.severity === 'error'), issues };
 }
 
+/** Formats an unknown value for validation messages without invoking object/function coercion. */
+export function safeStr(v: unknown): string {
+  return v === null || (typeof v !== 'object' && typeof v !== 'function') ? String(v) : typeof v;
+}
+
 /** Builds an issue path: strings join with dots, numbers become `[n]`. */
 export function issuePath(...parts: ReadonlyArray<string | number>): string {
   let out = '';

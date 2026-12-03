@@ -2,7 +2,7 @@
 // SC-601 / SC-602: Scene-shaped plan deltas and intake proposal contracts.
 
 import { isValidSlug } from '../scene/slug.js';
-import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
+import { createValidationResult, safeStr, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
 
 export const PLAN_ENTITY_TYPES = [
   'scene_def',
@@ -59,8 +59,6 @@ const OP_SET: ReadonlySet<string> = new Set(PLAN_DELTA_OPS);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
-const safeStr = (v: unknown): string =>
-  v === null || (typeof v !== 'object' && typeof v !== 'function') ? String(v) : typeof v;
 
 /** Validates the structural envelope of a single PlanDelta. */
 export function validatePlanDeltaShape(raw: unknown): ValidationResult<PlanDeltaIssueCode> {
