@@ -18,9 +18,17 @@ export class HangoutSettingsModal {
       this.dialog = this.buildDialog();
       document.body.appendChild(this.dialog);
     }
-    await this.populate();
+    try {
+      await this.populate();
+      this.setStatus('');
+    } catch (err) {
+      this.setStatus(
+        err instanceof Error ? `Failed to read IndexedDB: ${err.message}` : 'IndexedDB unavailable.',
+        true,
+      );
+    }
     if (typeof this.dialog.showModal === 'function') {
-      this.dialog.showModal();
+      if (!this.dialog.open) this.dialog.showModal();
     } else {
       this.dialog.setAttribute('open', '');
     }
@@ -95,6 +103,22 @@ export class HangoutSettingsModal {
     el.style.color = isError ? 'var(--color-error)' : 'var(--color-accent)';
   }
 
+  private validateBaseUrl(raw: string): string | null {
+    if (!raw) return null;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return 'Base URL must use http:// or https://.';
+      }
+      if (/\/v1\/?$/i.test(parsed.pathname)) {
+        return 'Base URL should omit the trailing /v1 path.';
+      }
+      return null;
+    } catch {
+      return 'Base URL must be a valid http(s) URL.';
+    }
+  }
+
   private async handleSave(): Promise<void> {
     if (!this.dialog) return;
     const apiKey = this.dialog.querySelector<HTMLInputElement>('#idb-ai-key')?.value.trim() ?? '';
@@ -106,20 +130,39 @@ export class HangoutSettingsModal {
       this.setStatus('API key is required.', true);
       return;
     }
-
-    await this.idb.saveCredential({ apiKey, apiBaseUrl, model });
-    if (instructions) {
-      await this.idb.savePromptOverride('default', instructions);
-    } else {
-      await this.idb.clearPromptOverride('default');
+    const urlError = this.validateBaseUrl(apiBaseUrl);
+    if (urlError) {
+      this.setStatus(urlError, true);
+      return;
     }
-    this.setStatus('SAVED LOCALLY IN INDEXEDDB');
+
+    try {
+      await this.idb.saveCredential({ apiKey, apiBaseUrl, model });
+      if (instructions) {
+        await this.idb.savePromptOverride('default', instructions);
+      } else {
+        await this.idb.clearPromptOverride('default');
+      }
+      this.setStatus('SAVED LOCALLY IN INDEXEDDB');
+    } catch (err) {
+      this.setStatus(
+        err instanceof Error ? `Failed to save: ${err.message}` : 'Failed to save to IndexedDB.',
+        true,
+      );
+    }
   }
 
   private async handleClear(): Promise<void> {
-    await Promise.all([this.idb.clearCredential(), this.idb.clearPromptOverride('default')]);
-    await this.populate();
-    this.setStatus('LOCAL KEY & PROMPT CLEARED');
+    try {
+      await this.idb.clearAll();
+      await this.populate();
+      this.setStatus('ALL LOCAL HANGOUT DATA CLEARED');
+    } catch (err) {
+      this.setStatus(
+        err instanceof Error ? `Failed to clear: ${err.message}` : 'Failed to clear IndexedDB.',
+        true,
+      );
+    }
   }
 
   destroy(): void {

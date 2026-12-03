@@ -15,11 +15,19 @@ describe('Season Ending Codex & HangoutPanel (#166 / #167)', () => {
         endingId: 'elena_lover',
         firstUnlockedAt: '2026-12-03T00:00:00.000Z',
       },
+      {
+        playerId: 'p1',
+        characterId: 'mateo',
+        endingId: 'mateo_unmapped_secret',
+        firstUnlockedAt: '2026-12-03T00:00:00.000Z',
+      },
     ]);
 
     expect(summary.discoveredCount).toBe(1);
     expect(summary.totalCount).toBe(5);
     expect(summary.completionPercent).toBe(20);
+    expect(summary.unmappedDiscoveries).toHaveLength(1);
+    expect(summary.countsByKind.friend.discovered).toBe(0);
     expect(filterCodexEntries(summary.entries, 'romance')).toHaveLength(1);
     expect(formatSeasonClock(12)).toBe('DAY 12 / 30');
   });
@@ -66,6 +74,20 @@ describe('Season Ending Codex & HangoutPanel (#166 / #167)', () => {
     expect(openedDuringDialogue).toBe(false);
 
     eventBus.emit('dialogue:closed');
+    eventBus.emit('story-thread:urgent');
+    const blockedByThread = await panel.open({
+      context: {
+        characterId: 'elena',
+        characterName: 'Elena',
+        characterLore: 'Netrunner.',
+        sceneName: 'Bar',
+        timeOfDay: 'night',
+        posture: 'WARM',
+      },
+    });
+    expect(blockedByThread).toBe(false);
+
+    eventBus.emit('story-thread:cleared');
     const openedAfterDialogue = await panel.open({
       context: {
         characterId: 'elena',

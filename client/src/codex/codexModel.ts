@@ -21,16 +21,8 @@ export interface CodexSummary {
   totalCount: number;
   completionPercent: number;
   entries: CodexEntryView[];
+  unmappedDiscoveries: DiscoveredEndingDTO[];
   countsByKind: Record<EndingKind, { discovered: number; total: number }>;
-}
-
-function inferKindFromId(endingId: string): EndingKind {
-  const lower = endingId.toLowerCase();
-  if (lower.includes('lover') || lower.includes('romance')) return 'romance';
-  if (lower.includes('rival')) return 'rival';
-  if (lower.includes('distant') || lower.includes('wrong_time')) return 'distant';
-  if (lower.includes('broken') || lower.includes('beyond_repair')) return 'beyond_repair';
-  return 'friend';
 }
 
 export function buildCodexSummary(
@@ -56,17 +48,7 @@ export function buildCodexSummary(
     };
   });
 
-  for (const item of discovered) {
-    if (seenIds.has(item.endingId)) continue;
-    entries.push({
-      endingId: item.endingId,
-      characterId: item.characterId,
-      title: item.endingId.replace(/_/g, ' '),
-      kind: inferKindFromId(item.endingId),
-      unlocked: true,
-      firstUnlockedAt: item.firstUnlockedAt,
-    });
-  }
+  const unmappedDiscoveries = discovered.filter((item) => !seenIds.has(item.endingId));
 
   const countsByKind = {} as Record<EndingKind, { discovered: number; total: number }>;
   for (const kind of ENDING_KINDS) {
@@ -81,7 +63,14 @@ export function buildCodexSummary(
   const totalCount = entries.length;
   const completionPercent = totalCount === 0 ? 0 : Math.round((discoveredCount / totalCount) * 100);
 
-  return { discoveredCount, totalCount, completionPercent, entries, countsByKind };
+  return {
+    discoveredCount,
+    totalCount,
+    completionPercent,
+    entries,
+    unmappedDiscoveries,
+    countsByKind,
+  };
 }
 
 export function filterCodexEntries(

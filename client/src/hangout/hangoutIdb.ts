@@ -2,15 +2,17 @@ import type {
   HangoutTranscriptEntry,
   LocalAiCredential,
   LocalPromptOverride,
+  PendingHangoutIntent,
 } from './types';
 
 export const HANGOUT_DB_NAME = 'las-flores-ai-hangout';
-export const HANGOUT_DB_VERSION = 1;
+export const HANGOUT_DB_VERSION = 2;
 
 const STORES = {
   credentials: 'credentials',
   prompts: 'prompts',
   transcripts: 'transcripts',
+  pendingIntents: 'pending_intents',
 } as const;
 
 function reqToPromise<T>(req: IDBRequest<T>): Promise<T> {
@@ -59,6 +61,9 @@ export class HangoutIdbStore {
         if (!db.objectStoreNames.contains(STORES.transcripts)) {
           const store = db.createObjectStore(STORES.transcripts, { keyPath: 'id' });
           store.createIndex('by_character', 'characterId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(STORES.pendingIntents)) {
+          db.createObjectStore(STORES.pendingIntents, { keyPath: 'id' });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -146,14 +151,15 @@ export class HangoutIdbStore {
   }
 
   async listTranscript(characterId: string, limit = 20): Promise<HangoutTranscriptEntry[]> {
+    if (limit <= 0) return [];
     const db = await this.openDb();
     const tx = db.transaction(STORES.transcripts, 'readonly');
-    const all = await reqToPromise<HangoutTranscriptEntry[]>(
-      tx.objectStore(STORES.transcripts).getAll(),
+    const store = tx.objectStore(STORES.transcripts);
+    const matched = await reqToPromise<HangoutTranscriptEntry[]>(
+      store.index('by_character').getAll(characterId),
     );
     await txDone(tx);
-    return all
-      .filter((e) => e.characterId === characterId)
+    return matched
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .slice(-limit);
   }
@@ -162,13 +168,60 @@ export class HangoutIdbStore {
     const db = await this.openDb();
     const tx = db.transaction(STORES.transcripts, 'readwrite');
     const store = tx.objectStore(STORES.transcripts);
-    const all = await reqToPromise<HangoutTranscriptEntry[]>(store.getAll());
-    for (const item of all) {
-      if (item.characterId === characterId) {
-        store.delete(item.id);
-      }
+    const matched = await reqToPromise<HangoutTranscriptEntry[]>(
+      store.index('by_character').getAll(characterId),
+    );
+    for (const item of matched) {
+      store.delete(item.id);
     }
     await txDone(tx);
+  }
+
+  async savePendingIntent(gameId: string, intent: PendingHangoutIntent['intent']): Promise<PendingHangoutIntent> {
+    const db = await this.openDb();
+    const record: PendingHangoutIntent = {
+      id: `${gameId}:${intent.character_id}`,
+      gameId,
+      intent,
+      createdAt: new Date().toISOString(),
+    };
+    const tx = db.transaction(STORES.pendingIntents, 'readwrite');
+    tx.objectStore(STORES.pendingIntents).put(record);
+    await txDone(tx);
+    return record;
+  }
+
+  async listPendingIntents(): Promise<PendingHangoutIntent[]> {
+    const db = await this.openDb();
+    const tx = db.transaction(STORES.pendingIntents, 'readonly');
+    const all = await reqToPromise<PendingHangoutIntent[]>(
+      tx.objectStore(STORES.pendingIntents).getAll(),
+    );
+    await txDone(tx);
+    return all;
+  }
+
+  async deletePendingIntent(id: string): Promise<void> {
+    const db = await this.openDb();
+    const tx = db.transaction(STORES.pendingIntents, 'readwrite');
+    tx.objectStore(STORES.pendingIntents).delete(id);
+    await txDone(tx);
+  }
+
+  /** Purges all local hangout credentials, prompts, transcripts, and pending intents (e.g. on logout). */
+  async clearAll(): Promise<void> {
+    const db = await this.openDb();
+    const storeNames = [
+      STORES.credentials,
+      STORES.prompts,
+      STORES.transcripts,
+      STORES.pendingIntents,
+    ];
+    for (const name of storeNames) {
+      const tx = db.transaction(name, 'readwrite');
+      tx.objectStore(name).clear();
+      await txDone(tx);
+    }
   }
 }
 

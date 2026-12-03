@@ -16,12 +16,14 @@ describe('AI Hangout (#167)', () => {
     expect((await idb.getCredential())?.apiKey).toBe('sk-local-secret');
     expect((await idb.getPromptOverride('elena'))?.instructions).toContain('noir');
     expect(await idb.listTranscript('elena')).toHaveLength(1);
+    expect(await idb.listTranscript('elena', 0)).toEqual([]);
 
     await idb.clearTranscript('elena');
     expect(await idb.listTranscript('elena')).toHaveLength(0);
 
-    await idb.clearCredential();
+    await idb.clearAll();
     expect(await idb.getCredential()).toBeNull();
+    expect(await idb.getPromptOverride('elena')).toBeNull();
   });
 
   it('builds prompts with sanitized posture cues and zero raw numeric stats', () => {
@@ -64,6 +66,13 @@ describe('AI Hangout (#167)', () => {
       familiarity_delta: 2,
       daily_vibe: 'warm',
     });
+
+    const missingReply = parseHangoutLlmResponse(
+      JSON.stringify({ outcome: { daily_vibe: 'calm' } }),
+      'elena',
+    );
+    expect(missingReply.reply).toBe('');
+    expect(missingReply.intent).toEqual({ character_id: 'elena', daily_vibe: 'calm' });
   });
 
   it('sends only clamped outcome intent to runtime and never leaks keys or prompts', async () => {
@@ -119,6 +128,58 @@ describe('AI Hangout (#167)', () => {
     expect(llmBody.messages[0].content).toContain('GLOBAL DEFAULT TONE');
     expect(llmBody.messages[0].content).toContain('PRIVATE CUSTOM PROMPT');
     expect(isHangoutEligible({ dialogueActive: true })).toBe(false);
+    expect(isHangoutEligible({ dialogueActive: false, urgentThreadActive: true })).toBe(false);
     expect(isHangoutEligible({ dialogueActive: false })).toBe(true);
+  });
+
+  it('persists pending intent on transient server failure and skips sync when ineligible', async () => {
+    const idb = new HangoutIdbStore(createMemoryIdbFactory());
+    await idb.saveCredential({ apiKey: 'sk-local' });
+    const fetchImpl = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ reply: 'See you.', outcome: { daily_vibe: 'calm' } }) } }],
+        }),
+        { status: 200 },
+      ),
+    ) as unknown as typeof fetch;
+
+    const failSync = vi.fn(async () => {
+      throw new Error('network down');
+    });
+    const res = await runHangoutTurn(
+      {
+        gameId: '11111111-1111-4111-8111-111111111111',
+        context: {
+          characterId: 'elena',
+          characterName: 'Elena',
+          characterLore: 'Netrunner.',
+          sceneName: 'Rooftop',
+          timeOfDay: 'night',
+          posture: 'WARM',
+        },
+        playerMessage: 'Later.',
+      },
+      { idb, fetchImpl, submitOutcome: failSync },
+    );
+    expect(res.syncError).toContain('network down');
+    expect(await idb.listPendingIntents()).toHaveLength(1);
+
+    const skipped = await runHangoutTurn(
+      {
+        gameId: '11111111-1111-4111-8111-111111111111',
+        context: {
+          characterId: 'elena',
+          characterName: 'Elena',
+          characterLore: 'Netrunner.',
+          sceneName: 'Rooftop',
+          timeOfDay: 'night',
+          posture: 'WARM',
+        },
+        playerMessage: 'Wait.',
+      },
+      { idb, fetchImpl, submitOutcome: failSync, isEligible: () => false },
+    );
+    expect(skipped.syncError).toContain('authored beat');
   });
 });

@@ -11,6 +11,7 @@ import { MonologueFeed } from './components/MonologueFeed';
 import { BreakthroughAlert } from './components/effects/BreakthroughAlert';
 import { TerminalModal } from './components/TerminalModal';
 import { HangoutPanel } from './components/HangoutPanel';
+import { hangoutIdb } from './hangout/hangoutIdb';
 import { PhoneOverlay } from './components/PhoneOverlay';
 import { SleepOverlay } from './components/SleepOverlay';
 import { LoginMenu } from './components/LoginMenu';
@@ -180,6 +181,7 @@ async function startGameForLocation(locationId: string): Promise<void> {
 registerRoutes({
   destroyGame,
   destroyCurrentView,
+  setCurrentView: (view) => { currentView = view; },
   hideAllContainers,
   startGame,
   startGameForLocation,
@@ -249,6 +251,8 @@ async function initOnce() {
   eventBus.on('auth:login', () => { isAuthenticated = true; });
   eventBus.on('auth:logout', () => {
     isAuthenticated = false;
+    cachedPlayerState = null;
+    void hangoutIdb.clearAll().catch(() => undefined);
     destroyGame();
     destroyCurrentView();
     navigateTo('/', true);

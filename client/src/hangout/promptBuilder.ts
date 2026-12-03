@@ -1,5 +1,10 @@
 import { getSanitizedPostureCue } from './postureCues';
-import { HANGOUT_VIBES, type HangoutContext, type HangoutTranscriptEntry } from './types';
+import {
+  HANGOUT_MAX_FAMILIARITY_DELTA,
+  HANGOUT_VIBES,
+  type HangoutContext,
+  type HangoutTranscriptEntry,
+} from './types';
 
 export interface BuiltHangoutPrompt {
   system: string;
@@ -29,7 +34,7 @@ export function buildHangoutPrompt(
     `Current Dynamic (${cue.label}): ${cue.narrativeCue}`,
     `Boundary Rule: ${cue.boundaryRule}`,
     'NEVER mention numeric stats, scores, flags, or game mechanics.',
-    `Respond ONLY with valid JSON: {"reply":"<in-character reply>","outcome":{"familiarity_delta":<-2..2 integer>,"daily_vibe":"<${HANGOUT_VIBES.join('|')}>"}}.`,
+    `Respond ONLY with valid JSON: {"reply":"<in-character reply>","outcome":{"familiarity_delta":<-${HANGOUT_MAX_FAMILIARITY_DELTA}..${HANGOUT_MAX_FAMILIARITY_DELTA} integer>,"daily_vibe":"<${HANGOUT_VIBES.join('|')}>"}}.`,
   ];
 
   if (custom) {
@@ -39,7 +44,13 @@ export function buildHangoutPrompt(
   const system = systemParts.join('\n');
   const history = (opts.recentTranscript ?? []).slice(-6).map((entry) => ({
     role: (entry.role === 'player' ? 'user' : 'assistant') as 'user' | 'assistant',
-    content: entry.text,
+    content:
+      entry.role === 'npc'
+        ? JSON.stringify({
+            reply: entry.text,
+            outcome: entry.vibe ? { daily_vibe: entry.vibe } : {},
+          })
+        : entry.text,
   }));
 
   return {

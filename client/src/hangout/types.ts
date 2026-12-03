@@ -68,3 +68,10 @@ export interface HangoutTurnResult {
   serverSync?: HangoutOutcomeResponse;
   syncError?: string;
 }
+
+export interface PendingHangoutIntent {
+  id: string;
+  gameId: string;
+  intent: HangoutOutcomePayload;
+  createdAt: string;
+}

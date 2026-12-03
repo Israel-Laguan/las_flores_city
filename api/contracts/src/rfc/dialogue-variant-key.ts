@@ -46,7 +46,7 @@ export class CastAwareVariantError extends Error {
  */
 export function quantizeAxisTier(axis: RelationshipAxis, value: number): AxisTier {
   const { min, max } = RELATIONSHIP_AXIS_RANGES[axis];
-  if (!Number.isFinite(value)) return 0;
+  if (Number.isNaN(value)) return 0;
   const clamped = Math.min(max, Math.max(min, value));
   const ratio = (clamped - min) / (max - min);
   const tier = Math.min(AXIS_TIER_COUNT - 1, Math.floor(ratio * AXIS_TIER_COUNT));
@@ -79,21 +79,24 @@ export function buildDialogueVariantKey(input: DialogueVariantKeyInput): string 
         .sort(([a], [b]) => a.localeCompare(b))
     : [];
 
+  const normalizedCastKey = typeof input.castKey === 'string' ? input.castKey.trim() : '';
+
   if (ctxEntries.length > 0 && input.tier === 'generic') {
     throw new CastAwareVariantError('generic tier does not support contextual variants');
   }
-  if (ctxEntries.length > 0 && input.tier === 'named' && !input.castKey && !input.castNeutral) {
+  if (ctxEntries.length > 0 && input.tier === 'named' && !normalizedCastKey && !input.castNeutral) {
     throw new CastAwareVariantError(
       'named contextual variant requires an explicit castKey or castNeutral: true',
     );
   }
 
-  const parts = [`s=${status}`, `a=[${axisSegments.join(',')}]`];
+  const enc = (s: string) => encodeURIComponent(s);
+  const parts = [`s=${enc(status)}`, `a=[${axisSegments.join(',')}]`];
   if (input.tier) parts.push(`t=${input.tier}`);
-  if (input.castKey) parts.push(`c=${input.castKey.trim()}`);
+  if (normalizedCastKey) parts.push(`c=${enc(normalizedCastKey)}`);
   else if (input.castNeutral) parts.push('c=neutral');
   if (ctxEntries.length > 0) {
-    parts.push(`ctx=[${ctxEntries.map(([k, v]) => `${k}:${v!.trim().toLowerCase()}`).join(',')}]`);
+    parts.push(`ctx=[${ctxEntries.map(([k, v]) => `${enc(k)}:${enc(v!.trim().toLowerCase())}`).join(',')}]`);
   }
   return parts.join('|');
 }

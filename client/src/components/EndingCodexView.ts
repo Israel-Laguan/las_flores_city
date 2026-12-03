@@ -8,11 +8,13 @@ import {
 } from '../codex/codexModel';
 import { ENDING_KINDS, ENDING_KIND_META, type EndingKind } from '../codex/endingCatalog';
 import { navigateTo } from '../router';
+import * as api from '../utils/api';
 import { getEndingCodex, type DiscoveredEndingDTO } from '../utils/runtimeApi';
 
 export interface EndingCodexViewOptions {
   currentDay?: number;
   fetchEndings?: () => Promise<DiscoveredEndingDTO[]>;
+  fetchCurrentDay?: () => Promise<number | null>;
 }
 
 /**
@@ -22,8 +24,10 @@ export interface EndingCodexViewOptions {
  */
 export class EndingCodexView {
   private readonly container: HTMLDivElement;
-  private readonly currentDay: number;
+  private currentDay: number;
+  private readonly hasExplicitDay: boolean;
   private readonly fetchEndings: () => Promise<DiscoveredEndingDTO[]>;
+  private readonly fetchCurrentDay: () => Promise<number | null>;
   private activeFilter: EndingKind | 'all' = 'all';
   private summary: CodexSummary = buildCodexSummary([]);
   private viewEl: HTMLDivElement | null = null;
@@ -32,8 +36,20 @@ export class EndingCodexView {
 
   constructor(container: HTMLDivElement, opts: EndingCodexViewOptions = {}) {
     this.container = container;
+    this.hasExplicitDay = opts.currentDay !== undefined;
     this.currentDay = opts.currentDay ?? 1;
     this.fetchEndings = opts.fetchEndings ?? getEndingCodex;
+    this.fetchCurrentDay =
+      opts.fetchCurrentDay ??
+      (async () => {
+        try {
+          const state = await api.getPlayerState();
+          const day = state?.data?.currentDay;
+          return typeof day === 'number' ? day : null;
+        } catch {
+          return null;
+        }
+      });
     this.container.innerHTML = '';
     this.viewEl = this.buildShell();
     this.container.appendChild(this.viewEl);
@@ -53,7 +69,7 @@ export class EndingCodexView {
         <span class="codex-progress-label">LOADING CODEX…</span>
         <div class="codex-progress-track"><div class="codex-progress-fill" style="width:0%"></div></div>
       </div>
-      <div class="codex-filters" role="tablist" aria-label="Ending categories"></div>
+      <div class="codex-filters" role="group" aria-label="Ending categories"></div>
       <div class="codex-grid"></div>
       <button class="view-back-btn" data-action="back">> BACK</button>
     `;
@@ -72,7 +88,7 @@ export class EndingCodexView {
       const filter = btn.getAttribute('data-filter') as EndingKind | 'all' | null;
       if (filter) {
         this.activeFilter = filter;
-        this.renderFilters();
+        this.syncFilterSelection();
         this.renderGrid();
       }
     };
@@ -80,32 +96,45 @@ export class EndingCodexView {
   }
 
   async load(): Promise<void> {
+    if (!this.hasExplicitDay) {
+      const freshDay = await this.fetchCurrentDay();
+      if (this.destroyed) return;
+      if (freshDay !== null) {
+        this.currentDay = freshDay;
+        const clockEl = this.container.querySelector('.codex-season-clock');
+        if (clockEl) clockEl.textContent = formatSeasonClock(this.currentDay);
+      }
+    }
+
+    let endings: DiscoveredEndingDTO[] | null = null;
     try {
-      const endings = await this.fetchEndings();
-      if (this.destroyed) return;
-      this.summary = buildCodexSummary(endings);
-      this.renderProgress();
-      this.renderFilters();
-      this.renderGrid();
-    } catch {
-      if (this.destroyed) return;
+      endings = await this.fetchEndings();
+    } catch (err) {
+      console.warn('[EndingCodexView] Failed to fetch endings:', err);
+    }
+    if (this.destroyed) return;
+
+    if (endings === null) {
       this.summary = buildCodexSummary([]);
       this.renderProgress('Runtime Codex offline — showing local catalog.');
-      this.renderFilters();
-      this.renderGrid();
+    } else {
+      this.summary = buildCodexSummary(endings);
+      this.renderProgress();
     }
+    this.renderFilters();
+    this.renderGrid();
   }
 
-  private renderProgress(note?: string): void {
+  private renderProgress(offlineNote?: string): void {
     const label = this.container.querySelector('.codex-progress-label');
     const fill = this.container.querySelector<HTMLElement>('.codex-progress-fill');
     if (label) {
-      label.textContent = note
-        ? `${this.summary.discoveredCount} / ${this.summary.totalCount} DISCOVERED (${note})`
+      label.textContent = offlineNote
+        ? offlineNote
         : `${this.summary.discoveredCount} / ${this.summary.totalCount} DISCOVERED (${this.summary.completionPercent}%)`;
     }
     if (fill) {
-      fill.style.width = `${this.summary.completionPercent}%`;
+      fill.style.width = offlineNote ? '0%' : `${this.summary.completionPercent}%`;
     }
   }
 
@@ -115,18 +144,31 @@ export class EndingCodexView {
     bar.innerHTML = '';
 
     const allBtn = document.createElement('button');
+    allBtn.type = 'button';
     allBtn.className = `codex-filter-btn ${this.activeFilter === 'all' ? 'active' : ''}`;
     allBtn.setAttribute('data-filter', 'all');
+    allBtn.setAttribute('aria-pressed', String(this.activeFilter === 'all'));
     allBtn.textContent = `ALL (${this.summary.discoveredCount}/${this.summary.totalCount})`;
     bar.appendChild(allBtn);
 
     for (const kind of ENDING_KINDS) {
       const counts = this.summary.countsByKind[kind];
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `codex-filter-btn ${this.activeFilter === kind ? 'active' : ''}`;
       btn.setAttribute('data-filter', kind);
+      btn.setAttribute('aria-pressed', String(this.activeFilter === kind));
       btn.textContent = `${ENDING_KIND_META[kind].label.toUpperCase()} (${counts.discovered}/${counts.total})`;
       bar.appendChild(btn);
+    }
+  }
+
+  private syncFilterSelection(): void {
+    const buttons = this.container.querySelectorAll<HTMLButtonElement>('.codex-filter-btn');
+    for (const btn of buttons) {
+      const isActive = btn.getAttribute('data-filter') === this.activeFilter;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
     }
   }
 

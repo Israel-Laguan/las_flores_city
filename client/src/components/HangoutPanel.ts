@@ -8,16 +8,18 @@ import { eventBus } from '../utils/EventBus';
 export interface HangoutOpenPayload {
   gameId?: string;
   context: HangoutContext;
+  urgentThreadActive?: boolean;
 }
 
 /**
  * Optional "4th choice / free-form AI Hangout" panel.
  * Strictly operates between authored beats: automatically blocked/closed when
- * an authored dialogue opens (`dialogue:opened`).
+ * an authored dialogue or urgent StoryThread opens.
  */
 export class HangoutPanel {
   private container: HTMLDivElement;
   private dialogueActive = false;
+  private urgentThreadActive = false;
   private current: HangoutOpenPayload | null = null;
   private busy = false;
   private readonly idb: HangoutIdbStore;
@@ -29,8 +31,17 @@ export class HangoutPanel {
   private readonly onDialogueClosed = () => {
     this.dialogueActive = false;
   };
+  private readonly onUrgentThread = () => {
+    this.urgentThreadActive = true;
+    this.close();
+  };
+  private readonly onUrgentThreadCleared = () => {
+    this.urgentThreadActive = false;
+  };
   private readonly onHangoutOpen = (payload: HangoutOpenPayload) => {
-    void this.open(payload);
+    void this.open(payload).catch((err) => {
+      console.error('[HangoutPanel] Failed to open:', err);
+    });
   };
   private readonly onHangoutClose = () => this.close();
 
@@ -53,6 +64,8 @@ export class HangoutPanel {
   private bindEvents(): void {
     eventBus.on('dialogue:opened', this.onDialogueOpened);
     eventBus.on('dialogue:closed', this.onDialogueClosed);
+    eventBus.on('story-thread:urgent', this.onUrgentThread);
+    eventBus.on('story-thread:cleared', this.onUrgentThreadCleared);
     eventBus.on('hangout:open', this.onHangoutOpen);
     eventBus.on('hangout:close', this.onHangoutClose);
   }
@@ -61,19 +74,35 @@ export class HangoutPanel {
     this.close();
     eventBus.off('dialogue:opened', this.onDialogueOpened);
     eventBus.off('dialogue:closed', this.onDialogueClosed);
+    eventBus.off('story-thread:urgent', this.onUrgentThread);
+    eventBus.off('story-thread:cleared', this.onUrgentThreadCleared);
     eventBus.off('hangout:open', this.onHangoutOpen);
     eventBus.off('hangout:close', this.onHangoutClose);
     this.container.innerHTML = '';
   }
 
+  private checkEligible(overrideUrgent?: boolean): boolean {
+    return isHangoutEligible({
+      dialogueActive: this.dialogueActive,
+      urgentThreadActive: overrideUrgent ?? this.urgentThreadActive,
+    });
+  }
+
   async open(payload: HangoutOpenPayload): Promise<boolean> {
-    if (!isHangoutEligible({ dialogueActive: this.dialogueActive })) {
+    if (!this.checkEligible(payload.urgentThreadActive)) {
       return false;
     }
     this.current = payload;
     this.renderShell(payload.context);
     this.container.classList.add('open');
-    await this.refreshTranscript(payload.context.characterId);
+    try {
+      await this.refreshTranscript(payload.context.characterId);
+    } catch (err) {
+      this.setStatus(
+        err instanceof Error ? `Local storage error: ${err.message}` : 'Local storage unavailable.',
+        true,
+      );
+    }
     return true;
   }
 
@@ -99,7 +128,7 @@ export class HangoutPanel {
         <div class="hangout-transcript" aria-live="polite"></div>
         <div class="hangout-status" role="status"></div>
         <form class="hangout-form">
-          <input type="text" class="hangout-input" placeholder="Say something in character…" maxlength="400" autocomplete="off" />
+          <input type="text" class="hangout-input" aria-label="Hangout message" placeholder="Say something in character…" maxlength="400" autocomplete="off" />
           <button type="submit" class="hangout-send-btn">SEND</button>
         </form>
       </div>
@@ -129,7 +158,8 @@ export class HangoutPanel {
     if (entries.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'hangout-empty';
-      empty.textContent = 'No local hangout history yet. Your keys & messages stay in browser IndexedDB.';
+      empty.textContent =
+        'No local hangout history yet. Messages are sent to the LLM endpoint you configure; keys and transcripts are stored locally in browser IndexedDB.';
       logEl.appendChild(empty);
       return;
     }
@@ -155,12 +185,18 @@ export class HangoutPanel {
   }
 
   private async handleSubmit(): Promise<void> {
-    if (this.busy || !this.current) return;
+    if (!this.current) return;
+    if (this.busy) {
+      this.setStatus('Wait for the current turn to finish…');
+      return;
+    }
     const input = this.container.querySelector<HTMLInputElement>('.hangout-input');
     const sendBtn = this.container.querySelector<HTMLButtonElement>('.hangout-send-btn');
     const message = input?.value.trim() ?? '';
     if (!message) return;
 
+    const activePayload = this.current;
+    const activeCharId = activePayload.context.characterId;
     this.busy = true;
     if (sendBtn) sendBtn.disabled = true;
     this.setStatus('Thinking locally…');
@@ -168,14 +204,19 @@ export class HangoutPanel {
     try {
       const result = await runHangoutTurn(
         {
-          gameId: this.current.gameId,
-          context: this.current.context,
+          gameId: activePayload.gameId,
+          context: activePayload.context,
           playerMessage: message,
         },
-        { idb: this.idb, ...this.runnerDeps },
+        {
+          idb: this.idb,
+          isEligible: () => this.checkEligible(activePayload.urgentThreadActive),
+          ...this.runnerDeps,
+        },
       );
-      if (input) input.value = '';
-      await this.refreshTranscript(this.current.context.characterId);
+      if (!this.current || this.current.context.characterId !== activeCharId) return;
+      if (input && input.value.trim() === message) input.value = '';
+      await this.refreshTranscript(activeCharId);
 
       const parts: string[] = [];
       if (result.intent?.daily_vibe) parts.push(`Vibe: ${result.intent.daily_vibe}`);
@@ -186,10 +227,13 @@ export class HangoutPanel {
       if (result.syncError) parts.push(`(Sync: ${result.syncError})`);
       this.setStatus(parts.join(' · ') || 'Saved locally.');
     } catch (err) {
-      this.setStatus(err instanceof Error ? err.message : 'Hangout failed', true);
+      if (this.current?.context.characterId === activeCharId) {
+        this.setStatus(err instanceof Error ? err.message : 'Hangout failed', true);
+      }
     } finally {
       this.busy = false;
-      if (sendBtn) sendBtn.disabled = false;
+      const latestSendBtn = this.container.querySelector<HTMLButtonElement>('.hangout-send-btn');
+      if (latestSendBtn) latestSendBtn.disabled = false;
     }
   }
 }

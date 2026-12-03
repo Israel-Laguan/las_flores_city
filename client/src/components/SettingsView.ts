@@ -211,7 +211,9 @@ export class SettingsView {
       } else if (action === 'apply-theme') {
         void this.handleApplyTheme();
       } else if (action === 'manage-ai-key') {
-        void this.hangoutModal.open();
+        void this.hangoutModal.open().catch((err) => {
+          console.error('[SettingsView] Failed to open AI key modal:', err);
+        });
       }
     };
     this.container.addEventListener('click', this.boundClick);

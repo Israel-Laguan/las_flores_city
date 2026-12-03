@@ -12,6 +12,9 @@ describe('dialogue-variant-key (#172 System A)', () => {
     expect(quantizeAxisTier('familiarity', 20)).toBe(1);
     expect(quantizeAxisTier('familiarity', 100)).toBe(4);
     expect(quantizeAxisTier('familiarity', 999)).toBe(4);
+    expect(quantizeAxisTier('familiarity', Number.POSITIVE_INFINITY)).toBe(4);
+    expect(quantizeAxisTier('familiarity', Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(quantizeAxisTier('familiarity', Number.NaN)).toBe(0);
 
     expect(quantizeAxisTier('alignment', -100)).toBe(0);
     expect(quantizeAxisTier('alignment', 0)).toBe(2);
@@ -56,6 +59,17 @@ describe('dialogue-variant-key (#172 System A)', () => {
       }),
     ).toThrow(CastAwareVariantError);
 
+    expect(() =>
+      buildDialogueVariantKey({
+        status: 'friend',
+        activeAxes: ['trust'],
+        axisValues: { trust: 60 },
+        tier: 'named',
+        castKey: '   ',
+        contextual: { timeOfDay: 'night' },
+      }),
+    ).toThrow(CastAwareVariantError);
+
     expect(
       buildDialogueVariantKey({
         status: 'friend',
@@ -65,6 +79,27 @@ describe('dialogue-variant-key (#172 System A)', () => {
         castKey: 'elena',
         contextual: { timeOfDay: 'night' },
       }),
-    ).toContain('c=elena|ctx=[timeOfDay:night]');
+    ).toBe('s=friend|a=[trust:4,familiarity:*,alignment:*,tension:*,debt:*,visibility:*]|t=named|c=elena|ctx=[timeOfDay:night]');
+
+    expect(
+      buildDialogueVariantKey({
+        status: 'friend',
+        activeAxes: ['trust'],
+        axisValues: { trust: 60 },
+        tier: 'named',
+        castNeutral: true,
+        contextual: { timeOfDay: 'night' },
+      }),
+    ).toBe('s=friend|a=[trust:4,familiarity:*,alignment:*,tension:*,debt:*,visibility:*]|t=named|c=neutral|ctx=[timeOfDay:night]');
+
+    // Delimiter injection in castKey cannot collide with structured ctx segments
+    const injected = buildDialogueVariantKey({
+      status: 'friend',
+      activeAxes: ['trust'],
+      axisValues: { trust: 60 },
+      tier: 'named',
+      castKey: 'elena|ctx=[timeOfDay:night]',
+    });
+    expect(injected).toContain('c=elena%7Cctx%3D%5BtimeOfDay%3Anight%5D');
   });
 });

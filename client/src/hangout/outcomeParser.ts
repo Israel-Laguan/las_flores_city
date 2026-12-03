@@ -50,7 +50,7 @@ export function parseHangoutLlmResponse(rawText: string, characterId: string): P
 
   const reply = typeof parsed.reply === 'string' && parsed.reply.trim()
     ? parsed.reply.trim()
-    : rawText.trim();
+    : '';
 
   const rawOutcome = parsed.outcome;
   if (!rawOutcome || typeof rawOutcome !== 'object' || Array.isArray(rawOutcome)) {

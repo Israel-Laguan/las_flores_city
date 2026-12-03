@@ -83,6 +83,7 @@ export class MainMenu {
       <button class="menu-btn" data-action="settings">> SETTINGS</button>
       <button class="menu-btn" data-action="gallery">> GALLERY</button>
       <button class="menu-btn" data-action="codex">> ENDING CODEX</button>
+      <button class="menu-btn" data-action="hangout">> AI HANGOUT</button>
       ${aboutBtn}
       <button class="menu-btn" data-action="logout">> LOGOUT</button>
     `;
@@ -107,6 +108,18 @@ export class MainMenu {
         break;
       case 'codex':
         navigateTo('/main/codex');
+        break;
+      case 'hangout':
+        eventBus.emit('hangout:open', {
+          context: {
+            characterId: 'elena',
+            characterName: 'Elena',
+            characterLore: 'Former netrunner navigating Las Flores 2077.',
+            sceneName: 'Las Flores Terminal',
+            timeOfDay: 'night',
+            posture: 'NEUTRAL',
+          },
+        });
         break;
       case 'start-game':
         this.startGame();

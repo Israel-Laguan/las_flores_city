@@ -25,11 +25,12 @@ describe('character-casting (#172 System B)', () => {
       slot_id: 'fixer_contact',
       role_tag: 'gang_miniboss',
       tier: 'legendary',
+      extra_forbidden: true,
       eligibility: { axes: { unknown_axis: { min: 0 } } },
     });
     expect(res.valid).toBe(false);
     expect(res.issues.map((i) => i.code)).toEqual(
-      expect.arrayContaining(['CAST_TIER_INVALID', 'CAST_GATE_INVALID']),
+      expect.arrayContaining(['CAST_TIER_INVALID', 'CAST_GATE_INVALID', 'CAST_FIELD_UNKNOWN']),
     );
   });
 
@@ -48,5 +49,32 @@ describe('character-casting (#172 System B)', () => {
     );
     expect(isCastStale(assignment, 2)).toBe(false);
     expect(isCastStale(assignment, 3)).toBe(true);
+
+    // Whitespace trimming & colon injectivity
+    expect(castIdempotencyKey(' player-123 ', ' heist_alpha ', ' fixer_contact ')).toBe(
+      'player-123:heist_alpha:fixer_contact',
+    );
+    expect(castIdempotencyKey('a:b', 'c', 'd')).not.toBe(castIdempotencyKey('a', 'b:c', 'd'));
+
+    // Negative cast-assignment assertions
+    const bad = validateCastAssignment({
+      player_id: '   ',
+      mission_id: 'INVALID SLUG!',
+      slot_id: 'fixer_contact',
+      character_id: 'elena',
+      template_version: 0,
+      cast_at: 'Dec 3, 2026',
+      rogue: 1,
+    });
+    expect(bad.valid).toBe(false);
+    expect(bad.issues.map((i) => i.code)).toEqual(
+      expect.arrayContaining([
+        'CAST_FIELD_MISSING',
+        'CAST_SLUG_INVALID',
+        'CAST_VERSION_INVALID',
+        'CAST_TIMESTAMP_INVALID',
+        'CAST_FIELD_UNKNOWN',
+      ]),
+    );
   });
 });
