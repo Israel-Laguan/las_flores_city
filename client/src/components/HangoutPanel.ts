@@ -1,0 +1,195 @@
+import '../styles/hangout.css';
+import { hangoutIdb, type HangoutIdbStore } from '../hangout/hangoutIdb';
+import { runHangoutTurn, type HangoutRunnerDeps } from '../hangout/hangoutRunner';
+import { getSanitizedPostureCue, isHangoutEligible } from '../hangout/postureCues';
+import type { HangoutContext, HangoutTranscriptEntry } from '../hangout/types';
+import { eventBus } from '../utils/EventBus';
+
+export interface HangoutOpenPayload {
+  gameId?: string;
+  context: HangoutContext;
+}
+
+/**
+ * Optional "4th choice / free-form AI Hangout" panel.
+ * Strictly operates between authored beats: automatically blocked/closed when
+ * an authored dialogue opens (`dialogue:opened`).
+ */
+export class HangoutPanel {
+  private container: HTMLDivElement;
+  private dialogueActive = false;
+  private current: HangoutOpenPayload | null = null;
+  private busy = false;
+  private readonly idb: HangoutIdbStore;
+  private readonly runnerDeps: HangoutRunnerDeps;
+  private readonly onDialogueOpened = () => {
+    this.dialogueActive = true;
+    this.close();
+  };
+  private readonly onDialogueClosed = () => {
+    this.dialogueActive = false;
+  };
+  private readonly onHangoutOpen = (payload: HangoutOpenPayload) => {
+    void this.open(payload);
+  };
+  private readonly onHangoutClose = () => this.close();
+
+  constructor(opts: { idb?: HangoutIdbStore; runnerDeps?: HangoutRunnerDeps; container?: HTMLDivElement } = {}) {
+    this.idb = opts.idb ?? hangoutIdb;
+    this.runnerDeps = opts.runnerDeps ?? {};
+    this.container = opts.container ?? this.ensureContainer();
+    this.bindEvents();
+  }
+
+  private ensureContainer(): HTMLDivElement {
+    const existing = document.getElementById('hangout-panel') as HTMLDivElement | null;
+    if (existing) return existing;
+    const el = document.createElement('div');
+    el.id = 'hangout-panel';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  private bindEvents(): void {
+    eventBus.on('dialogue:opened', this.onDialogueOpened);
+    eventBus.on('dialogue:closed', this.onDialogueClosed);
+    eventBus.on('hangout:open', this.onHangoutOpen);
+    eventBus.on('hangout:close', this.onHangoutClose);
+  }
+
+  destroy(): void {
+    this.close();
+    eventBus.off('dialogue:opened', this.onDialogueOpened);
+    eventBus.off('dialogue:closed', this.onDialogueClosed);
+    eventBus.off('hangout:open', this.onHangoutOpen);
+    eventBus.off('hangout:close', this.onHangoutClose);
+    this.container.innerHTML = '';
+  }
+
+  async open(payload: HangoutOpenPayload): Promise<boolean> {
+    if (!isHangoutEligible({ dialogueActive: this.dialogueActive })) {
+      return false;
+    }
+    this.current = payload;
+    this.renderShell(payload.context);
+    this.container.classList.add('open');
+    await this.refreshTranscript(payload.context.characterId);
+    return true;
+  }
+
+  close(): void {
+    this.container.classList.remove('open');
+    this.current = null;
+  }
+
+  private renderShell(ctx: HangoutContext): void {
+    const cue = getSanitizedPostureCue(ctx.posture);
+    this.container.innerHTML = `
+      <div class="hangout-box" role="region" aria-label="AI Hangout">
+        <div class="hangout-header">
+          <div>
+            <span class="hangout-title"></span>
+            <span class="hangout-posture-badge"></span>
+          </div>
+          <div class="hangout-header-actions">
+            <span class="hangout-privacy-badge">LOCAL INDEXEDDB ONLY</span>
+            <button type="button" class="hangout-close-btn" data-action="close" aria-label="Close hangout">×</button>
+          </div>
+        </div>
+        <div class="hangout-transcript" aria-live="polite"></div>
+        <div class="hangout-status" role="status"></div>
+        <form class="hangout-form">
+          <input type="text" class="hangout-input" placeholder="Say something in character…" maxlength="400" autocomplete="off" />
+          <button type="submit" class="hangout-send-btn">SEND</button>
+        </form>
+      </div>
+    `;
+
+    const titleEl = this.container.querySelector('.hangout-title');
+    if (titleEl) titleEl.textContent = `HANGOUT // ${ctx.characterName}`;
+    const badgeEl = this.container.querySelector('.hangout-posture-badge');
+    if (badgeEl) badgeEl.textContent = cue.label;
+
+    this.container.querySelector('[data-action="close"]')?.addEventListener('click', () => this.close());
+    this.container.querySelector('.hangout-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.handleSubmit();
+    });
+  }
+
+  private async refreshTranscript(characterId: string): Promise<void> {
+    const logEl = this.container.querySelector('.hangout-transcript');
+    if (!logEl) return;
+    const entries = await this.idb.listTranscript(characterId, 12);
+    this.renderTranscriptEntries(logEl, entries);
+  }
+
+  private renderTranscriptEntries(logEl: Element, entries: HangoutTranscriptEntry[]): void {
+    logEl.innerHTML = '';
+    if (entries.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'hangout-empty';
+      empty.textContent = 'No local hangout history yet. Your keys & messages stay in browser IndexedDB.';
+      logEl.appendChild(empty);
+      return;
+    }
+    for (const entry of entries) {
+      const row = document.createElement('div');
+      row.className = `hangout-msg hangout-msg-${entry.role}`;
+      const who = document.createElement('span');
+      who.className = 'hangout-msg-role';
+      who.textContent = entry.role === 'player' ? 'YOU: ' : 'NPC: ';
+      const body = document.createElement('span');
+      body.textContent = entry.text;
+      row.append(who, body);
+      logEl.appendChild(row);
+    }
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  private setStatus(text: string, isError = false): void {
+    const el = this.container.querySelector<HTMLElement>('.hangout-status');
+    if (!el) return;
+    el.textContent = text;
+    el.dataset.error = isError ? 'true' : 'false';
+  }
+
+  private async handleSubmit(): Promise<void> {
+    if (this.busy || !this.current) return;
+    const input = this.container.querySelector<HTMLInputElement>('.hangout-input');
+    const sendBtn = this.container.querySelector<HTMLButtonElement>('.hangout-send-btn');
+    const message = input?.value.trim() ?? '';
+    if (!message) return;
+
+    this.busy = true;
+    if (sendBtn) sendBtn.disabled = true;
+    this.setStatus('Thinking locally…');
+
+    try {
+      const result = await runHangoutTurn(
+        {
+          gameId: this.current.gameId,
+          context: this.current.context,
+          playerMessage: message,
+        },
+        { idb: this.idb, ...this.runnerDeps },
+      );
+      if (input) input.value = '';
+      await this.refreshTranscript(this.current.context.characterId);
+
+      const parts: string[] = [];
+      if (result.intent?.daily_vibe) parts.push(`Vibe: ${result.intent.daily_vibe}`);
+      if (result.intent?.familiarity_delta !== undefined) {
+        const d = result.intent.familiarity_delta;
+        parts.push(`Familiarity ${d >= 0 ? `+${d}` : d}`);
+      }
+      if (result.syncError) parts.push(`(Sync: ${result.syncError})`);
+      this.setStatus(parts.join(' · ') || 'Saved locally.');
+    } catch (err) {
+      this.setStatus(err instanceof Error ? err.message : 'Hangout failed', true);
+    } finally {
+      this.busy = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+}

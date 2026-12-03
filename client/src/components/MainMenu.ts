@@ -82,6 +82,7 @@ export class MainMenu {
       <button class="menu-btn" data-action="start-game">> ${this.buttonLabel}</button>
       <button class="menu-btn" data-action="settings">> SETTINGS</button>
       <button class="menu-btn" data-action="gallery">> GALLERY</button>
+      <button class="menu-btn" data-action="codex">> ENDING CODEX</button>
       ${aboutBtn}
       <button class="menu-btn" data-action="logout">> LOGOUT</button>
     `;
@@ -103,6 +104,9 @@ export class MainMenu {
         break;
       case 'gallery':
         navigateTo('/main/gallery');
+        break;
+      case 'codex':
+        navigateTo('/main/codex');
         break;
       case 'start-game':
         this.startGame();

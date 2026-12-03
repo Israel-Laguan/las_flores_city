@@ -4,6 +4,7 @@ import MapView from '../components/MapView';
 import { MainMenu } from '../components/MainMenu';
 import { SettingsView } from '../components/SettingsView';
 import { GalleryView } from '../components/GalleryView';
+import { EndingCodexView } from '../components/EndingCodexView';
 import { CityNav } from '../components/CityNav';
 import { eventBus } from '../utils/EventBus';
 
@@ -139,6 +140,20 @@ function registerMainMenu({
     document.getElementById('view-container')!.style.display = 'flex';
     const container = document.getElementById('view-container') as HTMLDivElement;
     new GalleryView(container);
+    window.__lasFloresBootReady = true;
+  });
+
+  registerRoute('/main/codex', () => {
+    if (!getIsAuthenticated()) {
+      navigateTo('/', true);
+      return;
+    }
+    destroyCurrentView();
+    hideAllContainers();
+    document.getElementById('view-container')!.style.display = 'flex';
+    const container = document.getElementById('view-container') as HTMLDivElement;
+    const state = getCachedPlayerState();
+    new EndingCodexView(container, { currentDay: state?.currentDay ?? 1 });
     window.__lasFloresBootReady = true;
   });
 }

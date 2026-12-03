@@ -5,6 +5,7 @@ import * as api from '../utils/api';
 import { getInventory, PlayerInventoryItem, equipShopItem, getMyMeProfile, updateDisplayName, changePassword } from '../utils/api';
 import { eventBus } from '../utils/EventBus';
 import { WHITE_HIGH_CONTRAST_ID, TERMINAL_DARK_ID, applyTheme } from '../utils/themeEngine';
+import { HangoutSettingsModal } from './HangoutSettingsModal';
 
 export class SettingsView {
   private container: HTMLDivElement;
@@ -19,6 +20,7 @@ export class SettingsView {
   private themeItems: PlayerInventoryItem[] = [];
   private currentDisplayName: string = '';
   private boundClick: ((e: MouseEvent) => void) | null = null;
+  private hangoutModal: HangoutSettingsModal = new HangoutSettingsModal();
 
   constructor(container: HTMLDivElement) {
     this.container = container;
@@ -59,7 +61,7 @@ export class SettingsView {
 
       <div class="view-section">
         <div class="view-section-label">> AI KEY MANAGEMENT</div>
-        <button class="theme-btn manage-ai-key-btn">MANAGE AI KEY</button>
+        <button class="theme-btn manage-ai-key-btn" data-action="manage-ai-key">MANAGE AI KEY</button>
       </div>
 
       <button class="view-back-btn" data-action="back">> BACK</button>
@@ -208,6 +210,8 @@ export class SettingsView {
         void this.handleChangePassword();
       } else if (action === 'apply-theme') {
         void this.handleApplyTheme();
+      } else if (action === 'manage-ai-key') {
+        void this.hangoutModal.open();
       }
     };
     this.container.addEventListener('click', this.boundClick);
@@ -246,6 +250,7 @@ export class SettingsView {
   }
 
   destroy(): void {
+    this.hangoutModal.destroy();
     if (this.boundClick) this.container.removeEventListener('click', this.boundClick);
     this.container.innerHTML = '';
   }

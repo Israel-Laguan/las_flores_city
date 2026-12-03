@@ -10,6 +10,7 @@ import { DialogueVisualLayer } from './components/DialogueVisualLayer';
 import { MonologueFeed } from './components/MonologueFeed';
 import { BreakthroughAlert } from './components/effects/BreakthroughAlert';
 import { TerminalModal } from './components/TerminalModal';
+import { HangoutPanel } from './components/HangoutPanel';
 import { PhoneOverlay } from './components/PhoneOverlay';
 import { SleepOverlay } from './components/SleepOverlay';
 import { LoginMenu } from './components/LoginMenu';
@@ -213,6 +214,7 @@ async function initOnce() {
   new MonologueFeed();
   new BreakthroughAlert();
   new TerminalModal();
+  new HangoutPanel();
 
   startRouter();
 
