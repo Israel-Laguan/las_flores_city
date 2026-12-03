@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildCodexSummary, filterCodexEntries, formatSeasonClock } from '../../src/codex/codexModel';
 import { EndingCodexView } from '../../src/components/EndingCodexView';
 import { HangoutPanel } from '../../src/components/HangoutPanel';
 import { HangoutIdbStore } from '../../src/hangout/hangoutIdb';
 import { eventBus } from '../../src/utils/EventBus';
+import { getEndingCodex } from '../../src/utils/runtimeApi';
 import { createMemoryIdbFactory } from './helpers/memoryIdb';
 
 describe('Season Ending Codex & HangoutPanel (#166 / #167)', () => {
@@ -110,5 +111,13 @@ describe('Season Ending Codex & HangoutPanel (#166 / #167)', () => {
     expect(container.classList.contains('open')).toBe(true);
     panel.destroy();
     expect(container.classList.contains('open')).toBe(false);
+  });
+
+  it('rejects malformed ending elements in getEndingCodex', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { endings: [{ bad: true }] } }), { status: 200 }),
+    );
+    await expect(getEndingCodex()).rejects.toThrow('Malformed endings response');
+    fetchSpy.mockRestore();
   });
 });

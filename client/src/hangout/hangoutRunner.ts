@@ -104,27 +104,41 @@ async function callLlmEndpoint(
   }
 }
 
+const MAX_REPLAY_BATCH = 5;
+
 /**
- * Replays pending hangout intents stored in IndexedDB, deleting each entry
- * only after its runtime submission succeeds.
+ * Replays pending hangout intents stored in IndexedDB (bounded batch):
+ * - Deletes each entry after a successful runtime submission or a permanent 4xx rejection (e.g. 409).
+ * - Retains entries on transient/5xx failures.
+ * - Stops immediately if the session is invalidated (logout) or eligibility changes.
  */
 export async function replayPendingHangoutIntents(
-  deps: Pick<HangoutRunnerDeps, 'idb' | 'submitOutcome' | 'isEligible'> = {},
+  deps: Pick<HangoutRunnerDeps, 'idb' | 'submitOutcome' | 'isEligible' | 'isSessionActive'> & {
+    maxBatch?: number;
+  } = {},
 ): Promise<number> {
   const idb = deps.idb ?? hangoutIdb;
   const submitOutcome = deps.submitOutcome ?? postHangoutOutcome;
-  if (deps.isEligible && !deps.isEligible()) return 0;
+  const capturedGen = sessionGeneration;
+  const sessionStillActive = () =>
+    capturedGen === sessionGeneration && (!deps.isSessionActive || deps.isSessionActive());
 
-  const pending = await idb.listPendingIntents();
+  if (!sessionStillActive() || (deps.isEligible && !deps.isEligible())) return 0;
+
+  const pending = (await idb.listPendingIntents()).slice(0, deps.maxBatch ?? MAX_REPLAY_BATCH);
   let replayed = 0;
   for (const item of pending) {
-    if (deps.isEligible && !deps.isEligible()) break;
+    if (!sessionStillActive() || (deps.isEligible && !deps.isEligible())) break;
     try {
       await submitOutcome(item.gameId, item.intent);
+      if (!sessionStillActive()) break;
       await idb.deletePendingIntent(item.id);
       replayed += 1;
-    } catch {
-      // Retain failed intent for a later retry.
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (typeof status === 'number' && status >= 400 && status < 500 && sessionStillActive()) {
+        await idb.deletePendingIntent(item.id).catch(() => undefined);
+      }
     }
   }
   return replayed;
@@ -211,7 +225,12 @@ export async function runHangoutTurn(
     return { reply, intent, syncError: 'Sync skipped: authored beat became active.' };
   }
 
-  await replayPendingHangoutIntents({ idb, submitOutcome, isEligible: deps.isEligible }).catch(() => 0);
+  await replayPendingHangoutIntents({
+    idb,
+    submitOutcome,
+    isEligible: deps.isEligible,
+    isSessionActive: sessionStillActive,
+  }).catch(() => 0);
 
   try {
     const serverSync = await submitOutcome(input.gameId, intent);

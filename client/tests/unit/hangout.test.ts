@@ -196,6 +196,19 @@ describe('AI Hangout (#167)', () => {
     }));
     expect(await replayPendingHangoutIntents({ idb, submitOutcome: okSync })).toBe(1);
     expect(await idb.listPendingIntents()).toHaveLength(0);
+
+    // Permanent 409 is discarded during replay; logout halts replay before remaining items
+    await idb.savePendingIntent('11111111-1111-4111-8111-111111111111', {
+      character_id: 'elena',
+      daily_vibe: 'warm',
+    });
+    const conflictSync = vi.fn(async () => {
+      const err = new Error('hangout already recorded today') as Error & { status?: number };
+      err.status = 409;
+      throw err;
+    });
+    expect(await replayPendingHangoutIntents({ idb, submitOutcome: conflictSync })).toBe(0);
+    expect(await idb.listPendingIntents()).toHaveLength(0);
   });
 
   it('retries without response_format on HTTP 400 and discards turn after logout invalidation', async () => {

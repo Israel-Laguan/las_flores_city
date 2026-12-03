@@ -51,11 +51,25 @@ export async function postHangoutOutcome(
   });
 }
 
+function isDiscoveredEndingDTO(value: unknown): value is DiscoveredEndingDTO {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.playerId === 'string' &&
+    r.playerId.length > 0 &&
+    typeof r.characterId === 'string' &&
+    r.characterId.length > 0 &&
+    typeof r.endingId === 'string' &&
+    r.endingId.length > 0 &&
+    typeof r.firstUnlockedAt === 'string'
+  );
+}
+
 /** Fetches the player-scoped Ending Codex from GET /api/runtime/endings. */
 export async function getEndingCodex(): Promise<DiscoveredEndingDTO[]> {
   const data = await requestRuntime<{ endings?: unknown }>('/endings');
-  if (!data || !Array.isArray(data.endings)) {
+  if (!data || !Array.isArray(data.endings) || !data.endings.every(isDiscoveredEndingDTO)) {
     throw new Error('Malformed endings response from runtime API');
   }
-  return data.endings as DiscoveredEndingDTO[];
+  return data.endings;
 }
