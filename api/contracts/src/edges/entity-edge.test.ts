@@ -56,6 +56,19 @@ describe('entity-edge contract', () => {
     expect(entityEdgeKey(a)).not.toBe(entityEdgeKey(b));
   });
 
+  it('preserves own __proto__ attributes in canonicalized attrs', () => {
+    const withProto = {
+      from_type: 'scene_def' as const,
+      from_slug: 's1',
+      edge_kind: 'at_location' as const,
+      to_type: 'location' as const,
+      to_slug: 'l1',
+      attrs: JSON.parse('{"__proto__": 1}') as Record<string, unknown>,
+    };
+    const empty = { ...withProto, attrs: {} };
+    expect(entityEdgeKey(withProto)).not.toBe(entityEdgeKey(empty));
+  });
+
   it('validates EntityEdgeRow shape and rejects unknown types/kinds', () => {
     expect(
       isValidEntityEdgeRow({

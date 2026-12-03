@@ -68,7 +68,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 function canonicalizeValue(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonicalizeValue);
   if (!isPlainObject(v)) return v;
-  const sorted: Record<string, unknown> = {};
+  const sorted = Object.create(null) as Record<string, unknown>;
   for (const k of Object.keys(v).sort()) {
     if (v[k] !== undefined) sorted[k] = canonicalizeValue(v[k]);
   }
