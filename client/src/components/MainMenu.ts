@@ -82,6 +82,8 @@ export class MainMenu {
       <button class="menu-btn" data-action="start-game">> ${this.buttonLabel}</button>
       <button class="menu-btn" data-action="settings">> SETTINGS</button>
       <button class="menu-btn" data-action="gallery">> GALLERY</button>
+      <button class="menu-btn" data-action="codex">> ENDING CODEX</button>
+      <button class="menu-btn" data-action="hangout">> AI HANGOUT (LOCAL PREVIEW)</button>
       ${aboutBtn}
       <button class="menu-btn" data-action="logout">> LOGOUT</button>
     `;
@@ -103,6 +105,22 @@ export class MainMenu {
         break;
       case 'gallery':
         navigateTo('/main/gallery');
+        break;
+      case 'codex':
+        navigateTo('/main/codex');
+        break;
+      case 'hangout':
+        // Fixed local preview scene (no runtime gameId; live gameplay emits hangout:open with gameId).
+        eventBus.emit('hangout:open', {
+          context: {
+            characterId: 'elena',
+            characterName: 'Elena',
+            characterLore: 'Former netrunner navigating Las Flores 2077.',
+            sceneName: 'Las Flores Terminal (Local Preview)',
+            timeOfDay: 'night',
+            posture: 'NEUTRAL',
+          },
+        });
         break;
       case 'start-game':
         this.startGame();

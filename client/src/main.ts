@@ -10,6 +10,9 @@ import { DialogueVisualLayer } from './components/DialogueVisualLayer';
 import { MonologueFeed } from './components/MonologueFeed';
 import { BreakthroughAlert } from './components/effects/BreakthroughAlert';
 import { TerminalModal } from './components/TerminalModal';
+import { HangoutPanel } from './components/HangoutPanel';
+import { hangoutIdb } from './hangout/hangoutIdb';
+import { invalidateHangoutSession } from './hangout/hangoutRunner';
 import { PhoneOverlay } from './components/PhoneOverlay';
 import { SleepOverlay } from './components/SleepOverlay';
 import { LoginMenu } from './components/LoginMenu';
@@ -48,6 +51,7 @@ export function reportBootFailure(err: Error): void {
 export let gameInstance: Phaser.Game | null = null;
 export let phoneOverlayInstance: PhoneOverlay | null = null;
 export let sleepOverlayInstance: SleepOverlay | null = null;
+export let hangoutPanelInstance: HangoutPanel | null = null;
 export let currentView: { destroy: () => void } | null = null;
 export let isAuthenticated = false;
 export let cachedPlayerState: any = null;
@@ -179,6 +183,7 @@ async function startGameForLocation(locationId: string): Promise<void> {
 registerRoutes({
   destroyGame,
   destroyCurrentView,
+  setCurrentView: (view) => { currentView = view; },
   hideAllContainers,
   startGame,
   startGameForLocation,
@@ -213,6 +218,7 @@ async function initOnce() {
   new MonologueFeed();
   new BreakthroughAlert();
   new TerminalModal();
+  hangoutPanelInstance = new HangoutPanel();
 
   startRouter();
 
@@ -247,6 +253,10 @@ async function initOnce() {
   eventBus.on('auth:login', () => { isAuthenticated = true; });
   eventBus.on('auth:logout', () => {
     isAuthenticated = false;
+    cachedPlayerState = null;
+    invalidateHangoutSession();
+    hangoutPanelInstance?.reset();
+    void hangoutIdb.clearAll().catch(() => undefined);
     destroyGame();
     destroyCurrentView();
     navigateTo('/', true);

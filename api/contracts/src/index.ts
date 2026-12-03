@@ -379,3 +379,33 @@ export {
 
 // Legacy placeholder (for backwards compatibility)
 export const contractsReady = true as const;
+
+// #172 RFC: Dialogue Caching & Character Casting
+export type {
+  AxisTier,
+  DialogueVariantContextualInput,
+  DialogueVariantKeyInput,
+  VariantCharacterTier,
+} from './rfc/dialogue-variant-key.js';
+export {
+  AXIS_TIER_COUNT,
+  CastAwareVariantError,
+  buildDialogueVariantKey,
+  quantizeAxisTier,
+} from './rfc/dialogue-variant-key.js';
+export type {
+  CastAssignment,
+  CastingIssue,
+  CastingIssueCode,
+  CastingValidationResult,
+  CharacterTier,
+  StoryTemplateSlot,
+} from './rfc/character-casting.js';
+export {
+  CASTING_ISSUE_CODES,
+  CHARACTER_TIERS,
+  castIdempotencyKey,
+  isCastStale,
+  validateCastAssignment,
+  validateStoryTemplateSlot,
+} from './rfc/character-casting.js';

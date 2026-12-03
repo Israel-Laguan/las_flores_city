@@ -4,12 +4,14 @@ import MapView from '../components/MapView';
 import { MainMenu } from '../components/MainMenu';
 import { SettingsView } from '../components/SettingsView';
 import { GalleryView } from '../components/GalleryView';
+import { EndingCodexView } from '../components/EndingCodexView';
 import { CityNav } from '../components/CityNav';
 import { eventBus } from '../utils/EventBus';
 
 interface RouteDeps {
   destroyGame: () => void;
   destroyCurrentView: () => void;
+  setCurrentView: (view: { destroy: () => void }) => void;
   hideAllContainers: () => void;
   startGame: () => void;
   startGameForLocation: (locationId: string) => void;
@@ -23,6 +25,7 @@ interface RouteDeps {
 export function registerRoutes({
   destroyGame,
   destroyCurrentView,
+  setCurrentView,
   hideAllContainers,
   startGame: _startGame,
   startGameForLocation,
@@ -35,6 +38,7 @@ export function registerRoutes({
   registerHomeOrCity({
     destroyGame,
     destroyCurrentView,
+    setCurrentView,
     hideAllContainers,
     getIsAuthenticated,
     getCachedPlayerState,
@@ -42,6 +46,7 @@ export function registerRoutes({
   registerMainMenu({
     destroyGame,
     destroyCurrentView,
+    setCurrentView,
     hideAllContainers,
     getIsAuthenticated,
     getCachedPlayerState,
@@ -67,10 +72,11 @@ export function registerRoutes({
 function registerHomeOrCity({
   destroyGame,
   destroyCurrentView,
+  setCurrentView,
   hideAllContainers,
   getIsAuthenticated,
   getCachedPlayerState,
-}: Pick<RouteDeps, 'destroyGame' | 'destroyCurrentView' | 'hideAllContainers' | 'getIsAuthenticated' | 'getCachedPlayerState'>): void {
+}: Pick<RouteDeps, 'destroyGame' | 'destroyCurrentView' | 'setCurrentView' | 'hideAllContainers' | 'getIsAuthenticated' | 'getCachedPlayerState'>): void {
   registerRoute('/', () => {
     destroyGame();
     destroyCurrentView();
@@ -89,7 +95,7 @@ function registerHomeOrCity({
     hideAllContainers();
     document.getElementById('view-container')!.style.display = 'flex';
     const container = document.getElementById('view-container') as HTMLDivElement;
-    new CityNav(container, getCachedPlayerState());
+    setCurrentView(new CityNav(container, getCachedPlayerState()));
     window.__lasFloresBootReady = true;
   });
 }
@@ -97,10 +103,11 @@ function registerHomeOrCity({
 function registerMainMenu({
   destroyGame,
   destroyCurrentView,
+  setCurrentView,
   hideAllContainers,
   getIsAuthenticated,
   getCachedPlayerState,
-}: Pick<RouteDeps, 'destroyGame' | 'destroyCurrentView' | 'hideAllContainers' | 'getIsAuthenticated' | 'getCachedPlayerState'>): void {
+}: Pick<RouteDeps, 'destroyGame' | 'destroyCurrentView' | 'setCurrentView' | 'hideAllContainers' | 'getIsAuthenticated' | 'getCachedPlayerState'>): void {
   registerRoute('/main', () => {
     if (!getIsAuthenticated()) {
       navigateTo('/', true);
@@ -112,7 +119,7 @@ function registerMainMenu({
     restorePersistedTheme();
     document.getElementById('view-container')!.style.display = 'flex';
     const container = document.getElementById('view-container') as HTMLDivElement;
-    new MainMenu(container, getCachedPlayerState());
+    setCurrentView(new MainMenu(container, getCachedPlayerState()));
     window.__lasFloresBootReady = true;
   });
 
@@ -125,7 +132,7 @@ function registerMainMenu({
     hideAllContainers();
     document.getElementById('view-container')!.style.display = 'flex';
     const container = document.getElementById('view-container') as HTMLDivElement;
-    new SettingsView(container);
+    setCurrentView(new SettingsView(container));
     window.__lasFloresBootReady = true;
   });
 
@@ -138,7 +145,20 @@ function registerMainMenu({
     hideAllContainers();
     document.getElementById('view-container')!.style.display = 'flex';
     const container = document.getElementById('view-container') as HTMLDivElement;
-    new GalleryView(container);
+    setCurrentView(new GalleryView(container));
+    window.__lasFloresBootReady = true;
+  });
+
+  registerRoute('/main/codex', () => {
+    if (!getIsAuthenticated()) {
+      navigateTo('/', true);
+      return;
+    }
+    destroyCurrentView();
+    hideAllContainers();
+    document.getElementById('view-container')!.style.display = 'flex';
+    const container = document.getElementById('view-container') as HTMLDivElement;
+    setCurrentView(new EndingCodexView(container));
     window.__lasFloresBootReady = true;
   });
 }
