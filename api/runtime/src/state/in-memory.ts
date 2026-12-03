@@ -149,6 +149,9 @@ export class InMemoryDiscoveredEndingRepository implements DiscoveredEndingRepos
   }
 
   async unlock(playerId: string, characterId: string, endingId: string): Promise<boolean> {
+    if (!playerId || !characterId || !endingId) {
+      throw new Error('InMemoryDiscoveredEndingRepository: playerId, characterId, and endingId must be non-empty');
+    }
     const k = this.key(playerId, characterId, endingId);
     if (this.rows.has(k)) return false;
     this.rows.set(k, { playerId, characterId, endingId, firstUnlockedAt: new Date().toISOString() });
@@ -158,6 +161,12 @@ export class InMemoryDiscoveredEndingRepository implements DiscoveredEndingRepos
   async list(playerId: string): Promise<DiscoveredEnding[]> {
     return [...this.rows.values()]
       .filter((r) => r.playerId === playerId)
+      .sort(
+        (a, b) =>
+          a.firstUnlockedAt.localeCompare(b.firstUnlockedAt) ||
+          a.characterId.localeCompare(b.characterId) ||
+          a.endingId.localeCompare(b.endingId),
+      )
       .map((r) => ({ ...r }));
   }
 }

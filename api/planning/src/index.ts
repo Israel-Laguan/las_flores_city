@@ -224,10 +224,11 @@ export type {
 export { LIVING_ISSUE_CODES, validateLivingContent } from './validate/validate-living.js';
 export type {
   CompileLivingDeps,
+  CompileLivingIssueCode,
   CompileLivingResult,
   LivingCatalog,
 } from './compile/compile-living.js';
-export { compileLiving } from './compile/compile-living.js';
+export { COMPILE_LIVING_ISSUE_CODES, compileLiving } from './compile/compile-living.js';
 
 // Legacy placeholder
 export const planningReady = true as const;

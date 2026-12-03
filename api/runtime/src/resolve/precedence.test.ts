@@ -121,18 +121,35 @@ describe('resolveNextBeat precedence', () => {
     expect(beat).toBeUndefined();
   });
 
-  test('breaks ties among multiple interrupting threads by clock desc then threadId asc', async () => {
-    const world = inMemoryWorld();
-    await world.threads.put({ gameId: 'g1', threadId: 't_b', state: 'ESCALATING', clock: 70, canInterrupt: true, metadata: {}, updatedDay: 3 });
-    await world.threads.put({ gameId: 'g1', threadId: 't_a', state: 'CRITICAL', clock: 90, canInterrupt: true, metadata: {}, updatedDay: 3 });
-    await world.threads.put({ gameId: 'g1', threadId: 't_c', state: 'CRITICAL', clock: 90, canInterrupt: true, metadata: {}, updatedDay: 3 });
+  test('breaks ties among multiple interrupting threads by clock desc then threadId asc even when store returns reversed', async () => {
+    const threads = {
+      listForGame: async () => [
+        { gameId: 'g1', threadId: 't_c', state: 'CRITICAL' as const, clock: 90, canInterrupt: true, metadata: {}, updatedDay: 3 },
+        { gameId: 'g1', threadId: 't_a', state: 'CRITICAL' as const, clock: 90, canInterrupt: true, metadata: {}, updatedDay: 3 },
+        { gameId: 'g1', threadId: 't_b', state: 'ESCALATING' as const, clock: 70, canInterrupt: true, metadata: {}, updatedDay: 3 },
+      ],
+    };
     const beat = await resolveNextBeat({
       gameId: 'g1',
       day: 3,
       timeOfDay: 'day',
       flags: new Set(),
-      threads: world.threads,
+      threads,
     });
     expect(beat).toEqual({ kind: 'thread_interrupt', thread: expect.objectContaining({ threadId: 't_a' }) });
+  });
+
+  test('skips hangout fallback when hangout was already recorded today', async () => {
+    const world = inMemoryWorld();
+    const beat = await resolveNextBeat({
+      gameId: 'g1',
+      day: 3,
+      timeOfDay: 'day',
+      relationship: { ...rel, flags: { hangout: { day: 3 } } },
+      flags: new Set(),
+      threads: world.threads,
+      cards: [],
+    });
+    expect(beat).toBeUndefined();
   });
 });

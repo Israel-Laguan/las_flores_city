@@ -17,11 +17,18 @@ describe('season', () => {
     expect(seasonToJSON(seasonFromJSON(raw))).toEqual(raw);
   });
 
-  test('rejects non-positive length_days and unknown fields', () => {
-    const res = validateSeason({ schema_version: 1, slug: 'season_1', length_days: 0, extra: true });
+  test('rejects non-object, missing fields, wrong schema_version, invalid slug, non-positive length_days, and unknown fields', () => {
+    expect(validateSeason(null).issues.map((i) => i.code)).toEqual([SEASON_ISSUE_CODES.SEASON_NOT_OBJECT]);
+    const missing = validateSeason({});
+    expect(missing.issues.map((i) => i.code)).toContain(SEASON_ISSUE_CODES.SEASON_FIELD_MISSING);
+
+    const res = validateSeason({ schema_version: 2, slug: 'bad-slug', length_days: 0, extra: true });
     expect(res.valid).toBe(false);
-    expect(res.issues.map((i) => i.code)).toContain(SEASON_ISSUE_CODES.SEASON_LENGTH_INVALID);
-    expect(res.issues.map((i) => i.code)).toContain(SEASON_ISSUE_CODES.SEASON_FIELD_UNKNOWN);
+    const codes = res.issues.map((i) => i.code);
+    expect(codes).toContain(SEASON_ISSUE_CODES.SEASON_SCHEMA_VERSION_MISMATCH);
+    expect(codes).toContain(SEASON_ISSUE_CODES.SEASON_SLUG_INVALID);
+    expect(codes).toContain(SEASON_ISSUE_CODES.SEASON_LENGTH_INVALID);
+    expect(codes).toContain(SEASON_ISSUE_CODES.SEASON_FIELD_UNKNOWN);
     expect(() => seasonFromJSON({ schema_version: 1, slug: 's', length_days: -5 })).toThrow(InvalidSeasonError);
   });
 });

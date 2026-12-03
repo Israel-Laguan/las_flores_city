@@ -53,7 +53,13 @@ export async function resolveNextBeat(input: ResolveNextBeatInput): Promise<Beat
     if (card) return { kind: 'event_card', card };
   }
 
-  if (input.relationship) {
+  const hangoutRecorded = input.relationship?.flags.hangout;
+  const hangoutDoneToday =
+    typeof hangoutRecorded === 'object' &&
+    hangoutRecorded !== null &&
+    (hangoutRecorded as { day?: unknown }).day === input.day;
+
+  if (input.relationship && !hangoutDoneToday) {
     if (
       input.hangoutAllowedStatuses === undefined ||
       input.hangoutAllowedStatuses.includes(input.relationship.status)

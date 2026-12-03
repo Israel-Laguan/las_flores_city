@@ -89,30 +89,48 @@ describe('validateLivingContent', () => {
     expect(codes).toContain(LIVING_ISSUE_CODES.LIVING_ENDING_GATE_UNSATISFIABLE);
   });
 
-  test('catches out-of-range axis bounds, missing flags, and emits hint for >16 flag vars', async () => {
+  test('catches out-of-range axis bounds, missing flags, and 16-vs-17 flag var boundary', async () => {
     const outOfRangeCard: EventCard = {
       ...reconcileCard,
       slug: 'unreachable_axis',
       gate: { axes: { familiarity: { min: 150 } }, when: flag('missing_flag', true) },
     };
-    const manyFlags = Array.from({ length: 17 }, (_, i) => flag(`f_${i}`, true));
+    const exact16Flags = Array.from({ length: 16 }, (_, i) => flag(`f_${i}`, true));
+    const decidableEnding: Ending = {
+      ...ending,
+      id: 'decidable_16',
+      gate: { when: and(exact16Flags) },
+    };
+    const many17Flags = Array.from({ length: 17 }, (_, i) => flag(`f_${i}`, true));
     const undecidableEnding: Ending = {
       ...ending,
       id: 'complex_ending',
-      gate: { when: and(manyFlags) },
+      gate: { when: and(many17Flags) },
+    };
+    const missingFlagEnding: Ending = {
+      ...ending,
+      id: 'bad_flag_ending',
+      gate: { when: flag('unknown_ending_flag', true) },
     };
     const lookupWithFlags: LivingContentLookup = {
       characters: async (slugs) => new Set(slugs.filter((s) => s === 'hana')),
       scenes: async (slugs) => new Set(slugs.filter((s) => s === 'hana_makeup_scene')),
       flags: async (slugs) => new Set(slugs.filter((s) => s.startsWith('f_'))),
     };
+    const ok16 = await validateLivingContent(
+      { cards: [], endings: [decidableEnding], seasons: [season] },
+      lookupWithFlags,
+    );
+    expect(ok16.issues.map((i) => i.code)).not.toContain(LIVING_ISSUE_CODES.LIVING_ENDING_GATE_UNDECIDABLE);
+
     const res = await validateLivingContent(
-      { cards: [outOfRangeCard], endings: [undecidableEnding], seasons: [season] },
+      { cards: [outOfRangeCard], endings: [undecidableEnding, missingFlagEnding], seasons: [season] },
       lookupWithFlags,
     );
     expect(res.valid).toBe(false);
     expect(res.issues.map((i) => i.code)).toContain(LIVING_ISSUE_CODES.LIVING_CARD_GATE_UNSATISFIABLE);
     expect(res.issues.map((i) => i.code)).toContain(LIVING_ISSUE_CODES.LIVING_CARD_FLAG_MISSING);
+    expect(res.issues.map((i) => i.code)).toContain(LIVING_ISSUE_CODES.LIVING_ENDING_FLAG_MISSING);
     const hint = res.issues.find((i) => i.code === LIVING_ISSUE_CODES.LIVING_ENDING_GATE_UNDECIDABLE);
     expect(hint?.severity).toBe('hint');
   });

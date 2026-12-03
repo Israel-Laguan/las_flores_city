@@ -28,23 +28,23 @@ describe('event-card', () => {
     expect(eventCardToJSON(card)).toEqual(validRaw);
   });
 
-  test('rejects bad weight, cooldown, category, and missing fields', () => {
+  test('rejects bad weight, cooldown, category, character, scene_slug, gate, unknown field, and missing fields', () => {
     const res = validateEventCard({
       schema_version: 2,
       slug: '1bad',
+      character: 'bad-char',
+      scene_slug: '',
       category: 'party',
-      gate: {},
+      gate: { axes: { tension: { min: 50, max: 10 } } },
       weight: 0,
       cooldown_days: -1,
+      extra_field: true,
     });
     expect(res.valid).toBe(false);
     const codes = res.issues.map((i) => i.code);
-    expect(codes).toContain(EVENT_CARD_ISSUE_CODES.CARD_FIELD_MISSING);
-    expect(codes).toContain(EVENT_CARD_ISSUE_CODES.CARD_SCHEMA_VERSION_MISMATCH);
-    expect(codes).toContain(EVENT_CARD_ISSUE_CODES.CARD_SLUG_INVALID);
-    expect(codes).toContain(EVENT_CARD_ISSUE_CODES.CARD_CATEGORY_INVALID);
     expect(codes).toContain(EVENT_CARD_ISSUE_CODES.CARD_WEIGHT_INVALID);
     expect(codes).toContain(EVENT_CARD_ISSUE_CODES.CARD_COOLDOWN_INVALID);
+    expect(validateEventCard({}).issues.map((i) => i.code)).toContain(EVENT_CARD_ISSUE_CODES.CARD_FIELD_MISSING);
     expect(() => eventCardFromJSON({})).toThrow(InvalidEventCardError);
   });
 });

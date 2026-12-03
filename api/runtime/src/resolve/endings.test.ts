@@ -4,6 +4,7 @@ import type { Ending, Season } from '@las-flores/api-contracts';
 import type { Relationship } from '../effects/ports.js';
 import { InMemoryDiscoveredEndingRepository } from '../state/in-memory.js';
 import { discoverEndings, evaluateEndings } from './endings.js';
+import { InMemoryLivingContentSource } from './living-source.js';
 import { createEndingsHandler } from '../serve/endings.js';
 
 const rel: Relationship = {
@@ -67,10 +68,28 @@ describe('endings & discovered_endings', () => {
     const codex = await repo.list('p1');
     expect(codex).toHaveLength(1);
     expect(codex[0]).toMatchObject({ playerId: 'p1', characterId: 'hana', endingId: 'hana_beyond_repair' });
+    expect(await repo.list('p2')).toEqual([]);
 
-    const res = await createEndingsHandler({ endings: repo })({ playerId: 'p1' });
+    const handler = createEndingsHandler({ endings: repo });
+    const res = await handler({ playerId: 'p1' });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ success: true, data: { endings: codex } });
+    const otherRes = await handler({ playerId: 'p2' });
+    expect(otherRes.body).toMatchObject({ success: true, data: { endings: [] } });
+  });
+
+  test('does not unlock season-bound endings when season is omitted, and InMemory repositories enforce invariants', async () => {
+    expect(evaluateEndings(endings, rel, new Set(), 30)).toEqual([]);
+
+    const repo = new InMemoryDiscoveredEndingRepository();
+    await expect(repo.unlock('p1', '', 'e1')).rejects.toThrow(/non-empty/);
+    await expect(repo.unlock('p1', 'hana', '')).rejects.toThrow(/non-empty/);
+
+    expect(() => new InMemoryLivingContentSource({ seasons: [season, season] })).toThrow(/duplicate season slug/);
+    const source = new InMemoryLivingContentSource({ seasons: [season], endings });
+    const s1 = await source.getSeason('season_1');
+    s1!.length_days = 999;
+    expect((await source.getSeason('season_1'))?.length_days).toBe(30);
   });
 
   test('honors timeOfDay when an ending gates on it', () => {

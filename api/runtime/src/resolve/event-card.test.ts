@@ -71,6 +71,51 @@ describe('pickEventCard', () => {
     expect(p1).toBeDefined();
     expect(p1?.slug).toBe(p2?.slug);
     expect(p1?.character).toBe('hana');
+
+    expect(
+      pickEventCard([otherCharCard], { gameId: 'g1', day: 10, relationship: rel, timeOfDay: 'night', flags: new Set() }),
+    ).toBeUndefined();
+    expect(
+      pickEventCard([cardA], {
+        gameId: 'g1',
+        day: 10,
+        relationship: { ...rel, posture: 'open' },
+        timeOfDay: 'night',
+        flags: new Set(),
+      }),
+    ).toBeUndefined();
+    expect(
+      pickEventCard([cardA], {
+        gameId: 'g1',
+        day: 10,
+        relationship: { ...rel, tension: 10 },
+        timeOfDay: 'night',
+        flags: new Set(),
+      }),
+    ).toBeUndefined();
+  });
+
+  test('rejects characterId/relationship mismatch and non-positive total weight', () => {
+    expect(() =>
+      pickEventCard([cardA], {
+        gameId: 'g1',
+        day: 10,
+        characterId: 'marcus',
+        relationship: rel,
+        timeOfDay: 'day',
+        flags: new Set(),
+      }),
+    ).toThrow(/does not match relationship/);
+
+    expect(() =>
+      pickEventCard([{ ...cardA, weight: 0 }], {
+        gameId: 'g1',
+        day: 10,
+        relationship: rel,
+        timeOfDay: 'day',
+        flags: new Set(),
+      }),
+    ).toThrow(/at least 1/);
   });
 
   test('respects cooldown_days', () => {

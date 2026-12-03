@@ -1,5 +1,6 @@
 // api/planning/src/canon/living-repository.ts
 // #166: DB-free repository ports and in-memory implementations for EventCard, Ending, and Season.
+// Stored as arrays so duplicate entries are preserved and caught by validateLivingContent.
 
 import type { Ending, EventCard, Season } from '@las-flores/api-contracts';
 
@@ -16,40 +17,40 @@ export interface SeasonRepository {
 }
 
 export class InMemoryEventCardRepository implements EventCardRepository {
-  private readonly items = new Map<string, EventCard>();
+  private readonly items: EventCard[];
   constructor(initial: readonly EventCard[] = []) {
-    for (const c of initial) this.items.set(c.slug, c);
+    this.items = [...initial];
   }
   put(card: EventCard): void {
-    this.items.set(card.slug, card);
+    this.items.push(card);
   }
   async list(): Promise<EventCard[]> {
-    return [...this.items.values()];
+    return [...this.items];
   }
 }
 
 export class InMemoryEndingRepository implements EndingRepository {
-  private readonly items = new Map<string, Ending>();
+  private readonly items: Ending[];
   constructor(initial: readonly Ending[] = []) {
-    for (const e of initial) this.items.set(`${e.character}:${e.id}`, e);
+    this.items = [...initial];
   }
   put(ending: Ending): void {
-    this.items.set(`${ending.character}:${ending.id}`, ending);
+    this.items.push(ending);
   }
   async list(): Promise<Ending[]> {
-    return [...this.items.values()];
+    return [...this.items];
   }
 }
 
 export class InMemorySeasonRepository implements SeasonRepository {
-  private readonly items = new Map<string, Season>();
+  private readonly items: Season[];
   constructor(initial: readonly Season[] = []) {
-    for (const s of initial) this.items.set(s.slug, s);
+    this.items = [...initial];
   }
   put(season: Season): void {
-    this.items.set(season.slug, season);
+    this.items.push(season);
   }
   async list(): Promise<Season[]> {
-    return [...this.items.values()];
+    return [...this.items];
   }
 }

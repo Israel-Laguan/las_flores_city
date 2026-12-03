@@ -23,7 +23,7 @@ export function evaluateEndings(
   if (season !== undefined && day < season.length_days) return [];
   return endings.filter((ending) => {
     if (ending.character !== rel.characterId) return false;
-    if (season !== undefined && ending.season !== undefined && ending.season !== season.slug) return false;
+    if (ending.season !== undefined && ending.season !== season?.slug) return false;
     return evaluateRelationshipGate(ending.gate, rel, timeOfDay, flags);
   });
 }

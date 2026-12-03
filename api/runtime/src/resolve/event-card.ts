@@ -39,7 +39,10 @@ export function pickEventCard(
   cards: readonly EventCard[],
   ctx: PickEventCardContext,
 ): EventCard | undefined {
-  const charId = ctx.characterId ?? ctx.relationship.characterId;
+  if (ctx.characterId !== undefined && ctx.characterId !== ctx.relationship.characterId) {
+    throw new Error(`pickEventCard: characterId '${ctx.characterId}' does not match relationship '${ctx.relationship.characterId}'`);
+  }
+  const charId = ctx.relationship.characterId;
   const eligible = cards
     .filter((card) => {
       if (card.character !== undefined && card.character !== charId) return false;
@@ -52,6 +55,9 @@ export function pickEventCard(
   if (eligible.length === 0) return undefined;
 
   const totalWeight = eligible.reduce((sum, c) => sum + c.weight, 0);
+  if (totalWeight < 1) {
+    throw new Error('pickEventCard: eligible card weights must sum to at least 1');
+  }
   const seed = `${ctx.gameId}|${ctx.day}|${charId}`;
   let target = fnv1a32(seed) % totalWeight;
 
@@ -59,5 +65,5 @@ export function pickEventCard(
     if (target < card.weight) return card;
     target -= card.weight;
   }
-  return eligible[eligible.length - 1];
+  throw new Error('pickEventCard: unreachable weighted selection state');
 }

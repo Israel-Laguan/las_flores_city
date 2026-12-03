@@ -34,6 +34,14 @@ describe('hangout-intent', () => {
       expect(forbidden.issues.filter((i) => i.code === HANGOUT_INTENT_ISSUE_CODES.HANGOUT_FIELD_UNKNOWN)).toHaveLength(4);
     }
 
+    const nonObj = parseHangoutIntent(null);
+    expect(nonObj.ok).toBe(false);
+    if (!nonObj.ok) expect(nonObj.issues.map((i) => i.code)).toContain(HANGOUT_INTENT_ISSUE_CODES.HANGOUT_NOT_OBJECT);
+
+    const badChar = parseHangoutIntent({ character_id: '', familiarity_delta: 1 });
+    expect(badChar.ok).toBe(false);
+    if (!badChar.ok) expect(badChar.issues.map((i) => i.code)).toContain(HANGOUT_INTENT_ISSUE_CODES.HANGOUT_CHARACTER_INVALID);
+
     expect(parseHangoutIntent({ character_id: 'hana', familiarity_delta: 1.5 }).ok).toBe(false);
     expect(parseHangoutIntent({ character_id: 'hana', familiarity_delta: Number.NaN }).ok).toBe(false);
     expect(parseHangoutIntent({ character_id: 'hana', daily_vibe: 'ecstatic' }).ok).toBe(false);

@@ -6,12 +6,13 @@ import {
   InMemoryEventCardRepository,
   InMemorySeasonRepository,
 } from '../canon/living-repository.js';
-import type { LivingContentLookup } from '../validate/validate-living.js';
-import { compileLiving } from './compile-living.js';
+import { LIVING_ISSUE_CODES, type LivingContentLookup } from '../validate/validate-living.js';
+import { COMPILE_LIVING_ISSUE_CODES, compileLiving } from './compile-living.js';
 
 const lookup: LivingContentLookup = {
   characters: async (slugs) => new Set(slugs.filter((s) => s === 'hana')),
   scenes: async (slugs) => new Set(slugs.filter((s) => s.startsWith('hana_'))),
+  flags: async (slugs) => new Set(slugs),
 };
 
 describe('compileLiving', () => {
@@ -70,6 +71,27 @@ describe('compileLiving', () => {
     });
     expect(res.ok).toBe(false);
     expect(res.catalog).toBeUndefined();
-    expect(res.issues.length).toBeGreaterThan(0);
+    expect(res.issues.map((i) => i.code)).toEqual([LIVING_ISSUE_CODES.LIVING_CARD_SCENE_MISSING]);
+  });
+
+  test('catches duplicate repos, contract-invalid entities, and emits hint when lookup.flags is omitted', async () => {
+    const dupRes = await compileLiving({
+      cards: new InMemoryEventCardRepository([cardA, cardA]),
+      endings: new InMemoryEndingRepository([ending]),
+      seasons: new InMemorySeasonRepository([season]),
+      lookup,
+    });
+    expect(dupRes.ok).toBe(false);
+    expect(dupRes.issues.map((i) => i.code)).toContain(LIVING_ISSUE_CODES.LIVING_CARD_DUPLICATE_SLUG);
+
+    const badContract = await compileLiving({
+      cards: new InMemoryEventCardRepository([{ ...cardA, weight: 0 }]),
+      endings: new InMemoryEndingRepository([ending]),
+      seasons: new InMemorySeasonRepository([season]),
+      lookup: { characters: lookup.characters, scenes: lookup.scenes },
+    });
+    expect(badContract.ok).toBe(false);
+    expect(badContract.issues.map((i) => i.code)).toContain(COMPILE_LIVING_ISSUE_CODES.LIVING_CARD_CONTRACT_INVALID);
+    expect(badContract.issues.map((i) => i.code)).toContain(COMPILE_LIVING_ISSUE_CODES.LIVING_FLAGS_UNVERIFIED);
   });
 });
