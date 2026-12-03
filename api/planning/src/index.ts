@@ -203,5 +203,31 @@ export {
   validateFlagReferences,
 } from './edges/flag-tracking.js';
 
+// Selective Simulation (#166): EventCards, Endings, Seasons
+export type {
+  EndingRepository,
+  EventCardRepository,
+  SeasonRepository,
+} from './canon/living-repository.js';
+export {
+  InMemoryEndingRepository,
+  InMemoryEventCardRepository,
+  InMemorySeasonRepository,
+} from './canon/living-repository.js';
+export type {
+  LivingContentLookup,
+  LivingIssue,
+  LivingIssueCode,
+  LivingValidationInput,
+  LivingValidationResult,
+} from './validate/validate-living.js';
+export { LIVING_ISSUE_CODES, validateLivingContent } from './validate/validate-living.js';
+export type {
+  CompileLivingDeps,
+  CompileLivingResult,
+  LivingCatalog,
+} from './compile/compile-living.js';
+export { compileLiving } from './compile/compile-living.js';
+
 // Legacy placeholder
 export const planningReady = true as const;
