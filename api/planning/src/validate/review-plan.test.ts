@@ -134,4 +134,22 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
     expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT' && i.path === 'exposures[0].exposure.fact_refs')).toBe(true);
     expect(report.issues.some((i) => i.code === 'EXPOSURE_SHAPE_INVALID' && i.path === 'exposures[1].exposure')).toBe(true);
   });
+
+  it('runs tier-3 anti-join and reachability checks when checkEdgesAndReachability is enabled', async () => {
+    const deltas = buildDeltas();
+    const dlgDelta = deltas.find((d) => d.entity_type === 'dialogue');
+    const nodes = dlgDelta?.payload?.nodes as Record<string, Record<string, unknown>>;
+    nodes.n_orphan = { id: 'n_orphan', type: 'narrator', text: 'Unreachable', is_end: true };
+
+    const report = await reviewPlan(
+      {
+        deltas,
+        checkEdgesAndReachability: true,
+        entryScenes: ['docks_drop'],
+        strictFlags: true,
+      },
+      makeLookup(),
+    );
+    expect(report.issues.some((i) => i.code === 'REACHABILITY_UNREACHABLE_NODE')).toBe(true);
+  });
 });
