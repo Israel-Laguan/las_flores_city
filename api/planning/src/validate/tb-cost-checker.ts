@@ -9,6 +9,7 @@ import {
 } from '@las-flores/api-contracts';
 
 export const TB_MINUTES = 30;
+const MAX_WALK_VISITS = 5000;
 
 export const TB_COST_ISSUE_CODES = {
   TB_COST_INVALID: 'TB_COST_INVALID',
@@ -32,7 +33,12 @@ const UNIT_MINUTES: Record<string, number> = {
 
 /** Extracts deterministic numeric elapsed duration in minutes from prose (SC-S10 baseline). */
 export function extractProseDurationMinutes(prose: string): number | null {
-  if (/\b(give me|in|within)\s+\d+\s+days\b/i.test(prose) || /\bweeks?|months?\b/i.test(prose)) {
+  if (
+    /\b(give me|in|within)\s+(\d+|a|an|one|two|three|four|five|ten|fifteen|twenty|thirty)\s+(minutes?|hours?|days?|weeks?|months?)\b/i.test(
+      prose,
+    ) ||
+    /\bweeks?|months?\b/i.test(prose)
+  ) {
     return null;
   }
   const m = prose.match(
@@ -65,8 +71,10 @@ export async function checkDialogueTbCost(
 
   const visitedStates = new Set<string>();
   const reportedIssues = new Set<string>();
+  let walkVisits = 0;
 
   const walk = async (nodeId: string, pathTb: number, depth: number, inPath: Set<string>): Promise<boolean> => {
+    if (++walkVisits > MAX_WALK_VISITS) return true;
     const stateKey = `${nodeId}:${pathTb}`;
     if (inPath.has(nodeId)) return true; // cycle-truncated
     if (visitedStates.has(stateKey)) return false;

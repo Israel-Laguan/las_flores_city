@@ -49,6 +49,8 @@ export type ItemEventIssueCode = (typeof ITEM_EVENT_ISSUE_CODES)[keyof typeof IT
 const OP_SET: ReadonlySet<string> = new Set(ITEM_EVENT_OPS);
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
+const safeStr = (v: unknown): string =>
+  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v == null ? String(v) : typeof v;
 
 /** Validates an ItemEvent possession transition input. */
 export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssueCode> {
@@ -62,23 +64,23 @@ export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssue
   }
 
   if (typeof raw.op !== 'string' || !OP_SET.has(raw.op)) {
-    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_OP_INVALID, 'op', `invalid item op '${String(raw.op)}'`);
+    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_OP_INVALID, 'op', `invalid item op '${safeStr(raw.op)}'`);
   }
   if (!isValidSlug(raw.character_id)) {
     err(
       ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_CHARACTER_INVALID,
       'character_id',
-      `invalid character_id '${String(raw.character_id)}'`,
+      `invalid character_id '${safeStr(raw.character_id)}'`,
     );
   }
   if (!isValidSlug(raw.item_id)) {
-    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_ITEM_INVALID, 'item_id', `invalid item_id '${String(raw.item_id)}'`);
+    err(ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_ITEM_INVALID, 'item_id', `invalid item_id '${safeStr(raw.item_id)}'`);
   }
   if (!isValidSlug(raw.source_scene)) {
     err(
       ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_SCENE_INVALID,
       'source_scene',
-      `invalid source_scene '${String(raw.source_scene)}'`,
+      `invalid source_scene '${safeStr(raw.source_scene)}'`,
     );
   }
   if (raw.op === 'give') {
@@ -100,7 +102,7 @@ export function validateItemEvent(raw: unknown): ValidationResult<ItemEventIssue
     err(
       ITEM_EVENT_ISSUE_CODES.ITEM_EVENT_STORY_BEAT_INVALID,
       'story_beat',
-      `invalid story_beat '${String(raw.story_beat)}'`,
+      `invalid story_beat '${safeStr(raw.story_beat)}'`,
     );
   }
 

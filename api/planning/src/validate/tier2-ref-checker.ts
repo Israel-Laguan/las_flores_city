@@ -3,11 +3,8 @@
 
 import {
   createValidationResult,
-  extractDialogueFlags,
   extractFlagSlugs,
   isConditionExpr,
-  validateDialogueDef,
-  type DialogueDef,
   type PlanDelta,
   type ValidationIssue,
   type ValidationResult,
@@ -40,10 +37,10 @@ interface RefItem {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Extracts array elements from either a plain array or a MODIFY `{ $add: [...] }` patch. */
-function arrayOrAdd(v: unknown): unknown[] {
-  if (Array.isArray(v)) return v;
-  if (isObj(v) && Array.isArray(v.$add)) return v.$add;
+/** Extracts array elements from either a plain array or a MODIFY `{ $add: [...] }` patch, preserving path. */
+function arrayItems(v: unknown, basePath: string): Array<{ item: unknown; path: string }> {
+  if (Array.isArray(v)) return v.map((item, i) => ({ item, path: `${basePath}[${i}]` }));
+  if (isObj(v) && Array.isArray(v.$add)) return v.$add.map((item, i) => ({ item, path: `${basePath}.$add[${i}]` }));
   return [];
 }
 
@@ -59,6 +56,21 @@ function collectPlanSets(deltas: readonly PlanDelta[]) {
   };
 }
 
+function collectConditionAndEffectFlags(
+  obj: Record<string, unknown>,
+  basePath: string,
+  add: (kind: RefItem['kind'], id: string, path: string) => void,
+): void {
+  if (isConditionExpr(obj.condition)) {
+    extractFlagSlugs(obj.condition).forEach((f) => add('flag', f, `${basePath}.condition`));
+  }
+  if (isObj(obj.effects) && isObj(obj.effects.flag_set)) {
+    for (const f of Object.keys(obj.effects.flag_set)) {
+      add('flag', f, `${basePath}.effects.flag_set.${f}`);
+    }
+  }
+}
+
 function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
   if (d.op === 'DELETE' || !d.payload) return [];
   const p = d.payload;
@@ -67,12 +79,12 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
 
   if (d.entity_type === 'scene_def') {
     if (typeof p.location === 'string') add('location', p.location, `${prefix}.payload.location`);
-    arrayOrAdd(p.role_slots).forEach((s, i) => {
-      if (isObj(s) && typeof s.cast === 'string') add('character', s.cast, `${prefix}.payload.role_slots[${i}].cast`);
-    });
-    arrayOrAdd(p.dialogue_refs).forEach((r, i) => {
-      if (typeof r === 'string') add('dialogue', r, `${prefix}.payload.dialogue_refs[${i}]`);
-    });
+    for (const { item, path } of arrayItems(p.role_slots, `${prefix}.payload.role_slots`)) {
+      if (isObj(item) && typeof item.cast === 'string') add('character', item.cast, `${path}.cast`);
+    }
+    for (const { item, path } of arrayItems(p.dialogue_refs, `${prefix}.payload.dialogue_refs`)) {
+      if (typeof item === 'string') add('dialogue', item, path);
+    }
     if (isConditionExpr(p.availability)) {
       extractFlagSlugs(p.availability).forEach((f) => add('flag', f, `${prefix}.payload.availability`));
     }
@@ -81,26 +93,31 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
     if (isConditionExpr(p.availability)) {
       extractFlagSlugs(p.availability).forEach((f) => add('flag', f, `${prefix}.payload.availability`));
     }
-    arrayOrAdd(p.ops).forEach((op, oi) => {
-      if (!isObj(op)) return;
+    for (const { item: op, path } of arrayItems(p.ops, `${prefix}.payload.ops`)) {
+      if (!isObj(op)) continue;
       if (op.op === 'cast_slot' && typeof op.cast === 'string') {
-        add('character', op.cast, `${prefix}.payload.ops[${oi}].cast`);
+        add('character', op.cast, `${path}.cast`);
       } else if (op.op === 'add_role_slot' && isObj(op.slot) && typeof op.slot.cast === 'string') {
-        add('character', op.slot.cast, `${prefix}.payload.ops[${oi}].slot.cast`);
+        add('character', op.slot.cast, `${path}.slot.cast`);
       } else if (op.op === 'add_dialogue_refs' && Array.isArray(op.refs)) {
         op.refs.forEach((r, ri) => {
-          if (typeof r === 'string') add('dialogue', r, `${prefix}.payload.ops[${oi}].refs[${ri}]`);
+          if (typeof r === 'string') add('dialogue', r, `${path}.refs[${ri}]`);
         });
       }
-    });
+    }
   } else if (d.entity_type === 'dialogue' && isObj(p.nodes)) {
     for (const [nid, node] of Object.entries(p.nodes)) {
-      if (isObj(node) && typeof node.speaker_id === 'string' && node.speaker_id.length > 0) {
-        add('character', node.speaker_id, `${prefix}.payload.nodes.${nid}.speaker_id`);
+      if (!isObj(node)) continue;
+      const nodePath = `${prefix}.payload.nodes.${nid}`;
+      if (typeof node.speaker_id === 'string' && node.speaker_id.length > 0) {
+        add('character', node.speaker_id, `${nodePath}.speaker_id`);
       }
-    }
-    if (validateDialogueDef(p).valid) {
-      extractDialogueFlags(p as unknown as DialogueDef).forEach((f) => add('flag', f, `${prefix}.payload.nodes`));
+      collectConditionAndEffectFlags(node, nodePath, add);
+      if (Array.isArray(node.choices)) {
+        node.choices.forEach((c, ci) => {
+          if (isObj(c)) collectConditionAndEffectFlags(c, `${nodePath}.choices[${ci}]`, add);
+        });
+      }
     }
   } else if (d.entity_type === 'fact' && typeof p.owner_character_id === 'string') {
     add('character', p.owner_character_id, `${prefix}.payload.owner_character_id`);

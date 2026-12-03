@@ -5,6 +5,7 @@ import {
   validateDialogueDef,
   validateFactDef,
   validateItemEvent,
+  validatePlanDeltaShape,
   type DialogueDef,
   type FactDef,
   type ItemEvent,
@@ -38,6 +39,9 @@ export interface PlanReviewReport {
   };
 }
 
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /** Runs all plan-time checkers (SC-603, SC-604, SC-1003, SC-1005, SC-1006/1007). */
 export async function reviewPlan(
   input: PlanReviewInput,
@@ -47,26 +51,40 @@ export async function reviewPlan(
 
   issues.push(...checkTier1PlanShapes(input.deltas).issues);
 
-  const tier2 = await checkTier2PlanRefs(input.deltas, lookup);
+  const validDeltas = input.deltas.filter((d) => validatePlanDeltaShape(d).valid);
+  const tier2 = await checkTier2PlanRefs(validDeltas, lookup);
   issues.push(...tier2.issues);
 
   const factMap = new Map<string, FactDef>();
   for (const f of input.facts ?? []) factMap.set(f.fact_id, f);
-  for (const d of input.deltas) {
-    if (d.entity_type === 'fact' && d.op === 'ADD' && d.payload && validateFactDef(d.payload).valid) {
+  for (const d of validDeltas) {
+    if (d.entity_type === 'fact' && d.op === 'DELETE') {
+      factMap.delete(d.entity_slug);
+    } else if (d.entity_type === 'fact' && d.op === 'ADD' && d.payload && validateFactDef(d.payload).valid) {
       const f = d.payload as unknown as FactDef;
       factMap.set(f.fact_id, f);
     }
   }
   const facts = [...factMap.values()];
 
+  const validExposures: KnowledgeProjectionInput['exposures'][number][] = [];
   (input.exposures ?? []).forEach((entry, idx) => {
+    if (!isPlainObject(entry) || !isPlainObject(entry.exposure) || !Array.isArray(entry.exposure.fact_refs)) {
+      issues.push({
+        code: 'EXPOSURE_SHAPE_INVALID',
+        path: `exposures[${idx}].exposure`,
+        message: 'exposure must be an object with a fact_refs array',
+        severity: 'error',
+      });
+      return;
+    }
+    validExposures.push(entry);
     for (const ref of entry.exposure.fact_refs) {
-      if (!factMap.has(ref)) {
+      if (typeof ref !== 'string' || !factMap.has(ref)) {
         issues.push({
           code: METAGAME_ISSUE_CODES.METAGAME_UNKNOWN_FACT,
-          path: `exposures[${idx}].fact_refs`,
-          message: `exposure references unregistered fact '${ref}'`,
+          path: `exposures[${idx}].exposure.fact_refs`,
+          message: `exposure references unregistered fact '${String(ref)}'`,
           severity: 'error',
         });
       }
@@ -74,7 +92,7 @@ export async function reviewPlan(
   });
 
   if (input.assertions && input.assertions.length > 0) {
-    const edges = projectKnowsFactEdges({ facts, exposures: input.exposures ?? [] });
+    const edges = projectKnowsFactEdges({ facts, exposures: validExposures });
     issues.push(
       ...checkMetagame({
         facts,
@@ -86,20 +104,20 @@ export async function reviewPlan(
   }
 
   if (input.itemEvents && input.itemEvents.length > 0) {
-    const validEvents: ItemEvent[] = [];
+    let allItemEventsValid = true;
     input.itemEvents.forEach((ev, idx) => {
       const shape = validateItemEvent(ev);
+      if (!shape.valid) allItemEventsValid = false;
       for (const i of shape.issues) {
         issues.push({ ...i, path: i.path ? `itemEvents[${idx}].${i.path}` : `itemEvents[${idx}]` });
       }
-      if (shape.valid) validEvents.push(ev);
     });
-    if (validEvents.length > 0) {
-      issues.push(...checkInventoryConsistency(validEvents).issues);
+    if (allItemEventsValid) {
+      issues.push(...checkInventoryConsistency(input.itemEvents).issues);
     }
   }
 
-  for (const d of input.deltas) {
+  for (const d of validDeltas) {
     if (d.entity_type === 'dialogue' && d.op === 'ADD' && d.payload && validateDialogueDef(d.payload).valid) {
       const tbRes = await checkDialogueTbCost(d.payload as unknown as DialogueDef, {
         assist: input.timeProseAssist,

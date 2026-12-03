@@ -62,6 +62,8 @@ export type FactIssueCode = (typeof FACT_ISSUE_CODES)[keyof typeof FACT_ISSUE_CO
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
+const safeStr = (v: unknown): string =>
+  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v == null ? String(v) : typeof v;
 
 /** Validates a FactDef registry entry. */
 export function validateFactDef(raw: unknown): ValidationResult<FactIssueCode> {
@@ -75,7 +77,7 @@ export function validateFactDef(raw: unknown): ValidationResult<FactIssueCode> {
   }
 
   if (!isValidSlug(raw.fact_id)) {
-    err(FACT_ISSUE_CODES.FACT_ID_INVALID, 'fact_id', `invalid fact_id '${String(raw.fact_id)}'`);
+    err(FACT_ISSUE_CODES.FACT_ID_INVALID, 'fact_id', `invalid fact_id '${safeStr(raw.fact_id)}'`);
   }
 
   if (typeof raw.summary !== 'string' || raw.summary.trim().length === 0) {
@@ -86,12 +88,12 @@ export function validateFactDef(raw: unknown): ValidationResult<FactIssueCode> {
     err(
       FACT_ISSUE_CODES.FACT_OWNER_INVALID,
       'owner_character_id',
-      `invalid owner_character_id '${String(raw.owner_character_id)}'`,
+      `invalid owner_character_id '${safeStr(raw.owner_character_id)}'`,
     );
   }
 
   if (raw.story_beat !== undefined && !isValidSlug(raw.story_beat)) {
-    err(FACT_ISSUE_CODES.FACT_STORY_BEAT_INVALID, 'story_beat', `invalid story_beat '${String(raw.story_beat)}'`);
+    err(FACT_ISSUE_CODES.FACT_STORY_BEAT_INVALID, 'story_beat', `invalid story_beat '${safeStr(raw.story_beat)}'`);
   }
 
   return createValidationResult(issues);

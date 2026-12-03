@@ -116,17 +116,22 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
     expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT')).toBe(false);
   });
 
-  it('does not throw on null itemEvents or malformed dialogue payloads and flags unknown exposure refs', async () => {
+  it('does not throw on null itemEvents, malformed exposures, or malformed dialogue payloads and surfaces all issues', async () => {
     const report = await reviewPlan(
       {
         deltas: [{ entity_type: 'dialogue', entity_slug: 'bad_dlg', op: 'ADD', payload: { slug: 'bad_dlg' }, position: 0 }],
-        exposures: [{ exposure: { fact_refs: ['missing_fact'], source_scene: 'docks' } }],
+        exposures: [
+          { exposure: { fact_refs: ['missing_fact'], source_scene: 'docks' } },
+          { exposure: null as unknown as never },
+        ],
         itemEvents: [null as unknown as never],
       },
       makeLookup(),
     );
     expect(report.ok).toBe(false);
+    expect(report.issues.some((i) => i.path.startsWith('deltas[0].payload') && i.severity === 'error')).toBe(true);
     expect(report.issues.some((i) => i.code === 'ITEM_EVENT_NOT_OBJECT')).toBe(true);
-    expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT')).toBe(true);
+    expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT' && i.path === 'exposures[0].exposure.fact_refs')).toBe(true);
+    expect(report.issues.some((i) => i.code === 'EXPOSURE_SHAPE_INVALID' && i.path === 'exposures[1].exposure')).toBe(true);
   });
 });

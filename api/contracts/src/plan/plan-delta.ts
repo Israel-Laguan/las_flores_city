@@ -59,6 +59,8 @@ const OP_SET: ReadonlySet<string> = new Set(PLAN_DELTA_OPS);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
+const safeStr = (v: unknown): string =>
+  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v == null ? String(v) : typeof v;
 
 /** Validates the structural envelope of a single PlanDelta. */
 export function validatePlanDeltaShape(raw: unknown): ValidationResult<PlanDeltaIssueCode> {
@@ -75,7 +77,7 @@ export function validatePlanDeltaShape(raw: unknown): ValidationResult<PlanDelta
     err(
       PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_ENTITY_TYPE_INVALID,
       'entity_type',
-      `invalid entity_type '${String(raw.entity_type)}'`,
+      `invalid entity_type '${safeStr(raw.entity_type)}'`,
     );
   }
 
@@ -83,12 +85,12 @@ export function validatePlanDeltaShape(raw: unknown): ValidationResult<PlanDelta
     err(
       PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_SLUG_INVALID,
       'entity_slug',
-      `invalid entity_slug '${String(raw.entity_slug)}'`,
+      `invalid entity_slug '${safeStr(raw.entity_slug)}'`,
     );
   }
 
   if (typeof raw.op !== 'string' || !OP_SET.has(raw.op)) {
-    err(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_OP_INVALID, 'op', `invalid op '${String(raw.op)}'`);
+    err(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_OP_INVALID, 'op', `invalid op '${safeStr(raw.op)}'`);
   } else if (raw.op === 'ADD') {
     if (!isPlainObject(raw.payload)) {
       err(PLAN_DELTA_ISSUE_CODES.PLAN_DELTA_PAYLOAD_INVALID, 'payload', 'ADD delta requires an object payload');

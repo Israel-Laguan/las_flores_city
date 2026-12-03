@@ -170,4 +170,36 @@ describe('checkTier2PlanRefs (SC-604)', () => {
       TIER2_ISSUE_CODES.TIER2_SCENE_MISSING,
     ]);
   });
+
+  it('checks flags in partial MODIFY dialogue patches and preserves $add in issue paths', async () => {
+    const deltas: PlanDelta[] = [
+      {
+        entity_type: 'dialogue',
+        entity_slug: 'canon_dlg',
+        op: 'MODIFY',
+        payload: {
+          nodes: {
+            n1: {
+              id: 'n1',
+              condition: flag('missing_modify_flag', true),
+            },
+          },
+        },
+        position: 0,
+      },
+      {
+        entity_type: 'scene_def',
+        entity_slug: 'canon_scene',
+        op: 'MODIFY',
+        payload: { dialogue_refs: { $add: ['missing_ref'] } },
+        position: 1,
+      },
+    ];
+    const res = await checkTier2PlanRefs(deltas, makeLookup());
+    expect(res.valid).toBe(false);
+    expect(res.issues.map((i) => [i.code, i.path])).toEqual([
+      [TIER2_ISSUE_CODES.TIER2_FLAG_MISSING, 'deltas[0].payload.nodes.n1.condition'],
+      [TIER2_ISSUE_CODES.TIER2_DIALOGUE_MISSING, 'deltas[1].payload.dialogue_refs.$add[0]'],
+    ]);
+  });
 });

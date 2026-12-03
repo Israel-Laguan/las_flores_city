@@ -38,10 +38,11 @@ function beatVisible(
   beatIndex: ReadonlyMap<string, number>,
 ): boolean {
   if (!acquiredBeat) return true;
-  if (!requestedBeat) return beatIndex.size === 0;
+  if (beatIndex.size === 0) return true;
+  if (!requestedBeat) return false;
   const acqIdx = beatIndex.get(acquiredBeat);
   const reqIdx = beatIndex.get(requestedBeat);
-  if (acqIdx === undefined || reqIdx === undefined) return true;
+  if (acqIdx === undefined || reqIdx === undefined) return false;
   return acqIdx <= reqIdx;
 }
 
