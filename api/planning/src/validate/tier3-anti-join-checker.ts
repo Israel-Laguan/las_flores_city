@@ -43,7 +43,10 @@ export function checkTier3AntiJoins(input: Tier3AntiJoinInput): ValidationResult
       else if (e.edge_kind === 'sets_flag' || e.edge_kind === 'clears_flag') writtenFlags.add(e.to_slug);
     }
 
-    const known = input.knownTargets?.[e.to_type];
+    const known =
+      input.knownTargets && Object.hasOwn(input.knownTargets, e.to_type)
+        ? input.knownTargets[e.to_type]
+        : undefined;
     if (known && !known.has(e.to_slug)) {
       if (e.edge_kind === 'overlays_scene' && e.to_type === 'scene_def') {
         issues.push({

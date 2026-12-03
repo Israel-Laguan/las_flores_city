@@ -1,7 +1,7 @@
 // SC-E7: Postgres-backed repository for planning.entity_edges, Tier-3 anti-joins,
 // recursive-CTE graph reachability, and pg_trgm alias hints.
 
-import { queryOLTP } from '@las-flores/infra';
+import { queryOLTP, withOLTPTransaction } from '@las-flores/infra';
 import type { AliasHint, EntityEdgeRow } from '@las-flores/api-contracts';
 import type { QueryFn } from '../queryFn.js';
 
@@ -26,39 +26,57 @@ export interface ReachableNodeRow {
 
 export type AliasTargetType = 'character' | 'location' | 'flag' | 'scene_def';
 
-export class PgEntityEdgesRepository {
-  constructor(private readonly query: QueryFn = queryOLTP) {}
+export type TxRunner = <T>(fn: (query: QueryFn) => Promise<T>) => Promise<T>;
 
-  /** Replaces all projected edges originating from `(fromType, fromSlug)`. */
+export class PgEntityEdgesRepository {
+  private readonly runInTx: TxRunner;
+
+  constructor(
+    private readonly query: QueryFn = queryOLTP,
+    runInTx?: TxRunner,
+  ) {
+    if (runInTx) {
+      this.runInTx = runInTx;
+    } else if (query === queryOLTP) {
+      this.runInTx = (fn) =>
+        withOLTPTransaction((client) => fn((text, params) => client.query(text, params as unknown[])));
+    } else {
+      this.runInTx = (fn) => fn(this.query);
+    }
+  }
+
+  /** Atomically replaces all projected edges originating from `(fromType, fromSlug)`. */
   async replaceEdgesForSource(
     fromType: string,
     fromSlug: string,
     edges: readonly EntityEdgeRow[],
   ): Promise<number> {
-    await this.query(
-      'DELETE FROM planning.entity_edges WHERE from_type = $1 AND from_slug = $2',
-      [fromType, fromSlug],
-    );
-    if (edges.length === 0) return 0;
+    return this.runInTx(async (q) => {
+      await q('DELETE FROM planning.entity_edges WHERE from_type = $1 AND from_slug = $2', [
+        fromType,
+        fromSlug,
+      ]);
+      if (edges.length === 0) return 0;
 
-    const fromTypes = edges.map((e) => e.from_type);
-    const fromSlugs = edges.map((e) => e.from_slug);
-    const edgeKinds = edges.map((e) => e.edge_kind);
-    const toTypes = edges.map((e) => e.to_type);
-    const toSlugs = edges.map((e) => e.to_slug);
-    const attrsList = edges.map((e) => JSON.stringify(e.attrs ?? {}));
+      const fromTypes = edges.map((e) => e.from_type);
+      const fromSlugs = edges.map((e) => e.from_slug);
+      const edgeKinds = edges.map((e) => e.edge_kind);
+      const toTypes = edges.map((e) => e.to_type);
+      const toSlugs = edges.map((e) => e.to_slug);
+      const attrsList = edges.map((e) => JSON.stringify(e.attrs ?? {}));
 
-    const { rows } = await this.query(
-      `WITH inserted_rows AS (
-         INSERT INTO planning.entity_edges (from_type, from_slug, edge_kind, to_type, to_slug, attrs)
-         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::jsonb[])
-         ON CONFLICT (from_type, from_slug, edge_kind, to_type, to_slug, attrs) DO NOTHING
-         RETURNING 1
-       )
-       SELECT count(*)::int AS inserted FROM inserted_rows`,
-      [fromTypes, fromSlugs, edgeKinds, toTypes, toSlugs, attrsList],
-    );
-    return (rows[0] as { inserted: number } | undefined)?.inserted ?? 0;
+      const { rows } = await q(
+        `WITH inserted_rows AS (
+           INSERT INTO planning.entity_edges (from_type, from_slug, edge_kind, to_type, to_slug, attrs)
+           SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::jsonb[])
+           ON CONFLICT (from_type, from_slug, edge_kind, to_type, to_slug, attrs) DO NOTHING
+           RETURNING 1
+         )
+         SELECT count(*)::int AS inserted FROM inserted_rows`,
+        [fromTypes, fromSlugs, edgeKinds, toTypes, toSlugs, attrsList],
+      );
+      return (rows[0] as { inserted: number } | undefined)?.inserted ?? 0;
+    });
   }
 
   async listFrom(fromType: string, fromSlug: string): Promise<EntityEdgeRow[]> {
@@ -132,21 +150,29 @@ export class PgEntityEdgesRepository {
     return rows as DanglingTargetRow[];
   }
 
-  /** Recursive-CTE graph reachability from `(startType, startSlug)` with cycle protection and depth cap. */
+  /**
+   * Recursive-CTE graph reachability from `(startType, startSlug)` with edge-pair deduplication,
+   * cycle protection, and depth cap.
+   */
   async findReachableFrom(
     startType: string,
     startSlug: string,
     maxDepth = 32,
   ): Promise<ReachableNodeRow[]> {
+    if (maxDepth <= 0) return [];
     const { rows } = await this.query(
-      `WITH RECURSIVE walk AS (
-         SELECT
-           to_type AS node_type,
-           to_slug AS node_slug,
-           1 AS depth,
-           ARRAY[from_type || ':' || from_slug, to_type || ':' || to_slug] AS path
+      `WITH RECURSIVE dedup_edges AS (
+         SELECT DISTINCT from_type, from_slug, to_type, to_slug
          FROM planning.entity_edges
-         WHERE from_type = $1 AND from_slug = $2
+       ),
+       walk AS (
+         SELECT
+           e.to_type AS node_type,
+           e.to_slug AS node_slug,
+           1 AS depth,
+           ARRAY[e.from_type || ':' || e.from_slug, e.to_type || ':' || e.to_slug] AS path
+         FROM dedup_edges e
+         WHERE e.from_type = $1 AND e.from_slug = $2
          UNION ALL
          SELECT
            e.to_type,
@@ -154,7 +180,7 @@ export class PgEntityEdgesRepository {
            w.depth + 1,
            w.path || (e.to_type || ':' || e.to_slug)
          FROM walk w
-         JOIN planning.entity_edges e
+         JOIN dedup_edges e
            ON e.from_type = w.node_type AND e.from_slug = w.node_slug
          WHERE w.depth < $3
            AND NOT ((e.to_type || ':' || e.to_slug) = ANY(w.path))
@@ -168,7 +194,7 @@ export class PgEntityEdgesRepository {
     return rows as ReachableNodeRow[];
   }
 
-  /** Fuzzy alias hints via pg_trgm `similarity()` on active canon planning tables. */
+  /** Fuzzy alias hints via pg_trgm `%` (GIN-indexed) on active canon planning tables. */
   async suggestAliasHints(
     entityType: AliasTargetType,
     queryText: string,
@@ -180,35 +206,41 @@ export class PgEntityEdgesRepository {
 
     let sql: string;
     if (entityType === 'character') {
-      sql = `SELECT 'character'::text AS entity_type, slug, name,
+      sql = `WITH cfg AS (SELECT set_limit($2::real))
+             SELECT 'character'::text AS entity_type, slug, name,
                     GREATEST(similarity(slug, $1), similarity(name, $1))::float8 AS similarity
-             FROM planning.characters
-             WHERE retired_at IS NULL
-               AND GREATEST(similarity(slug, $1), similarity(name, $1)) >= $2
+             FROM planning.characters, cfg
+             WHERE retired_at IS NULL AND (slug % $1 OR name % $1)
              ORDER BY similarity DESC, slug ASC
              LIMIT $3`;
     } else if (entityType === 'location') {
-      sql = `SELECT 'location'::text AS entity_type, slug, name,
-                    GREATEST(similarity(slug, $1), similarity(name, $1))::float8 AS similarity
-             FROM planning.locations
-             WHERE retired_at IS NULL
-               AND GREATEST(similarity(slug, $1), similarity(name, $1)) >= $2
+      sql = `WITH cfg AS (SELECT set_limit($2::real)),
+             ranked AS (
+               SELECT DISTINCT ON (slug)
+                      'location'::text AS entity_type, slug, name,
+                      GREATEST(similarity(slug, $1), similarity(name, $1))::float8 AS similarity
+               FROM planning.locations, cfg
+               WHERE retired_at IS NULL AND (slug % $1 OR name % $1)
+               ORDER BY slug, GREATEST(similarity(slug, $1), similarity(name, $1)) DESC
+             )
+             SELECT entity_type, slug, name, similarity
+             FROM ranked
              ORDER BY similarity DESC, slug ASC
              LIMIT $3`;
     } else if (entityType === 'flag') {
-      sql = `SELECT 'flag'::text AS entity_type, slug, NULL::text AS name,
+      sql = `WITH cfg AS (SELECT set_limit($2::real))
+             SELECT 'flag'::text AS entity_type, slug, NULL::text AS name,
                     similarity(slug, $1)::float8 AS similarity
-             FROM planning.flag_definitions
-             WHERE retired_at IS NULL
-               AND similarity(slug, $1) >= $2
+             FROM planning.flag_definitions, cfg
+             WHERE retired_at IS NULL AND slug % $1
              ORDER BY similarity DESC, slug ASC
              LIMIT $3`;
     } else {
-      sql = `SELECT 'scene_def'::text AS entity_type, slug, NULL::text AS name,
+      sql = `WITH cfg AS (SELECT set_limit($2::real))
+             SELECT 'scene_def'::text AS entity_type, slug, NULL::text AS name,
                     similarity(slug, $1)::float8 AS similarity
-             FROM planning.scene_defs
-             WHERE retired_at IS NULL
-               AND similarity(slug, $1) >= $2
+             FROM planning.scene_defs, cfg
+             WHERE retired_at IS NULL AND slug % $1
              ORDER BY similarity DESC, slug ASC
              LIMIT $3`;
     }

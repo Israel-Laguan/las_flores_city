@@ -29,6 +29,7 @@ CREATE INDEX IF NOT EXISTS locations_name_trgm_idx ON planning.locations USING G
 CREATE INDEX IF NOT EXISTS flag_definitions_slug_trgm_idx ON planning.flag_definitions USING GIN (slug gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS scene_defs_slug_trgm_idx ON planning.scene_defs USING GIN (slug gin_trgm_ops);
 
+DROP TRIGGER IF EXISTS _update_entity_edges_updated_at ON planning.entity_edges;
 CREATE TRIGGER _update_entity_edges_updated_at
   BEFORE UPDATE ON planning.entity_edges
   FOR EACH ROW EXECUTE FUNCTION planning._set_updated_at();

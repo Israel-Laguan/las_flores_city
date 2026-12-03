@@ -1,4 +1,4 @@
-import { TRUE } from '@las-flores/api-contracts';
+import { TRUE, flag } from '@las-flores/api-contracts';
 import { InMemoryContentLookup } from '../compile/content-lookup.js';
 import { expandSceneShapedProposal } from '../intake/scene-shaped-intake.js';
 import { reviewPlan } from './review-plan.js';
@@ -140,6 +140,7 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
     const dlgDelta = deltas.find((d) => d.entity_type === 'dialogue');
     const nodes = dlgDelta?.payload?.nodes as Record<string, Record<string, unknown>>;
     nodes.n_orphan = { id: 'n_orphan', type: 'narrator', text: 'Unreachable', is_end: true };
+    nodes.n1.condition = flag('unwritten_flag', true);
 
     const report = await reviewPlan(
       {
@@ -150,6 +151,18 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
       },
       makeLookup(),
     );
-    expect(report.issues.some((i) => i.code === 'REACHABILITY_UNREACHABLE_NODE')).toBe(true);
+    expect(report.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'REACHABILITY_UNREACHABLE_NODE',
+          severity: 'error',
+        }),
+        expect.objectContaining({
+          code: 'TIER3_FLAG_READ_WITHOUT_WRITER',
+          path: 'flag:unwritten_flag',
+          severity: 'error',
+        }),
+      ]),
+    );
   });
 });

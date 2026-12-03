@@ -33,6 +33,7 @@ export interface PlanReviewInput {
   readonly checkEdgesAndReachability?: boolean;
   readonly entryScenes?: readonly string[];
   readonly strictFlags?: boolean;
+  readonly knownTargets?: Readonly<Record<string, ReadonlySet<string>>>;
 }
 
 export interface PlanReviewReport {
@@ -137,7 +138,31 @@ export async function reviewPlan(
 
   if (input.checkEdgesAndReachability) {
     const projectedEdges = projectPlanEntityEdges(validDeltas);
-    issues.push(...checkTier3AntiJoins({ edges: projectedEdges, strictFlags: input.strictFlags }).issues);
+    const mergedTargets: Record<string, Set<string>> = {};
+    for (const [k, s] of Object.entries(input.knownTargets ?? {})) {
+      mergedTargets[k] = new Set(s);
+    }
+    const ensureSet = (t: string) => (mergedTargets[t] ??= new Set<string>());
+    for (const d of validDeltas) {
+      if (d.op === 'ADD') {
+        ensureSet(d.entity_type).add(d.entity_slug);
+      } else if (d.op === 'DELETE') {
+        ensureSet(d.entity_type).delete(d.entity_slug);
+      }
+    }
+    for (const e of projectedEdges) {
+      if (e.from_type === 'dialogue' && e.edge_kind === 'has_node' && e.to_type === 'dialogue_node') {
+        ensureSet('dialogue_node').add(e.to_slug);
+      }
+    }
+
+    issues.push(
+      ...checkTier3AntiJoins({
+        edges: projectedEdges,
+        knownTargets: mergedTargets,
+        strictFlags: input.strictFlags,
+      }).issues,
+    );
     issues.push(...checkGraphReachability({ edges: projectedEdges, entryScenes: input.entryScenes }).issues);
   }
 

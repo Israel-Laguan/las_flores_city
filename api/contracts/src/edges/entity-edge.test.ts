@@ -16,27 +16,47 @@ describe('entity-edge contract', () => {
     expect(isKnownEdgeKind('bogus')).toBe(false);
   });
 
-  it('produces identical keys regardless of attrs key insertion order', () => {
+  it('produces identical keys regardless of nested attrs key insertion order', () => {
     const a = {
-      from_type: 'scene_overlay',
+      from_type: 'scene_overlay' as const,
       from_slug: 'ov_1',
-      edge_kind: 'overlays_scene',
-      to_type: 'scene_def',
+      edge_kind: 'overlays_scene' as const,
+      to_type: 'scene_def' as const,
       to_slug: 'sc_1',
-      attrs: { priority: 10, note: 'hi', ignored: undefined },
+      attrs: { priority: 10, meta: { b: 2, a: 1 }, ignored: undefined },
     };
     const b = {
-      from_type: 'scene_overlay',
+      from_type: 'scene_overlay' as const,
       from_slug: 'ov_1',
-      edge_kind: 'overlays_scene',
-      to_type: 'scene_def',
+      edge_kind: 'overlays_scene' as const,
+      to_type: 'scene_def' as const,
       to_slug: 'sc_1',
-      attrs: { note: 'hi', priority: 10 },
+      attrs: { meta: { a: 1, b: 2 }, priority: 10 },
     };
     expect(entityEdgeKey(a)).toBe(entityEdgeKey(b));
   });
 
-  it('validates EntityEdgeRow shape', () => {
+  it('distinguishes delimiter-containing slugs injectively', () => {
+    const a = {
+      from_type: 'dialogue_node' as const,
+      from_slug: 'a:b|c',
+      edge_kind: 'transitions_to' as const,
+      to_type: 'dialogue_node' as const,
+      to_slug: 'd',
+      attrs: {},
+    };
+    const b = {
+      from_type: 'dialogue_node' as const,
+      from_slug: 'a',
+      edge_kind: 'transitions_to' as const,
+      to_type: 'dialogue_node' as const,
+      to_slug: 'b|c:d',
+      attrs: {},
+    };
+    expect(entityEdgeKey(a)).not.toBe(entityEdgeKey(b));
+  });
+
+  it('validates EntityEdgeRow shape and rejects unknown types/kinds', () => {
     expect(
       isValidEntityEdgeRow({
         from_type: 'scene_def',
@@ -47,7 +67,16 @@ describe('entity-edge contract', () => {
         attrs: {},
       }),
     ).toBe(true);
-    expect(isValidEntityEdgeRow({ from_type: '', from_slug: 'a', edge_kind: 'b', to_type: 'c', to_slug: 'd', attrs: {} })).toBe(false);
+    expect(
+      isValidEntityEdgeRow({
+        from_type: 'bogus_type',
+        from_slug: 'a',
+        edge_kind: 'at_location',
+        to_type: 'location',
+        to_slug: 'd',
+        attrs: {},
+      }),
+    ).toBe(false);
     expect(isValidEntityEdgeRow(null)).toBe(false);
   });
 });

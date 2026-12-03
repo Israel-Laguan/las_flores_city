@@ -36,10 +36,10 @@ export const ENTITY_EDGE_KINDS = [
 export type EntityEdgeKind = (typeof ENTITY_EDGE_KINDS)[number];
 
 export interface EntityEdgeRow<TAttrs extends Record<string, unknown> = Record<string, unknown>> {
-  readonly from_type: EntityType | string;
+  readonly from_type: EntityType;
   readonly from_slug: string;
-  readonly edge_kind: EntityEdgeKind | string;
-  readonly to_type: EntityType | string;
+  readonly edge_kind: EntityEdgeKind;
+  readonly to_type: EntityType;
   readonly to_slug: string;
   readonly attrs: TAttrs;
 }
@@ -65,29 +65,39 @@ export function isKnownEdgeKind(v: unknown): v is EntityEdgeKind {
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Deterministic canonical key for deduplicating EntityEdgeRow entries. */
-export function entityEdgeKey(edge: Pick<EntityEdgeRow, 'from_type' | 'from_slug' | 'edge_kind' | 'to_type' | 'to_slug' | 'attrs'>): string {
-  const sortedAttrs = Object.keys(edge.attrs ?? {})
-    .sort()
-    .reduce<Record<string, unknown>>((acc, k) => {
-      if (edge.attrs[k] !== undefined) acc[k] = edge.attrs[k];
-      return acc;
-    }, {});
-  return `${edge.from_type}:${edge.from_slug}|${edge.edge_kind}|${edge.to_type}:${edge.to_slug}|${JSON.stringify(sortedAttrs)}`;
+function canonicalizeValue(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonicalizeValue);
+  if (!isPlainObject(v)) return v;
+  const sorted: Record<string, unknown> = {};
+  for (const k of Object.keys(v).sort()) {
+    if (v[k] !== undefined) sorted[k] = canonicalizeValue(v[k]);
+  }
+  return sorted;
 }
 
-/** Validates basic structural shape of an EntityEdgeRow. */
+/** Deterministic, injective canonical key for deduplicating EntityEdgeRow entries. */
+export function entityEdgeKey(
+  edge: Pick<EntityEdgeRow, 'from_type' | 'from_slug' | 'edge_kind' | 'to_type' | 'to_slug' | 'attrs'>,
+): string {
+  return JSON.stringify([
+    edge.from_type,
+    edge.from_slug,
+    edge.edge_kind,
+    edge.to_type,
+    edge.to_slug,
+    canonicalizeValue(edge.attrs ?? {}),
+  ]);
+}
+
+/** Validates basic structural shape and known type/kind literals of an EntityEdgeRow. */
 export function isValidEntityEdgeRow(raw: unknown): raw is EntityEdgeRow {
   if (!isPlainObject(raw)) return false;
   return (
-    typeof raw.from_type === 'string' &&
-    raw.from_type.length > 0 &&
+    isKnownEntityType(raw.from_type) &&
     typeof raw.from_slug === 'string' &&
     raw.from_slug.length > 0 &&
-    typeof raw.edge_kind === 'string' &&
-    raw.edge_kind.length > 0 &&
-    typeof raw.to_type === 'string' &&
-    raw.to_type.length > 0 &&
+    isKnownEdgeKind(raw.edge_kind) &&
+    isKnownEntityType(raw.to_type) &&
     typeof raw.to_slug === 'string' &&
     raw.to_slug.length > 0 &&
     isPlainObject(raw.attrs)

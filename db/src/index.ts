@@ -11,6 +11,7 @@ export type {
   DanglingTargetRow,
   FlagAntiJoinRow,
   ReachableNodeRow,
+  TxRunner,
 } from './planning/PgEntityEdgesRepository.js';
 export { PgFlagRegistry } from './planning/PgFlagRegistry.js';
 export { PgPersonalityPoolRepository, PgCharacterPoolRepository } from './planning/PgPersonalityPoolRepository.js';

@@ -35,33 +35,16 @@ export interface ReachabilityCheckInput {
 
 const nodeKey = (type: string, slug: string) => `${type}:${slug}`;
 
-/**
- * Computes all nodes reachable from `roots` over `edges` (or an optional `allowedKinds` subset)
- * using cycle-safe BFS.
- */
-export function computeReachableNodes(
-  edges: readonly EntityEdgeRow[],
-  roots: readonly GraphNodeRef[],
-  options: { allowedKinds?: ReadonlySet<string>; maxDepth?: number } = {},
+function bfsFromRoots(
+  adj: ReadonlyMap<string, readonly string[]>,
+  rootKeys: readonly string[],
+  maxDepth: number,
 ): ReachabilityResult {
-  const maxDepth = options.maxDepth ?? 64;
-  const adj = new Map<string, string[]>();
-
-  for (const e of edges) {
-    if (options.allowedKinds && !options.allowedKinds.has(e.edge_kind)) continue;
-    const from = nodeKey(e.from_type, e.from_slug);
-    const to = nodeKey(e.to_type, e.to_slug);
-    const list = adj.get(from);
-    if (list) list.push(to);
-    else adj.set(from, [to]);
-  }
-
   const reachable = new Set<string>();
   const depthByNode = new Map<string, number>();
   const queue: Array<{ key: string; depth: number }> = [];
 
-  for (const r of roots) {
-    const k = nodeKey(r.type, r.slug);
+  for (const k of rootKeys) {
     if (reachable.has(k)) continue;
     reachable.add(k);
     depthByNode.set(k, 0);
@@ -84,6 +67,34 @@ export function computeReachableNodes(
 }
 
 /**
+ * Computes all nodes reachable from `roots` over `edges` (or an optional `allowedKinds` subset)
+ * using cycle-safe BFS. Default `maxDepth` is unbounded (`Infinity`).
+ */
+export function computeReachableNodes(
+  edges: readonly EntityEdgeRow[],
+  roots: readonly GraphNodeRef[],
+  options: { allowedKinds?: ReadonlySet<string>; maxDepth?: number } = {},
+): ReachabilityResult {
+  const maxDepth = options.maxDepth ?? Number.POSITIVE_INFINITY;
+  const adj = new Map<string, string[]>();
+
+  for (const e of edges) {
+    if (options.allowedKinds && !options.allowedKinds.has(e.edge_kind)) continue;
+    const from = nodeKey(e.from_type, e.from_slug);
+    const to = nodeKey(e.to_type, e.to_slug);
+    const list = adj.get(from);
+    if (list) list.push(to);
+    else adj.set(from, [to]);
+  }
+
+  return bfsFromRoots(
+    adj,
+    roots.map((r) => nodeKey(r.type, r.slug)),
+    maxDepth,
+  );
+}
+
+/**
  * Checks dialogue-node reachability from each dialogue's `starts_at` node (always error)
  * and optionally dialogue reachability from `entryScenes` (warning unless `strictDialogues`).
  */
@@ -92,6 +103,7 @@ export function checkGraphReachability(input: ReachabilityCheckInput): Validatio
 
   const startsByDialogue = new Map<string, string>();
   const nodesByDialogue = new Map<string, string[]>();
+  const transitionAdj = new Map<string, string[]>();
 
   for (const e of input.edges) {
     if (e.from_type === 'dialogue' && e.edge_kind === 'starts_at' && e.to_type === 'dialogue_node') {
@@ -100,16 +112,17 @@ export function checkGraphReachability(input: ReachabilityCheckInput): Validatio
       const list = nodesByDialogue.get(e.from_slug);
       if (list) list.push(e.to_slug);
       else nodesByDialogue.set(e.from_slug, [e.to_slug]);
+    } else if (e.edge_kind === 'transitions_to') {
+      const from = nodeKey(e.from_type, e.from_slug);
+      const to = nodeKey(e.to_type, e.to_slug);
+      const list = transitionAdj.get(from);
+      if (list) list.push(to);
+      else transitionAdj.set(from, [to]);
     }
   }
 
-  const transitionKinds = new Set(['transitions_to']);
   for (const [dlgSlug, startNodeSlug] of startsByDialogue.entries()) {
-    const { reachable } = computeReachableNodes(
-      input.edges,
-      [{ type: 'dialogue_node', slug: startNodeSlug }],
-      { allowedKinds: transitionKinds },
-    );
+    const { reachable } = bfsFromRoots(transitionAdj, [nodeKey('dialogue_node', startNodeSlug)], Number.POSITIVE_INFINITY);
     for (const nSlug of nodesByDialogue.get(dlgSlug) ?? []) {
       if (!reachable.has(nodeKey('dialogue_node', nSlug))) {
         issues.push({
@@ -123,24 +136,25 @@ export function checkGraphReachability(input: ReachabilityCheckInput): Validatio
   }
 
   if (input.entryScenes && input.entryScenes.length > 0) {
-    // Allow scene_def -> references_dialogue, and scene_def <- overlays_scene -> references_dialogue.
-    const sceneGraphEdges: EntityEdgeRow[] = [...input.edges];
+    const sceneAdj = new Map<string, string[]>();
+    const pushAdj = (from: string, to: string) => {
+      const list = sceneAdj.get(from);
+      if (list) list.push(to);
+      else sceneAdj.set(from, [to]);
+    };
+
     for (const e of input.edges) {
-      if (e.edge_kind === 'overlays_scene' && e.from_type === 'scene_overlay' && e.to_type === 'scene_def') {
-        sceneGraphEdges.push({
-          from_type: 'scene_def',
-          from_slug: e.to_slug,
-          edge_kind: 'has_overlay',
-          to_type: 'scene_overlay',
-          to_slug: e.from_slug,
-          attrs: e.attrs,
-        });
+      if (e.edge_kind === 'references_dialogue') {
+        pushAdj(nodeKey(e.from_type, e.from_slug), nodeKey(e.to_type, e.to_slug));
+      } else if (e.edge_kind === 'overlays_scene' && e.from_type === 'scene_overlay' && e.to_type === 'scene_def') {
+        pushAdj(nodeKey('scene_def', e.to_slug), nodeKey('scene_overlay', e.from_slug));
       }
     }
-    const { reachable } = computeReachableNodes(
-      sceneGraphEdges,
-      input.entryScenes.map((slug) => ({ type: 'scene_def', slug })),
-      { allowedKinds: new Set(['references_dialogue', 'has_overlay']) },
+
+    const { reachable } = bfsFromRoots(
+      sceneAdj,
+      input.entryScenes.map((slug) => nodeKey('scene_def', slug)),
+      Number.POSITIVE_INFINITY,
     );
     for (const dlgSlug of startsByDialogue.keys()) {
       if (!reachable.has(nodeKey('dialogue', dlgSlug))) {

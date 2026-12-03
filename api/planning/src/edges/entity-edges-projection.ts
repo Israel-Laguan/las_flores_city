@@ -201,6 +201,7 @@ export function projectPlanEntityEdges(deltas: readonly PlanDelta[]): EntityEdge
 
   for (const d of deltas) {
     if (d.op !== 'ADD' || !d.payload) continue;
+    if (typeof d.payload.slug === 'string' && d.payload.slug !== d.entity_slug) continue;
     let projected: EntityEdgeRow[] = [];
     if (d.entity_type === 'scene_def' && validateScene(d.payload).valid) {
       projected = projectSceneDefEdges(d.payload as unknown as SceneDef);

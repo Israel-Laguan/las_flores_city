@@ -7,6 +7,8 @@ import {
   createSceneDef,
   createSceneOverlay,
   flag,
+  sceneDefToJSON,
+  sceneOverlayToJSON,
 } from '../api/contracts/dist/index.js';
 import {
   REACHABILITY_ISSUE_CODES,
@@ -14,7 +16,7 @@ import {
   checkGraphReachability,
   checkTier3AntiJoins,
   projectDialogueDefEdges,
-  projectSceneDefEdges,
+  projectPlanEntityEdges,
   projectSceneOverlayEdges,
 } from '../api/planning/dist/index.js';
 
@@ -63,12 +65,14 @@ const validOverlayDialogue = {
   nodes: { r1: { id: 'r1', type: 'narrator', text: 'Rain falls.', is_end: true } },
 };
 
-const validEdges = [
-  ...projectSceneDefEdges(validScene),
-  ...projectSceneOverlayEdges(validOverlay),
-  ...projectDialogueDefEdges(validDialogue),
-  ...projectDialogueDefEdges(validOverlayDialogue),
+const validDeltas = [
+  { entity_type: 'scene_def', entity_slug: 'docks_intro', op: 'ADD', payload: sceneDefToJSON(validScene), position: 0 },
+  { entity_type: 'scene_overlay', entity_slug: 'ov_docks_rain', op: 'ADD', payload: sceneOverlayToJSON(validOverlay), position: 1 },
+  { entity_type: 'dialogue', entity_slug: 'dlg_docks', op: 'ADD', payload: validDialogue, position: 2 },
+  { entity_type: 'dialogue', entity_slug: 'dlg_rain', op: 'ADD', payload: validOverlayDialogue, position: 3 },
 ];
+
+const validEdges = projectPlanEntityEdges(validDeltas);
 
 const validTier3 = checkTier3AntiJoins({
   edges: validEdges,
@@ -77,6 +81,7 @@ const validTier3 = checkTier3AntiJoins({
     location: new Set(['11111111-1111-4111-8111-111111111111']),
     character: new Set(['marcus']),
     dialogue: new Set(['dlg_docks', 'dlg_rain']),
+    dialogue_node: new Set(['dlg_docks:n1', 'dlg_docks:n2', 'dlg_rain:r1']),
     flag: new Set(['prologue_ready']),
   },
   strictFlags: true,
@@ -90,7 +95,7 @@ const validReach = checkGraphReachability({
 });
 assert.equal(validReach.valid, true, `Expected valid reachability, got: ${JSON.stringify(validReach.issues)}`);
 
-// Broken graph must fail both Tier-3 and reachability.
+// Broken graph must fail both Tier-3 (orphan overlay, missing flag writer, dangling dialogue_node) and reachability.
 const brokenOverlay = createSceneOverlay({
   slug: 'ov_orphan',
   base_scene_slug: 'missing_scene',
@@ -102,7 +107,12 @@ const brokenDialogue = {
   title: 'Broken',
   start_node_id: 'b1',
   nodes: {
-    b1: { id: 'b1', type: 'narrator', text: 'Start', is_end: true },
+    b1: {
+      id: 'b1',
+      type: 'narrator',
+      text: 'Start',
+      choices: [{ id: 'c_dangling', text: 'Bad jump', next_node_id: 'missing_node' }],
+    },
     b_dead: { id: 'b_dead', type: 'narrator', text: 'Unreachable', is_end: true },
   },
 };
@@ -113,12 +123,16 @@ const brokenEdges = [
 
 const brokenTier3 = checkTier3AntiJoins({
   edges: brokenEdges,
-  knownTargets: { scene_def: new Set(['docks_intro']) },
+  knownTargets: {
+    scene_def: new Set(['docks_intro']),
+    dialogue_node: new Set(['dlg_broken:b1', 'dlg_broken:b_dead']),
+  },
   strictFlags: true,
 });
 assert.equal(brokenTier3.valid, false);
 assert.ok(brokenTier3.issues.some((i) => i.code === TIER3_ISSUE_CODES.TIER3_ORPHAN_OVERLAY));
 assert.ok(brokenTier3.issues.some((i) => i.code === TIER3_ISSUE_CODES.TIER3_FLAG_READ_WITHOUT_WRITER));
+assert.ok(brokenTier3.issues.some((i) => i.code === TIER3_ISSUE_CODES.TIER3_DANGLING_EDGE_TARGET));
 
 const brokenReach = checkGraphReachability({
   edges: brokenEdges,

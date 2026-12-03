@@ -81,6 +81,38 @@ describe('entity-edges-projection', () => {
       attrs: { node_id: 'n1' },
     });
     expect(edges).toContainEqual({
+      from_type: 'dialogue',
+      from_slug: 'dlg_intro',
+      edge_kind: 'has_node',
+      to_type: 'dialogue_node',
+      to_slug: 'dlg_intro:n1',
+      attrs: { node_id: 'n1', type: 'character' },
+    });
+    expect(edges).toContainEqual({
+      from_type: 'dialogue',
+      from_slug: 'dlg_intro',
+      edge_kind: 'speaks_in',
+      to_type: 'character',
+      to_slug: 'marcus',
+      attrs: { node_id: 'n1' },
+    });
+    expect(edges).toContainEqual({
+      from_type: 'dialogue_node',
+      from_slug: 'dlg_intro:n1',
+      edge_kind: 'sets_flag',
+      to_type: 'flag',
+      to_slug: 'met_marcus',
+      attrs: { dialogue_slug: 'dlg_intro', node_id: 'n1', value: true },
+    });
+    expect(edges).toContainEqual({
+      from_type: 'dialogue_node',
+      from_slug: 'dlg_intro:n1',
+      edge_kind: 'sets_flag',
+      to_type: 'flag',
+      to_slug: 'asked_keycard',
+      attrs: { dialogue_slug: 'dlg_intro', node_id: 'n1', choice_id: 'c1', value: true },
+    });
+    expect(edges).toContainEqual({
       from_type: 'dialogue_node',
       from_slug: 'dlg_intro:n1',
       edge_kind: 'transitions_to',
@@ -119,13 +151,22 @@ describe('entity-edges-projection', () => {
       base_scene_slug: 'alley_intro',
       ops: [{ op: 'add_items', items: ['badge'] }],
     });
+    const dlg: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION,
+      slug: 'dlg_alley',
+      title: 'Alley Chat',
+      start_node_id: 'a1',
+      nodes: { a1: { id: 'a1', type: 'narrator', text: 'End', is_end: true } },
+    };
     const deltas: PlanDelta[] = [
       { entity_type: 'scene_def', entity_slug: 'alley_intro', op: 'ADD', payload: sceneDefToJSON(scene), position: 0 },
       { entity_type: 'scene_overlay', entity_slug: 'ov_alley', op: 'ADD', payload: sceneOverlayToJSON(overlay), position: 1 },
+      { entity_type: 'dialogue', entity_slug: 'dlg_alley', op: 'ADD', payload: dlg as unknown as Record<string, unknown>, position: 2 },
     ];
     const edges = projectPlanEntityEdges(deltas);
     expect(edges.some((e) => e.edge_kind === 'at_location' && e.from_slug === 'alley_intro')).toBe(true);
     expect(edges.some((e) => e.edge_kind === 'overlays_scene' && e.from_slug === 'ov_alley')).toBe(true);
     expect(edges.some((e) => e.edge_kind === 'references_item' && e.to_slug === 'badge')).toBe(true);
+    expect(edges.some((e) => e.edge_kind === 'starts_at' && e.from_slug === 'dlg_alley')).toBe(true);
   });
 });

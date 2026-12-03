@@ -4,6 +4,7 @@ import {
   createSceneDef,
   createSceneOverlay,
   type DialogueDef,
+  type EntityEdgeRow,
 } from '@las-flores/api-contracts';
 import { projectDialogueDefEdges, projectSceneDefEdges } from '../edges/entity-edges-projection.js';
 import { projectSceneOverlayEdges } from '../edges/overlay-edge-projection.js';
@@ -15,7 +16,7 @@ import {
 
 describe('reachability-checker', () => {
   it('handles cycles safely in computeReachableNodes', () => {
-    const edges = [
+    const edges: EntityEdgeRow[] = [
       { from_type: 'dialogue_node', from_slug: 'd:a', edge_kind: 'transitions_to', to_type: 'dialogue_node', to_slug: 'd:b', attrs: {} },
       { from_type: 'dialogue_node', from_slug: 'd:b', edge_kind: 'transitions_to', to_type: 'dialogue_node', to_slug: 'd:a', attrs: {} },
     ];
@@ -64,7 +65,7 @@ describe('reachability-checker', () => {
       nodes: { u1: { id: 'u1', type: 'narrator', text: 'Orphan', is_end: true } },
     };
 
-    const edges = [
+    const edges: EntityEdgeRow[] = [
       ...projectSceneDefEdges(scene),
       ...projectSceneOverlayEdges(overlay),
       ...projectDialogueDefEdges(dlgMain),
@@ -74,9 +75,17 @@ describe('reachability-checker', () => {
 
     const res = checkGraphReachability({ edges, entryScenes: ['s1'] });
     expect(res.valid).toBe(false);
-    expect(res.issues.map((i) => i.code)).toEqual([
-      REACHABILITY_ISSUE_CODES.REACHABILITY_UNREACHABLE_NODE,
-      REACHABILITY_ISSUE_CODES.REACHABILITY_UNREACHABLE_DIALOGUE,
+    expect(res.issues).toEqual([
+      expect.objectContaining({
+        code: REACHABILITY_ISSUE_CODES.REACHABILITY_UNREACHABLE_NODE,
+        path: 'dialogue:dlg_main.nodes.dlg_main:n_orphan',
+        severity: 'error',
+      }),
+      expect.objectContaining({
+        code: REACHABILITY_ISSUE_CODES.REACHABILITY_UNREACHABLE_DIALOGUE,
+        path: 'dialogue:dlg_unused',
+        severity: 'warning',
+      }),
     ]);
   });
 });
