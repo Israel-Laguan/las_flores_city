@@ -254,5 +254,26 @@ export {
 export type { PlanReviewInput, PlanReviewReport } from './validate/review-plan.js';
 export { reviewPlan } from './validate/review-plan.js';
 
+// SC-E7: Entity edges projection, Tier-3 anti-joins, and graph reachability
+export {
+  projectSceneDefEdges,
+  projectDialogueDefEdges,
+  projectPlanEntityEdges,
+} from './edges/entity-edges-projection.js';
+export { projectSceneOverlayEdges } from './edges/overlay-edge-projection.js';
+export type { Tier3AntiJoinInput, Tier3IssueCode } from './validate/tier3-anti-join-checker.js';
+export { TIER3_ISSUE_CODES, checkTier3AntiJoins } from './validate/tier3-anti-join-checker.js';
+export type {
+  GraphNodeRef,
+  ReachabilityCheckInput,
+  ReachabilityIssueCode,
+  ReachabilityResult,
+} from './validate/reachability-checker.js';
+export {
+  REACHABILITY_ISSUE_CODES,
+  checkGraphReachability,
+  computeReachableNodes,
+} from './validate/reachability-checker.js';
+
 // Legacy placeholder
 export const planningReady = true as const;

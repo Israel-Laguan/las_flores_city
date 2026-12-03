@@ -1,4 +1,4 @@
-import { TRUE } from '@las-flores/api-contracts';
+import { TRUE, flag } from '@las-flores/api-contracts';
 import { InMemoryContentLookup } from '../compile/content-lookup.js';
 import { expandSceneShapedProposal } from '../intake/scene-shaped-intake.js';
 import { reviewPlan } from './review-plan.js';
@@ -133,5 +133,36 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
     expect(report.issues.some((i) => i.code === 'ITEM_EVENT_NOT_OBJECT')).toBe(true);
     expect(report.issues.some((i) => i.code === 'METAGAME_UNKNOWN_FACT' && i.path === 'exposures[0].exposure.fact_refs')).toBe(true);
     expect(report.issues.some((i) => i.code === 'EXPOSURE_SHAPE_INVALID' && i.path === 'exposures[1].exposure')).toBe(true);
+  });
+
+  it('runs tier-3 anti-join and reachability checks when checkEdgesAndReachability is enabled', async () => {
+    const deltas = buildDeltas();
+    const dlgDelta = deltas.find((d) => d.entity_type === 'dialogue');
+    const nodes = dlgDelta?.payload?.nodes as Record<string, Record<string, unknown>>;
+    nodes.n_orphan = { id: 'n_orphan', type: 'narrator', text: 'Unreachable', is_end: true };
+    nodes.n1.condition = flag('unwritten_flag', true);
+
+    const report = await reviewPlan(
+      {
+        deltas,
+        checkEdgesAndReachability: true,
+        entryScenes: ['docks_drop'],
+        strictFlags: true,
+      },
+      makeLookup(),
+    );
+    expect(report.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'REACHABILITY_UNREACHABLE_NODE',
+          severity: 'error',
+        }),
+        expect.objectContaining({
+          code: 'TIER3_FLAG_READ_WITHOUT_WRITER',
+          path: 'flag:unwritten_flag',
+          severity: 'error',
+        }),
+      ]),
+    );
   });
 });

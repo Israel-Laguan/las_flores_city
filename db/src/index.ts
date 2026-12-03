@@ -5,6 +5,14 @@ export type { QueryFn } from './queryFn.js';
 
 export { PgArtifactStore } from './planning/PgArtifactStore.js';
 export { PgContentLookup } from './planning/PgContentLookup.js';
+export { PgEntityEdgesRepository } from './planning/PgEntityEdgesRepository.js';
+export type {
+  AliasTargetType,
+  DanglingTargetRow,
+  FlagAntiJoinRow,
+  ReachableNodeRow,
+  TxRunner,
+} from './planning/PgEntityEdgesRepository.js';
 export { PgFlagRegistry } from './planning/PgFlagRegistry.js';
 export { PgPersonalityPoolRepository, PgCharacterPoolRepository } from './planning/PgPersonalityPoolRepository.js';
 export { PgRevisionRepository } from './planning/PgRevisionRepository.js';

@@ -456,3 +456,14 @@ export {
   ITEM_POSSESSION_STATES,
   validateItemEvent,
 } from './inventory/inventory-ledger.js';
+
+// Entity edges (SC-E7)
+export type { AliasHint, EntityEdgeKind, EntityEdgeRow, EntityType } from './edges/entity-edge.js';
+export {
+  ENTITY_EDGE_KINDS,
+  ENTITY_TYPES,
+  entityEdgeKey,
+  isKnownEdgeKind,
+  isKnownEntityType,
+  isValidEntityEdgeRow,
+} from './edges/entity-edge.js';

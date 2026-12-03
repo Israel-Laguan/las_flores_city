@@ -11,3 +11,9 @@ export {
   createFlagEdges,
   validateFlagReferences,
 } from './flag-tracking.js';
+export {
+  projectSceneDefEdges,
+  projectDialogueDefEdges,
+  projectPlanEntityEdges,
+} from './entity-edges-projection.js';
+export { projectSceneOverlayEdges } from './overlay-edge-projection.js';

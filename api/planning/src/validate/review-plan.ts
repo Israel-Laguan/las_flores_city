@@ -12,12 +12,15 @@ import {
   type PlanDelta,
   type ValidationIssue,
 } from '@las-flores/api-contracts';
+import { projectPlanEntityEdges } from '../edges/entity-edges-projection.js';
 import { projectKnowsFactEdges, type KnowledgeProjectionInput } from '../edges/knowledge-projection.js';
 import { checkInventoryConsistency } from './inventory-checker.js';
 import { checkMetagame, METAGAME_ISSUE_CODES, type FactAssertion } from './metagame-checker.js';
+import { checkGraphReachability } from './reachability-checker.js';
 import { checkDialogueTbCost, type TimeProseAssistPort } from './tb-cost-checker.js';
 import { checkTier1PlanShapes } from './tier1-shape-checker.js';
 import { checkTier2PlanRefs, type PlanCanonLookup } from './tier2-ref-checker.js';
+import { checkTier3AntiJoins } from './tier3-anti-join-checker.js';
 
 export interface PlanReviewInput {
   readonly deltas: readonly PlanDelta[];
@@ -27,6 +30,10 @@ export interface PlanReviewInput {
   readonly beatOrder?: readonly string[];
   readonly itemEvents?: readonly ItemEvent[];
   readonly timeProseAssist?: TimeProseAssistPort;
+  readonly checkEdgesAndReachability?: boolean;
+  readonly entryScenes?: readonly string[];
+  readonly strictFlags?: boolean;
+  readonly knownTargets?: Readonly<Record<string, ReadonlySet<string>>>;
 }
 
 export interface PlanReviewReport {
@@ -127,6 +134,36 @@ export async function reviewPlan(
         issues.push({ ...i, path: `dialogue:${d.entity_slug}.${i.path}` });
       }
     }
+  }
+
+  if (input.checkEdgesAndReachability) {
+    const projectedEdges = projectPlanEntityEdges(validDeltas);
+    const mergedTargets: Record<string, Set<string>> = {};
+    for (const [k, s] of Object.entries(input.knownTargets ?? {})) {
+      mergedTargets[k] = new Set(s);
+    }
+    const ensureSet = (t: string) => (mergedTargets[t] ??= new Set<string>());
+    for (const d of validDeltas) {
+      if (d.op === 'ADD') {
+        ensureSet(d.entity_type).add(d.entity_slug);
+      } else if (d.op === 'DELETE') {
+        ensureSet(d.entity_type).delete(d.entity_slug);
+      }
+    }
+    for (const e of projectedEdges) {
+      if (e.from_type === 'dialogue' && e.edge_kind === 'has_node' && e.to_type === 'dialogue_node') {
+        ensureSet('dialogue_node').add(e.to_slug);
+      }
+    }
+
+    issues.push(
+      ...checkTier3AntiJoins({
+        edges: projectedEdges,
+        knownTargets: mergedTargets,
+        strictFlags: input.strictFlags,
+      }).issues,
+    );
+    issues.push(...checkGraphReachability({ edges: projectedEdges, entryScenes: input.entryScenes }).issues);
   }
 
   let error = 0;
