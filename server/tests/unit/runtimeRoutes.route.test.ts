@@ -22,6 +22,7 @@ const dlgPayload = stringifyDialogueArtifact({
 const dlgArtifactId = createHash('sha256').update(dlgPayload).digest('hex');
 const txSpy = jest.fn();
 const progressUpsertSpy = jest.fn();
+const relPutSpy = jest.fn();
 
 jest.mock('@las-flores/db', () => ({
   PgRevisionReader: class {
@@ -89,7 +90,9 @@ jest.mock('@las-flores/db', () => ({
         lastDecayDay: null,
       }),
       listForGame: async () => [],
-      put: async () => {},
+      put: async (r: unknown) => {
+        relPutSpy(r);
+      },
     },
   }),
   withOLTPTransaction: async (fn: (c: { query: () => Promise<{ rows: unknown[]; rowCount: number }> }) => unknown) => {
@@ -145,7 +148,9 @@ describe('runtime routes', () => {
   test('endings GET and hangout POST are mounted through the router', async () => {
     const endingsRes = await request(app).get('/runtime/endings').set('authorization', 'x');
     expect(endingsRes.status).toBe(200);
-    expect(endingsRes.body.data.endings).toHaveLength(1);
+    expect(endingsRes.body.data.endings).toEqual([
+      expect.objectContaining({ characterId: 'hana', endingId: 'hana_friend' }),
+    ]);
 
     const hangoutRes = await request(app)
       .post(`/runtime/games/${existingGameId}/hangout`)
@@ -153,5 +158,6 @@ describe('runtime routes', () => {
       .send({ character_id: 'hana', familiarity_delta: 2, daily_vibe: 'warm' });
     expect(hangoutRes.status).toBe(200);
     expect(hangoutRes.body.data.relationship).toEqual({ familiarity: 52, dailyVibe: 'warm' });
+    expect(relPutSpy).toHaveBeenCalledWith(expect.objectContaining({ familiarity: 52, dailyVibe: 'warm' }));
   });
 });

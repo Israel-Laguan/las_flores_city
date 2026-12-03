@@ -20,10 +20,10 @@ export interface PickEventCardContext {
   lastPlayedDayByCard?: ReadonlyMap<string, number>;
 }
 
-/** Deterministic 64-bit unsigned hash from SHA-256 (covers full safe-integer weights). */
-function hash64(input: string): bigint {
-  const digest = createHash('sha256').update(input).digest();
-  return digest.readBigUInt64BE(0);
+/** Deterministic 256-bit unsigned hash from SHA-256. */
+const HASH_SPACE = 1n << 256n;
+function hash256(input: string): bigint {
+  return BigInt(`0x${createHash('sha256').update(input).digest('hex')}`);
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -58,8 +58,11 @@ export function pickEventCard(
     }
     totalWeight += BigInt(c.weight);
   }
+  if (totalWeight > HASH_SPACE) {
+    throw new Error('pickEventCard: eligible card weights exceed 2^256 hash range');
+  }
   const seed = `${ctx.gameId}|${ctx.day}|${charId}`;
-  let target = hash64(seed) % totalWeight;
+  let target = hash256(seed) % totalWeight;
 
   for (const card of eligible) {
     const w = BigInt(card.weight);
