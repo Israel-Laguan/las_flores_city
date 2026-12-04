@@ -47,12 +47,28 @@ describe('applyRelationshipDeltas robustness', () => {
     expect((await relationships.listForGame('g'))[0].trust).toBe(13);
   });
 
-  test('no row is written when a later put would be reached only after all rows were computed', async () => {
+  test('only named rows with an existing relationship are put', async () => {
     const { relationships } = inMemoryWorld();
     await relationships.put(rel('camila'));
     const puts: string[] = [];
     const spy = { listForGame: (g: string) => relationships.listForGame(g), put: async (r: Relationship) => void puts.push(r.characterId) };
     await applyRelationshipDeltas(spy, 'g', { camila: { trust: 1 }, nobody: { trust: 1 } }, (s) => (s === 'camila' ? 'named' : undefined));
     expect(puts).toEqual(['camila']);
+  });
+});
+
+describe('applyRelationshipDeltas ordering', () => {
+  test('all rows are computed before any put: a throwing tier lookup on a later row writes nothing', async () => {
+    const { relationships } = inMemoryWorld();
+    await relationships.put(rel('camila'));
+    await relationships.put(rel('lucia'));
+    const puts: string[] = [];
+    const spy = { listForGame: (g: string) => relationships.listForGame(g), put: async (r: Relationship) => void puts.push(r.characterId) };
+    const tierOf = (s: string): ContentTier => {
+      if (s === 'lucia') throw new Error('boom');
+      return 'named';
+    };
+    await expect(applyRelationshipDeltas(spy, 'g', { camila: { trust: 1 }, lucia: { trust: 1 } }, tierOf)).rejects.toThrow('boom');
+    expect(puts).toEqual([]);
   });
 });

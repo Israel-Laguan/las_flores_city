@@ -15,7 +15,7 @@ import {
  * - `requires_flag` -> `flag` (from `availability`)
  * - `references_dialogue` -> `dialogue` (`add_dialogue_refs`)
  * - `references_item` -> `item` (`add_items`)
- * - `uses_activity` -> `activity_def` (`set_slot_activity` with a non-null slug)
+ * - `uses_activity` -> `activity_def` (`set_slot_activity` with a non-null slug, or `add_role_slot` with `activity_slug`)
  * - `casts_character` -> `character` (`add_role_slot` / `cast_slot` with non-null `cast`)
  */
 export function projectSceneOverlayEdges(overlay: SceneOverlay): EntityEdgeRow[] {

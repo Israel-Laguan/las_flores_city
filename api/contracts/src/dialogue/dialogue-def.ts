@@ -146,7 +146,7 @@ function validateEffects(raw: unknown, at: string, issues: ValidationIssue[]): v
   if (raw.relationship_delta !== undefined) validateRelationshipDelta(raw.relationship_delta, `${at}.relationship_delta`, issues);
 }
 
-/** SC-811: character slug -> known axis -> finite delta no larger than the axis span. */
+/** SC-811: character slug -> known axis -> integer delta no larger than the axis span. */
 function validateRelationshipDelta(raw: unknown, at: string, issues: ValidationIssue[]): void {
   if (!isPlainObject(raw)) {
     issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, at, 'relationship_delta must be an object'));

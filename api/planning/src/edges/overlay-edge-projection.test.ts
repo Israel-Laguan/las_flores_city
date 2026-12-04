@@ -95,3 +95,14 @@ describe('uses_activity edges (SC-802)', () => {
     ]);
   });
 });
+
+describe('set_slot_activity edges (SC-802)', () => {
+  const edgesFor = (activity_slug: string | null) =>
+    projectSceneOverlayEdges(
+      createSceneOverlay({ slug: 'ov_set', base_scene_slug: 's', ops: [{ op: 'set_slot_activity', slot_id: 'g', activity_slug }] }),
+    ).filter((e) => e.edge_kind === 'uses_activity');
+  it('emits uses_activity for a slug and nothing for null', () => {
+    expect(edgesFor('work')).toEqual([expect.objectContaining({ to_type: 'activity_def', to_slug: 'work', attrs: { slot_id: 'g' } })]);
+    expect(edgesFor(null)).toEqual([]);
+  });
+});

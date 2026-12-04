@@ -199,10 +199,14 @@ describe('applyDialogueChoice relationship_delta (SC-811)', () => {
     const progress = new InMemoryDialogueProgressRepository(games);
     const world = inMemoryWorld();
     const { gameId } = await games.startGame('p1');
+    const row = (characterId: string, trust: number) => ({ gameId, characterId, trust, familiarity: 0, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: null, lastDecayDay: null });
+    await world.relationships.put(row('thug', 7));
     await world.relationships.put({ gameId, characterId: 'camila', trust: 1, familiarity: 0, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: null, lastDecayDay: null });
     const res = await applyDialogueChoice({ flags, progress, world }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf });
     expect(res.relationshipDelta).toEqual({ applied: ['camila'], dropped: ['thug'] });
-    expect((await world.relationships.listForGame(gameId))[0].trust).toBe(5);
+    const byId = new Map((await world.relationships.listForGame(gameId)).map((r) => [r.characterId, r]));
+    expect(byId.get('camila')?.trust).toBe(5);
+    expect(byId.get('thug')?.trust).toBe(7); // mob row exists but is untouched: dropped by tier, not by missing row
   });
 
   test('refuses (before any write) when world ports or tierOf are missing', async () => {
@@ -213,5 +217,29 @@ describe('applyDialogueChoice relationship_delta (SC-811)', () => {
     await expect(applyDialogueChoice({ flags, progress, world: inMemoryWorld() }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' })).rejects.toMatchObject({ code: 'world_ports_required' });
     await expect(applyDialogueChoice({ flags, progress }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf })).rejects.toMatchObject({ code: 'world_ports_required' });
     expect(await progress.get('p1', gameId, 'rel')).toBeUndefined();
+  });
+});
+
+describe('applyDialogueChoice __proto__ slug', () => {
+  test('a __proto__ delta target never pollutes Object.prototype', async () => {
+    const delta = JSON.parse('{"__proto__":{"trust":9}}');
+    const dlg: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION,
+      slug: 'proto',
+      title: 'P',
+      start_node_id: 'a',
+      nodes: {
+        a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'go', text: 'go', next_node_id: 'b', effects: { relationship_delta: delta } }] },
+        b: { id: 'b', type: 'narrator', text: 'e', is_end: true },
+      },
+    };
+    const games = new InMemoryGameRepository();
+    const { gameId } = await games.startGame('p1');
+    const res = await applyDialogueChoice(
+      { flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games), world: inMemoryWorld() },
+      { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf: () => 'named' },
+    );
+    expect(({} as Record<string, unknown>).trust).toBeUndefined();
+    expect(res.relationshipDelta).toEqual({ applied: [], dropped: ['__proto__'] });
   });
 });

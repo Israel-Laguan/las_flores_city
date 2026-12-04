@@ -147,12 +147,13 @@ function collectEffects(
   const stateSet: Record<string, string> = {};
   const statSet: Record<string, number> = {};
   let storyBeat: string | undefined;
-  const relDelta: NonNullable<DialogueEffects['relationship_delta']> = {};
+  // Null prototype: slugs are content-controlled, so `__proto__` must be an ordinary key.
+  const relDelta: NonNullable<DialogueEffects['relationship_delta']> = Object.create(null);
 
   for (const eff of list) {
     if (!eff) continue;
     for (const [slug, axes] of Object.entries(eff.relationship_delta ?? {})) {
-      const acc: Record<string, number> = (relDelta[slug] ??= {});
+      const acc: Record<string, number> = (relDelta[slug] ??= Object.create(null));
       for (const [axis, v] of Object.entries(axes)) acc[axis] = (acc[axis] ?? 0) + (v ?? 0);
     }
     if (eff.flag_set) {
