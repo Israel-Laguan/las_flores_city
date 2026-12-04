@@ -11,6 +11,7 @@ import {
 } from '../condition/expression.js';
 import { FLAG_SLUG_PATTERN } from '../flags/flag-definition.js';
 import { isValidSlug } from '../scene/slug.js';
+import { RELATIONSHIP_AXES, RELATIONSHIP_AXIS_RANGES, type RelationshipAxis } from '../gate/relationship-gate.js';
 import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
 
 export const DIALOGUE_SCHEMA_VERSION = 1 as const;
@@ -23,6 +24,8 @@ export interface DialogueEffects {
   state_set?: Record<string, string>;
   stat_set?: Record<string, number>;
   story_beat?: string;
+  /** SC-811: per-character relationship axis deltas (character slug -> axis -> delta). */
+  relationship_delta?: Record<string, Partial<Record<RelationshipAxis, number>>>;
 }
 
 export interface DialogueChoiceDef {
@@ -97,7 +100,7 @@ const issue = (code: DialogueIssueCode, path: string, message: string): Validati
 const ROOT_KEYS = new Set(['schema_version', 'slug', 'title', 'start_node_id', 'nodes']);
 const NODE_KEYS = new Set(['id', 'type', 'speaker_id', 'text', 'thought', 'is_end', 'condition', 'choices', 'effects']);
 const CHOICE_KEYS = new Set(['id', 'text', 'next_node_id', 'condition', 'time_block_cost', 'effects']);
-const EFFECTS_KEYS = new Set(['flag_set', 'state_set', 'stat_set', 'story_beat']);
+const EFFECTS_KEYS = new Set(['flag_set', 'state_set', 'stat_set', 'story_beat', 'relationship_delta']);
 
 function checkUnknownKeys(obj: Record<string, unknown>, allowed: ReadonlySet<string>, at: string, issues: ValidationIssue[]): void {
   for (const k of Object.keys(obj)) {
@@ -139,6 +142,33 @@ function validateEffects(raw: unknown, at: string, issues: ValidationIssue[]): v
   }
   if (raw.story_beat !== undefined && typeof raw.story_beat !== 'string') {
     issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.story_beat`, 'story_beat must be a string'));
+  }
+  if (raw.relationship_delta !== undefined) validateRelationshipDelta(raw.relationship_delta, `${at}.relationship_delta`, issues);
+}
+
+/** SC-811: character slug -> known axis -> finite delta no larger than the axis span. */
+function validateRelationshipDelta(raw: unknown, at: string, issues: ValidationIssue[]): void {
+  if (!isPlainObject(raw)) {
+    issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, at, 'relationship_delta must be an object'));
+    return;
+  }
+  for (const [slug, axes] of Object.entries(raw)) {
+    const p = `${at}.${slug}`;
+    if (!isValidSlug(slug)) issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_SLUG_INVALID, p, `invalid character slug '${slug}'`));
+    if (!isPlainObject(axes)) {
+      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, p, 'must map axis -> number'));
+      continue;
+    }
+    for (const [axis, delta] of Object.entries(axes)) {
+      if (!(RELATIONSHIP_AXES as readonly string[]).includes(axis)) {
+        issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_UNKNOWN, `${p}.${axis}`, `unknown relationship axis '${axis}'`));
+        continue;
+      }
+      const { min, max } = RELATIONSHIP_AXIS_RANGES[axis as RelationshipAxis];
+      if (typeof delta !== 'number' || !Number.isFinite(delta) || Math.abs(delta) > max - min) {
+        issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${p}.${axis}`, `delta must be a finite number within +/-${max - min}`));
+      }
+    }
   }
 }
 
@@ -293,6 +323,14 @@ function canonicalEffects(e: DialogueEffects): Record<string, unknown> {
     out.state_set = Object.fromEntries(Object.keys(e.state_set).sort().map((k) => [k, e.state_set![k]]));
   }
   if (e.story_beat !== undefined) out.story_beat = e.story_beat;
+  if (e.relationship_delta !== undefined) {
+    out.relationship_delta = Object.fromEntries(
+      Object.keys(e.relationship_delta).sort().map((slug) => {
+        const axes = e.relationship_delta![slug];
+        return [slug, Object.fromEntries(Object.keys(axes).sort().map((a) => [a, axes[a as RelationshipAxis]]))];
+      }),
+    );
+  }
   return out;
 }
 
@@ -401,6 +439,9 @@ function cloneEffects(e: DialogueEffects): DialogueEffects {
   if (e.state_set !== undefined) out.state_set = { ...e.state_set };
   if (e.stat_set !== undefined) out.stat_set = { ...e.stat_set };
   if (e.story_beat !== undefined) out.story_beat = e.story_beat;
+  if (e.relationship_delta !== undefined) {
+    out.relationship_delta = Object.fromEntries(Object.entries(e.relationship_delta).map(([k, v]) => [k, { ...v }]));
+  }
   return out;
 }
 

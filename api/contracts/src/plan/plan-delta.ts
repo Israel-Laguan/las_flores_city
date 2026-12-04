@@ -14,6 +14,9 @@ export const PLAN_ENTITY_TYPES = [
   'personality_pool',
   'fact',
   'item',
+  // SC-E8
+  'activity_def',
+  'mob_pool',
 ] as const;
 
 export type PlanEntityType = (typeof PLAN_ENTITY_TYPES)[number];

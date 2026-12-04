@@ -96,6 +96,8 @@ const CASES: Case[] = [
   ['SCENE_OVERLAY_SLOT_CAST_INVALID', 'ops[2].slot.cast', 'error', mutate((o) => (o.ops[2].slot.cast = 'x y'))],
   ['SCENE_OVERLAY_SLOT_CAST_INVALID', 'ops[3].cast', 'error', mutate((o) => (o.ops[3].cast = 42))],
   ['SCENE_OVERLAY_SLOT_POSITION_INVALID', 'ops[2].slot.position', 'error', mutate((o) => (o.ops[2].slot.position = 'up'))],
+  ['SCENE_OVERLAY_SLOT_ACTIVITY_INVALID', 'ops[2].slot.activity_slug', 'error', mutate((o) => (o.ops[2].slot.activity_slug = 'x y'))],
+  ['SCENE_OVERLAY_SLOT_ACTIVITY_INVALID', 'ops[7].activity_slug', 'error', mutate((o) => o.ops.push({ op: 'set_slot_activity', slot_id: 'bystander', activity_slug: 7 }))],
   ['SCENE_OVERLAY_WEATHER_INVALID', 'ops[4].weather', 'error', mutate((o) => (o.ops[4].weather = 'hail'))],
   ['SCENE_OVERLAY_TIME_INVALID', 'ops[5].time', 'error', mutate((o) => (o.ops[5].time = 'dawn'))],
   ['SCENE_OVERLAY_AVAILABILITY_INVALID', 'availability', 'error', mutate((o) => (o.availability = { type: 'xor' }))],
@@ -146,6 +148,7 @@ describe('validateSceneOverlay (SC-303a)', () => {
       { op: 'add_slot_lines', lines: [{ slot_id: 's', line_id: 'l', text: 't' }] },
     ],
     ['cast_slot', { op: 'cast_slot', slot_id: 's', cast: null }, { op: 'cast_slot', slot_id: 's' }],
+    ['set_slot_activity', { op: 'set_slot_activity', slot_id: 's', activity_slug: null }, { op: 'set_slot_activity', slot_id: 's' }],
     ['set_weather', { op: 'set_weather', weather: null }, { op: 'set_weather', weather: 'snow' }],
     ['set_time', { op: 'set_time', time: null }, { op: 'set_time', time: 'noon' }],
   ];

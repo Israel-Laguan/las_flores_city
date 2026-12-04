@@ -4,11 +4,13 @@
 // Rule (SC-S13). Each overlay "claims" properties through its ops:
 //   set_weather → `weather`, set_time → `time`            (exclusive)
 //   cast_slot   → `role_slots.<slot_id>.cast`              (conflicting)
+//   set_slot_activity → `role_slots.<slot_id>.activity`   (conflicting)
 //   add_role_slot → `role_slots.<slot_id>`                 (additive, keyed by identity)
 // Claims are grouped by property; within a group every pair whose `availability`
 // expressions are CO-SATISFIABLE (contracts `coSatisfiable`) is checked:
 //   - exclusive, equal priority                         → SCENE_EXCLUSIVE_CONFLICT
 //   - cast_slot, equal priority, different characters   → SCENE_SLOT_CAST_CONFLICT
+//   - set_slot_activity, equal priority, different activities → SCENE_SLOT_ACTIVITY_CONFLICT
 //   - add_role_slot, ANY priority                       → SCENE_SLOT_ADD_CONFLICT
 //     (when both are active the later add is always discarded, whatever the priority)
 // Different priorities never make an exclusive/cast conflict: runtime applies the highest
@@ -29,7 +31,7 @@ import { compareSlug as cmp, sortOverlays } from './order.js';
 
 export type SceneConflictCode = Extract<
   SceneComposeIssueCode,
-  'SCENE_EXCLUSIVE_CONFLICT' | 'SCENE_SLOT_CAST_CONFLICT' | 'SCENE_SLOT_ADD_CONFLICT'
+  'SCENE_EXCLUSIVE_CONFLICT' | 'SCENE_SLOT_CAST_CONFLICT' | 'SCENE_SLOT_ADD_CONFLICT' | 'SCENE_SLOT_ACTIVITY_CONFLICT'
 >;
 
 /** One conflicting overlay pair. Keys in sorted order (stable JSON). */
@@ -49,7 +51,7 @@ export interface SceneConflict {
   witness: string[] | null;
 }
 
-type ClaimKind = 'exclusive' | 'cast' | 'add';
+type ClaimKind = 'exclusive' | 'cast' | 'activity' | 'add';
 
 interface Claim {
   property: string;
@@ -61,6 +63,7 @@ interface Claim {
 const CODE_BY_KIND: Record<ClaimKind, SceneConflictCode> = {
   exclusive: 'SCENE_EXCLUSIVE_CONFLICT',
   cast: 'SCENE_SLOT_CAST_CONFLICT',
+  activity: 'SCENE_SLOT_ACTIVITY_CONFLICT',
   add: 'SCENE_SLOT_ADD_CONFLICT',
 };
 
@@ -77,6 +80,9 @@ function claimsOf(overlay: SceneOverlay): Claim[] {
       case 'cast_slot':
         claims.push({ property: `role_slots.${op.slot_id}.cast`, kind: 'cast', value: op.cast, overlay });
         break;
+      case 'set_slot_activity':
+        claims.push({ property: `role_slots.${op.slot_id}.activity`, kind: 'activity', value: op.activity_slug, overlay });
+        break;
       case 'add_role_slot':
         claims.push({ property: `role_slots.${op.slot.slot_id}`, kind: 'add', value: op.slot.cast, overlay });
         break;
@@ -89,7 +95,7 @@ function claimsOf(overlay: SceneOverlay): Claim[] {
 
 function pairConflict(a: Claim, b: Claim): SceneConflict | null {
   if (a.kind !== 'add' && a.overlay.priority !== b.overlay.priority) return null;
-  if (a.kind === 'cast' && a.value === b.value) return null;
+  if ((a.kind === 'cast' || a.kind === 'activity') && a.value === b.value) return null;
   const sat = coSatisfiable(a.overlay.availability, b.overlay.availability);
   if (sat.result === false) return null;
   return {

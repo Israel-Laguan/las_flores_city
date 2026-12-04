@@ -160,7 +160,12 @@ export function sceneDefFromJSON(value: unknown): SceneDef {
     weather: obj.weather,
     items: [...obj.items],
     dialogue_refs: [...obj.dialogue_refs],
-    role_slots: obj.role_slots.map((s: RoleSlot) => ({ slot_id: s.slot_id, cast: s.cast, position: s.position })),
+    role_slots: obj.role_slots.map((s: RoleSlot) => ({
+      slot_id: s.slot_id,
+      cast: s.cast,
+      position: s.position,
+      ...(s.activity_slug === undefined ? {} : { activity_slug: s.activity_slug }),
+    })),
     slot_lines: obj.slot_lines.map((l: Record<string, any>) => slotLineFromJSON(l)),
     availability: conditionFromJSON(obj.availability),
     priority: obj.priority,

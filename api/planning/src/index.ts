@@ -277,3 +277,11 @@ export {
 
 // Legacy placeholder
 export const planningReady = true as const;
+
+// SC-E8: mob pool edges, asset coverage, relationship-delta target checks
+export type { CharacterPoolAssignment } from './edges/pool-edge-projection.js';
+export { projectMobPoolEdges } from './edges/pool-edge-projection.js';
+export type { AssetCoverageIssueCode, CoverageInput, CoverageRequest, CoverageSubject } from './asset/coverage.js';
+export { ASSET_COVERAGE_ISSUE_CODES, checkAssetCoverage } from './asset/coverage.js';
+export type { RelationshipDeltaIssueCode } from './validate/relationship-delta-checker.js';
+export { RELATIONSHIP_DELTA_ISSUE_CODES, checkRelationshipDeltaTargets } from './validate/relationship-delta-checker.js';

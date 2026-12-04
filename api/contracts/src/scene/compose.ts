@@ -42,6 +42,8 @@ export const SCENE_COMPOSE_ISSUE_CODES = {
   SCENE_SLOT_CAST_CONFLICT: 'SCENE_SLOT_CAST_CONFLICT',
   /** SC-304: co-satisfiable overlays (any priority) both add the same slot_id. */
   SCENE_SLOT_ADD_CONFLICT: 'SCENE_SLOT_ADD_CONFLICT',
+  /** SC-802: co-satisfiable overlays at equal priority set different activities on one slot. */
+  SCENE_SLOT_ACTIVITY_CONFLICT: 'SCENE_SLOT_ACTIVITY_CONFLICT',
 } as const;
 
 export type SceneComposeIssueCode = (typeof SCENE_COMPOSE_ISSUE_CODES)[keyof typeof SCENE_COMPOSE_ISSUE_CODES];
@@ -93,7 +95,12 @@ const sortedProvenance = (p: Provenance): Provenance =>
 
 const copyLine = (l: SlotLine): SlotLine => slotLineFromJSON(slotLineToJSON(l));
 
-const copySlot = (s: RoleSlot): RoleSlot => ({ slot_id: s.slot_id, cast: s.cast, position: s.position });
+const copySlot = (s: RoleSlot): RoleSlot => ({
+  slot_id: s.slot_id,
+  cast: s.cast,
+  position: s.position,
+  ...(s.activity_slug === undefined ? {} : { activity_slug: s.activity_slug }),
+});
 
 /** Lifts a SceneDef into a ComposedScene whose every field has provenance `'base'`. */
 export function toComposedScene(def: SceneDef): ComposedScene {
@@ -205,6 +212,17 @@ export function applyOverlayOps(scene: ComposedScene, layers: ReadonlyArray<Over
           }
           out.role_slots[idx] = { ...out.role_slots[idx], cast: op.cast };
           prov[`role_slots.${op.slot_id}.cast`] = layer.slug;
+          return;
+        }
+        case 'set_slot_activity': {
+          const idx = out.role_slots.findIndex((s) => s.slot_id === op.slot_id);
+          if (idx < 0) {
+            issues.push(issue('SCENE_SLOT_MISSING', path, `set_slot_activity targets slot '${op.slot_id}', which does not exist`));
+            return;
+          }
+          const { activity_slug: _prev, ...rest } = out.role_slots[idx];
+          out.role_slots[idx] = op.activity_slug === null ? rest : { ...rest, activity_slug: op.activity_slug };
+          prov[`role_slots.${op.slot_id}.activity`] = layer.slug;
           return;
         }
         case 'set_weather':

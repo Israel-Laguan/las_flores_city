@@ -196,3 +196,24 @@ describe('add_slot_lines (SC-307)', () => {
     expect(scene.role_slots.find((s) => s.slot_id === 'valentina')?.cast).toBe('marco_reyes');
   });
 });
+
+describe('set_slot_activity (SC-802)', () => {
+  const run2 = (...layers: OverlayLayer[]) => applyOverlayOps(deepFreeze(toComposedScene(base())), deepFreeze(layers));
+  const lyr = (slug: string, op: SceneOverlayOp): OverlayLayer => ({ slug, availability: TRUE, ops: [op] } as unknown as OverlayLayer);
+
+  test('sets and clears activity on an existing slot with provenance', () => {
+    const set = run2(lyr('a', { op: 'set_slot_activity', slot_id: 'valentina', activity_slug: 'wait' }));
+    expect(set.scene.role_slots.find((s) => s.slot_id === 'valentina')?.activity_slug).toBe('wait');
+    expect(set.scene.provenance['role_slots.valentina.activity']).toBe('a');
+    const cleared = run2(
+      lyr('a', { op: 'set_slot_activity', slot_id: 'valentina', activity_slug: 'wait' }),
+      lyr('b', { op: 'set_slot_activity', slot_id: 'valentina', activity_slug: null }),
+    );
+    expect(cleared.scene.role_slots.find((s) => s.slot_id === 'valentina')).not.toHaveProperty('activity_slug');
+  });
+
+  test('missing slot is skipped with SCENE_SLOT_MISSING', () => {
+    const { issues } = run2(lyr('a', { op: 'set_slot_activity', slot_id: 'ghost', activity_slug: 'wait' }));
+    expect(issues).toEqual([expect.objectContaining({ code: 'SCENE_SLOT_MISSING' })]);
+  });
+});

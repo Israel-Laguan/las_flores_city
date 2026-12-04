@@ -97,7 +97,7 @@ function checkLayerSlots(base: ComposedScene, layers: ReadonlyArray<ConditionalL
       }
       // cast_slot and add_slot_lines both reference slots they do not define.
       const targets =
-        op.op === 'cast_slot' ? [op.slot_id] : op.op === 'add_slot_lines' ? [...new Set(op.lines.map((l) => l.slot_id))] : [];
+        op.op === 'cast_slot' || op.op === 'set_slot_activity' ? [op.slot_id] : op.op === 'add_slot_lines' ? [...new Set(op.lines.map((l) => l.slot_id))] : [];
       for (const slotId of targets) {
         if (inBase.has(slotId)) continue;
         const sat = castCanMissSlot(layer, adders.get(slotId) ?? []);

@@ -53,6 +53,9 @@ jobs:
       - name: Entity edges & reachability gate
         run: npm run gate:edges
 
+      - name: Look/asset model gate
+        run: npm run gate:look
+
       - name: Typecheck all workspaces
         run: npm run typecheck --workspaces
 

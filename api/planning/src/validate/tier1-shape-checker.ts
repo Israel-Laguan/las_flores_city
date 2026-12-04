@@ -3,7 +3,9 @@
 
 import {
   createValidationResult,
+  validateActivityDef,
   validateDialogueDef,
+  validateMobPool,
   validateFactDef,
   validateFlagSlug,
   validatePersonalityPool,
@@ -125,6 +127,8 @@ export function checkTier1PlanShapes(deltas: readonly PlanDelta[]): ValidationRe
     else if (delta.entity_type === 'dialogue') forward(validateDialogueDef(delta.payload));
     else if (delta.entity_type === 'personality_pool') forward(validatePersonalityPool(delta.payload));
     else if (delta.entity_type === 'fact') forward(validateFactDef(delta.payload));
+    else if (delta.entity_type === 'activity_def') forward(validateActivityDef(delta.payload));
+    else if (delta.entity_type === 'mob_pool') forward(validateMobPool(delta.payload));
     else if (delta.entity_type === 'flag') validateFlagPayload(delta.payload, payloadPath, issues);
   });
 
