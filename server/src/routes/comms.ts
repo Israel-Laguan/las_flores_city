@@ -12,7 +12,7 @@ import { userStateCacheKey } from './player-helpers.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { performStartThreadTransaction, emitStartThreadAnalytics } from './comms-start-helpers.js';
 import { getRelationshipForFilter } from '../database/repositories/RelationshipRepository.js';
-import { snapshotToConditionState, isStoryBeatAllowed } from './dialogue-helpers.js';
+import { snapshotToConditionState, isStoryBeatAllowed } from '../services/dialogueSupport.js';
 import type {
   SMSMessage,
   SMSThreadPreview,

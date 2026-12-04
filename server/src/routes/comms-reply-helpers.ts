@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import type { PoolClient } from 'pg';
 import { withOLTPTransaction, queryOLAP } from '@las-flores/infra';
-import { applyRelationshipEffect, processRelationshipChange } from './dialogue-helpers.js';
+import { applyRelationshipEffect, processRelationshipChange } from '../services/dialogueSupport.js';
 import { THREAD_BASE_SELECT, ThreadRow, applyChoiceFilters } from './comms.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import type { SMSMessage } from '../../../shared/src/types/sms.js';

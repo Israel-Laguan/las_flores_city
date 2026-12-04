@@ -25,6 +25,10 @@ const progressUpsertSpy = jest.fn();
 const relPutSpy = jest.fn();
 
 jest.mock('@las-flores/db', () => ({
+  // Bridge maps legacy users.id -> identity player id; the fake auth user is already 'player-1'.
+  PgPlayerIdentityBridge: class {
+    resolvePlayerId = async (userId: string) => userId;
+  },
   PgRevisionReader: class {
     getActive = async () => ({ revision_id: 'r1', flipped_at: '2026-01-01T00:00:00.000Z' });
     getRevision = async (id: string) =>
