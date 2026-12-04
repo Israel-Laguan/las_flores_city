@@ -139,9 +139,11 @@ function slugify(name: string): string {
 }
 
 const TODO_FIELDS: Record<string, string[]> = {
-  character: ['description', 'metadata.personality', 'title'],
-  scene: ['description', 'mood'],
-  location: ['description', 'history', 'daytime', 'nightlife'],
+  // Required prose only: it stays a TODO and is rejected at approval. Optional fields (character title, scene mood,
+  // location history/daytime/nightlife) are left absent now that nothing fills placeholders in.
+  character: ['description', 'metadata.personality'],
+  scene: ['description'],
+  location: ['description'],
   dialogue: ['description'],
   mission: ['description'],
   overlay: ['description'],

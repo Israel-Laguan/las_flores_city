@@ -16,7 +16,7 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
     return yaml.dump({
       id: item.id,
       name: item.name,
-      title: item.fields.title || 'TODO: Add title',
+      ...(item.fields.title ? { title: item.fields.title } : {}),
       description: item.fields.description || 'TODO: Add description',
       metadata: {
         type: item.fields.metadata?.type || 'human',
@@ -74,7 +74,7 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
       district: item.fields.district || 'TODO: Add district',
       district_lore: item.fields.district_lore || item.fields.district || 'TODO: Add district lore',
       district_subzone: item.fields.district_subzone || item.fields.district || 'TODO: Add district subzone',
-      mood: item.fields.mood || 'TODO: Add mood',
+      ...(item.fields.mood ? { mood: item.fields.mood } : {}),
       available_dialogues: [],
       lore_path: (item.fields as any)?.lore_path || `${slug}.md`,
       asset_paths: {
@@ -142,9 +142,10 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
       description: item.fields.description || 'TODO: Add description',
       district: item.fields.district || 'TODO: Add district',
       tags: item.fields.tags || [],
-      history: item.fields.history || 'TODO: Add history',
-      daytime: item.fields.daytime || 'TODO: Add daytime description',
-      nightlife: item.fields.nightlife || 'TODO: Add nightlife description',
+      // Optional in the schema: omit when not authored rather than write a TODO that validation now rejects.
+      ...(item.fields.history ? { history: item.fields.history } : {}),
+      ...(item.fields.daytime ? { daytime: item.fields.daytime } : {}),
+      ...(item.fields.nightlife ? { nightlife: item.fields.nightlife } : {}),
       important_places: item.fields.important_places || [],
       lore_path: (item.fields as any)?.lore_path || `${slug}.md`,
       asset_paths: {

@@ -92,7 +92,7 @@ Return a single JSON object matching this schema:
 5. Output ONLY the JSON object, no markdown fences or explanation.`;
 }
 
-// ── Outline Prompt Builder (skeleton with TODO: prose) ─────────────────────
+// ── Outline Prompt Builder (full content, no placeholders) ─────────────────────
 
 export interface BuildOutlinePromptOptions {
   maxItems?: number;
@@ -121,24 +121,24 @@ export function buildOutlinePrompt(context: ExistingContentContext, options: Bui
   return `You are a content planning assistant for Las Flores 2077, a narrative cyberpunk game.
 
 ## Task
-Given a user's natural-language description, produce a ContentPlan skeleton with identifiers only. Write TODO: placeholders for all prose fields — the async fill step will write the actual content.${itemCapInstruction}
+Given a user's natural-language description, produce a ContentPlan. Write the real content for every field, including all prose: there is no later fill step, and "TODO" placeholders are rejected at approval.${itemCapInstruction}
 
 ## Available content types
 ${CONTENT_TYPES.join(', ')}
 
 ## Required fields per content type
-- character: name, description (TODO:), title (TODO:), metadata.type, metadata.role, metadata.faction, metadata.personality (TODO:), lore_path, narrative_path
-- scene: name, description (TODO:), district, mood (TODO:), lore_path
-- dialogue: name, description (TODO:), lore_path
-- overlay: name, description (TODO:), target_tree_id, modifications, lore_path
-- mission: title, description (TODO:), lore_path
-- story: name, description (TODO:), beats
-- shop_item: name, description (TODO:), price, currency
-- location: name, description (TODO:), district, tags, history (TODO:), daytime (TODO:), nightlife (TODO:), lore_path
+- character: name, description, title, metadata.type, metadata.role, metadata.faction, metadata.personality, lore_path, narrative_path
+- scene: name, description, district, mood, lore_path
+- dialogue: name, description, lore_path
+- overlay: name, description, target_tree_id, modifications, lore_path
+- mission: title, description, lore_path
+- story: name, description, beats
+- shop_item: name, description, price, currency
+- location: name, description, district, tags, history, daytime, nightlife, lore_path
 - map_tile: district_id, x, y, terrain_type
 - story_beat: id, description
-- gig: name, description (TODO:), reward (TODO:)
-- vault: name, description (TODO:), item_type
+- gig: name, description, reward
+- vault: name, description, item_type
 
 ## Existing content (avoid duplicates)
 - Characters: ${existingChars}
@@ -162,10 +162,10 @@ Return a single JSON object matching this schema:
       "description": "<brief description of the content item>",
       "slug": "<lowercase_snake_case_slug>",
       "fields": {
-        // ALL prose fields must use "TODO: " prefix, e.g.:
-        "description": "TODO: Add description",
-        "metadata.personality": "TODO: Add personality",
-        "mood": "TODO: Add mood"
+        // Write the actual prose for every field, e.g.:
+        "description": "A weathered bartender with chrome-lined eyes who hears everything.",
+        "metadata.personality": "Stoic, observant, speaks in clipped sentences",
+        "mood": "tense, rain-soaked"
       },
       "assetNeeds": [],
       "dependsOn": []
@@ -183,9 +183,9 @@ Return a single JSON object matching this schema:
 ## Rules
 1. Pre-generate a UUID v4 for the plan id and every item id.
 2. Slugs must be lowercase alphanumeric with underscores only (e.g. "diego_the_bartender").
-3. ALL prose fields (description, personality, mood, history, daytime, nightlife, etc.) MUST be prefixed with "TODO: ".
+3. Write real prose for ALL prose fields (description, personality, mood, history, daytime, nightlife, etc.). Never use "TODO" placeholders: nothing fills them in later and approval rejects them.
 4. If the description references an existing item, use action "update" and include the existing id in fields.
-5. Keep identifiers short — just names/roles for the fill step to expand.
+5. Keep prose concise but evocative (2-3 sentences per description).
 6. Output ONLY the JSON object, no markdown fences or explanation.`;
 }
 

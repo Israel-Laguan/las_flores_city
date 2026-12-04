@@ -85,9 +85,10 @@ export function buildLocationTemplatePlan(input: LocationTemplateInput): Content
   const item = buildItem('location', input.name, input.slug, {
     description: input.description || `TODO: Add description for ${input.name}`,
     district: input.district,
-    history: input.history || `TODO: Add history for ${input.name}`,
-    daytime: input.daytime || `TODO: Add daytime description`,
-    nightlife: input.nightlife || `TODO: Add nightlife description`,
+    // history/daytime/nightlife are optional in the schema: omit rather than write TODOs nothing will fill.
+    ...(input.history ? { history: input.history } : {}),
+    ...(input.daytime ? { daytime: input.daytime } : {}),
+    ...(input.nightlife ? { nightlife: input.nightlife } : {}),
     tags: input.tags || [],
     important_places: [],
     lore_path: `${input.slug}.md`,
