@@ -41,6 +41,7 @@ export const navSections: NavSection[] = [
           { href: '/story-builder/plans', label: 'Plans' },
         ],
       },
+      { href: '/scene-intake', label: 'Scene Intake', icon: 'send' },
       { href: '/needs-review', label: 'Needs Review', icon: 'clipboard' },
       ],
   },

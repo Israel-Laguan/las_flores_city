@@ -14,6 +14,8 @@ export type {
   TxRunner,
 } from './planning/PgEntityEdgesRepository.js';
 export { PgFlagRegistry } from './planning/PgFlagRegistry.js';
+export { PgPlanCanonLookup } from './planning/PgPlanCanonLookup.js';
+export { PgPlanRepository } from './planning/PgPlanRepository.js';
 export { PgPersonalityPoolRepository, PgCharacterPoolRepository } from './planning/PgPersonalityPoolRepository.js';
 export { PgRevisionRepository } from './planning/PgRevisionRepository.js';
 export { PgSceneDefRepository } from './planning/PgSceneDefRepository.js';
