@@ -31,7 +31,7 @@ interface PlanRow {
  * LeaderboardWorker.
  *
  * Recovery model:
- * - `plan_json` in `content_plans` is the durable substrate; need status
+ * - `plan_json` in `planning.plans` is the durable substrate; need status
  *   is stored inside it, so restarts can resume.
  * - Idempotent: existing drafts on disk are skipped (no double-gen).
  * - Staleness: needs stuck in `generating` for >5 min are reset to `pending`
@@ -45,7 +45,7 @@ export class ContentAssetWorker {
   public static async reclaimStalledNeeds(): Promise<void> {
     // Fetch all plans with any `generating` needs
     const result = await queryOLTP<{ id: string; plan_json: any; updated_at: string }>(
-      `SELECT id, plan_json, updated_at FROM content_plans WHERE plan_json @? '$.items[*].assetNeeds[*] ? (@.status == "generating")'`
+      `SELECT id, plan_json, updated_at FROM planning.plans WHERE plan_json @? '$.items[*].assetNeeds[*] ? (@.status == "generating")'`
     );
 
     for (const row of result.rows) {
@@ -76,7 +76,7 @@ export class ContentAssetWorker {
   }
 
   public static async processPendingImageGeneration(): Promise<void> {
-    const result = await queryOLTP<PlanRow>('SELECT id, plan_json, status, updated_at FROM content_plans WHERE status = $1', ['verified']);
+    const result = await queryOLTP<PlanRow>('SELECT id, plan_json, status, updated_at FROM planning.plans WHERE status = $1', ['verified']);
 
     for (const row of result.rows) {
       try {
@@ -92,7 +92,7 @@ export class ContentAssetWorker {
   ): Promise<{ jobId: string | undefined; existingRun: JobRun | null; exhausted: boolean; skip?: boolean }> {
     // M22: a succeeded run does not close the plan permanently, because new
     // asset needs can be appended later. Skip only when there is no work.
-    // A job_runs lookup error must not abort the whole plan — leave
+    // A planning.job_runs lookup error must not abort the whole plan — leave
     // `existingRun` null so we fall through to the failure-tolerant
     // create/resume path below (and the asset-processing fallback can still run).
     let existingRun: JobRun | null = null;

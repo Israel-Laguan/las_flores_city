@@ -43,7 +43,7 @@ adminStoryBuilderPlansTemplatesRouter.post('/plans/from-template', async (req: A
     plan.status = 'proposed';
 
     const result = await queryOLTP(
-      `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+      `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
        VALUES ($1, $2, $3, 'proposed', $4)
        RETURNING id`,
       [plan.id, plan.description, plan, req.userId || null]

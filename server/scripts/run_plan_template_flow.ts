@@ -57,14 +57,14 @@ async function main(): Promise<void> {
   // readers never see contradictory states.
   (plan as any).status = 'proposed';
   const inserted = await queryOLTP<{ id: string }>(
-    `INSERT INTO content_plans (description, plan_json, status)
+    `INSERT INTO planning.plans (description, plan_json, status)
      VALUES ($1, $2::jsonb, 'proposed') RETURNING id`,
     [plan.description, JSON.stringify(plan)],
   );
   const planId = inserted.rows[0].id;
   (plan as any).status = 'approved';
   await queryOLTP(
-    `UPDATE content_plans SET status = 'approved', plan_json = $2::jsonb, updated_at = NOW() WHERE id = $1`,
+    `UPDATE planning.plans SET status = 'approved', plan_json = $2::jsonb, updated_at = NOW() WHERE id = $1`,
     [planId, JSON.stringify(plan)],
   );
   console.log('PLAN_ID      :', planId);
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     // 3. Stage (writes YAML + lore stubs via StoryBuilderFileWriter).
     const staged = await stagePlan(plan);
     if (!staged.success) throw new Error(`staging failed: ${staged.error ?? staged.validationErrors.join('; ')}`);
-    await queryOLTP(`UPDATE content_plans SET status = 'staged', updated_at = NOW() WHERE id = $1`, [planId]);
+    await queryOLTP(`UPDATE planning.plans SET status = 'staged', updated_at = NOW() WHERE id = $1`, [planId]);
     console.log('STAGED       :', [...staged.createdFiles, ...(staged.loreFiles ?? [])].join(', '));
 
     // 4. Migrate through the canonical gated path.
@@ -109,9 +109,9 @@ async function main(): Promise<void> {
          AND id NOT IN (SELECT district_id FROM scenes WHERE district_id IS NOT NULL)`,
       );
       await queryOLTP(`DELETE FROM migration_log WHERE file_path LIKE '%m43_manual%'`);
-      await queryOLTP(`DELETE FROM patches WHERE plan_id = $1`, [planId]);
-      await queryOLTP(`DELETE FROM canon_revisions WHERE plan_id = $1`, [planId]);
-      await queryOLTP(`DELETE FROM content_plans WHERE id = $1`, [planId]);
+      await queryOLTP(`DELETE FROM planning.patches WHERE plan_id = $1`, [planId]);
+      await queryOLTP(`DELETE FROM planning.canon_revisions WHERE plan_id = $1`, [planId]);
+      await queryOLTP(`DELETE FROM planning.plans WHERE id = $1`, [planId]);
       for (const rel of [
         'missions/m43_manual_mission',
         'locations/m43_manual_location',

@@ -2,14 +2,14 @@
 // ============================================================
 // GraphIntakeService — M32 graph-based authoring intake
 //
-// Creates content_plans and writes their proposed changes as GraphDelta
+// Creates planning.plans and writes their proposed changes as GraphDelta
 // nodes/edges in Neo4j (the authoring canvas). This is the replacement
 // for the legacy ContentPlanService.parseDescription → plan_json path.
 //
 // Flow:
 //   1. createPlanFromDescription(description) → calls chatPropose
 //   2. chatPropose returns GraphDelta[] + GraphDeltaEdge[]
-//   3. Persist plan row to OLTP (content_plans) with status='proposed'
+//   3. Persist plan row to OLTP (planning.plans) with status='proposed'
 //   4. Write all deltas/edges to Neo4j via GraphDeltaService
 //   5. Return the planId + delta/edge counts
 //
@@ -685,7 +685,7 @@ export class GraphIntakeService {
    * Create a new content plan from a natural language description using the
    * graph-based authoring path. This:
    *   1. Calls chatPropose to generate structured GraphDelta[] + GraphDeltaEdge[]
-   *   2. Creates a content_plans row with status='proposed' and optional actor attribution
+   *   2. Creates a planning.plans row with status='proposed' and optional actor attribution
    *   3. Writes all deltas and edges to Neo4j (the authoring canvas)
    *   4. Returns the planId + counts
    *
@@ -902,7 +902,7 @@ export class GraphIntakeService {
       );
     }
     await queryOLTP(
-      `INSERT INTO content_plans
+      `INSERT INTO planning.plans
          (id, description, status, plan_json, created_by, created_at, updated_at)
        VALUES ($1, $2, 'proposed', $3::jsonb, $4, $5, $5)`,
       [planId, description, parsedPlan.data, createdBy ?? null, timestamp],
@@ -925,7 +925,7 @@ export class GraphIntakeService {
       // Clean up the orphaned OLTP plan row so we never leave a 'proposed' plan
       // with no corresponding graph deltas.
       try {
-        await queryOLTP('DELETE FROM content_plans WHERE id = $1', [planId]);
+        await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [planId]);
       } catch (cleanupErr: any) {
         console.error(`[graph-intake] Failed to clean up orphaned plan ${planId} after graph failure:`, cleanupErr.message);
       }
@@ -1129,7 +1129,7 @@ export class GraphIntakeService {
     }
 
     const planRow = await queryOLTP<{ status: string; description: string }>(
-      `SELECT status, description FROM content_plans WHERE id = $1`,
+      `SELECT status, description FROM planning.plans WHERE id = $1`,
       [planId],
     );
     if (planRow.rows.length === 0) {
@@ -1230,7 +1230,7 @@ export class GraphIntakeService {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
       const confirm = await client.query<{ status: string }>(
-        'SELECT status FROM content_plans WHERE id = $1 FOR UPDATE',
+        'SELECT status FROM planning.plans WHERE id = $1 FOR UPDATE',
         [planId],
       );
       if (confirm.rows.length === 0) {
@@ -1268,7 +1268,7 @@ export class GraphIntakeService {
       // amendments (value unchanged), while `xmin` bumps on ANY column touch
       // (status, verification_report, updated_at) and would over-skip.
       const committed = await client.query<{ xmin: string; plan_json: unknown; graph_revision: number }>(
-        `UPDATE content_plans SET updated_at = now(), plan_json = COALESCE($2::jsonb, plan_json), graph_revision = graph_revision + 1 WHERE id = $1 RETURNING (xmin::text) AS xmin, plan_json, graph_revision`,
+        `UPDATE planning.plans SET updated_at = now(), plan_json = COALESCE($2::jsonb, plan_json), graph_revision = graph_revision + 1 WHERE id = $1 RETURNING (xmin::text) AS xmin, plan_json, graph_revision`,
         [planId, planJson],
       );
       committedXmin = committed.rows[0]?.xmin ?? '';
@@ -1295,7 +1295,7 @@ export class GraphIntakeService {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
       const confirm = await client.query<{ status: string; xmin: string; plan_json: unknown; graph_revision: number | null }>(
-        'SELECT status, (xmin::text) AS xmin, plan_json, graph_revision FROM content_plans WHERE id = $1 FOR UPDATE',
+        'SELECT status, (xmin::text) AS xmin, plan_json, graph_revision FROM planning.plans WHERE id = $1 FOR UPDATE',
         [planId],
       );
       if (confirm.rows.length === 0) {
@@ -1528,7 +1528,7 @@ export class GraphIntakeService {
     await clearDeltasForPlan(planId);
 
     // Delete the plan row from OLTP
-    await queryOLTP('DELETE FROM content_plans WHERE id = $1', [planId]);
+    await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [planId]);
   }
 
   /**
@@ -1558,7 +1558,7 @@ export class GraphIntakeService {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
       const row = await client.query<{ id: string; status: string }>(
-        'SELECT id, status FROM content_plans WHERE id = $1 FOR UPDATE',
+        'SELECT id, status FROM planning.plans WHERE id = $1 FOR UPDATE',
         [planId],
       );
       if (row.rows.length === 0) {
@@ -1585,21 +1585,21 @@ export class GraphIntakeService {
       // Count open intake annotations, then close them. Rejection closes them:
       // the rationale lives in critique annotations, not the graph.
       const countRow = await client.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM critique_annotations
+        `SELECT COUNT(*)::text AS count FROM planning.critique_annotations
          WHERE plan_id = $1 AND scope = 'intake' AND status = 'open'`,
         [planId],
       );
       const annotationCount = countRow.rows.length > 0 ? Number(countRow.rows[0].count) : 0;
       if (annotationCount > 0) {
         await client.query(
-          `UPDATE critique_annotations SET status = 'addressed'
+          `UPDATE planning.critique_annotations SET status = 'addressed'
            WHERE plan_id = $1 AND scope = 'intake' AND status = 'open'`,
           [planId],
         );
       }
 
       await client.query(
-        `UPDATE content_plans
+        `UPDATE planning.plans
          SET status = 'rejected',
              updated_at = NOW(),
              plan_json = jsonb_set(plan_json, '{status}', '"rejected"', true)
@@ -1616,7 +1616,7 @@ export class GraphIntakeService {
   }
 
   /**
-   * Hard-delete a plan (`plan:delete`): remove the content_plans row, its graph
+   * Hard-delete a plan (`plan:delete`): remove the planning.plans row, its graph
    * deltas/edges, and its scope='intake' critique annotations. Irreversible —
    * the CLI refuses to run without `--yes` and refuses plans already in the
    * materialize pipeline. Canonical content is never touched (a plan's deltas
@@ -1630,7 +1630,7 @@ export class GraphIntakeService {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
       const row = await client.query<{ id: string; status: string }>(
-        'SELECT id, status FROM content_plans WHERE id = $1 FOR UPDATE',
+        'SELECT id, status FROM planning.plans WHERE id = $1 FOR UPDATE',
         [planId],
       );
       if (row.rows.length === 0) {
@@ -1651,12 +1651,12 @@ export class GraphIntakeService {
       }
 
       const ann = await client.query<{ id: string }>(
-        `DELETE FROM critique_annotations WHERE plan_id = $1 AND scope = 'intake' RETURNING id`,
+        `DELETE FROM planning.critique_annotations WHERE plan_id = $1 AND scope = 'intake' RETURNING id`,
         [planId],
       );
       const annotationCount = ann.rows.length;
 
-      await client.query('DELETE FROM content_plans WHERE id = $1', [planId]);
+      await client.query('DELETE FROM planning.plans WHERE id = $1', [planId]);
 
       return { status, annotationCount };
     });
@@ -1677,7 +1677,7 @@ export class GraphIntakeService {
       description: string | null; created_at: string; updated_at: string;
     }>(
       `SELECT id, status, created_by, description, created_at, updated_at
-       FROM content_plans WHERE id = $1`,
+       FROM planning.plans WHERE id = $1`,
       [planId],
     );
     if (row.rows.length === 0) {
@@ -1736,7 +1736,7 @@ export class GraphIntakeService {
       description: string | null; created_at: string; updated_at: string;
     }>(
       `SELECT id, status, created_by, description, created_at, updated_at
-       FROM content_plans${where.length ? ` WHERE ${where.join(' AND ')}` : ''}
+       FROM planning.plans${where.length ? ` WHERE ${where.join(' AND ')}` : ''}
        ORDER BY created_at DESC`,
       params,
     );
@@ -1763,7 +1763,7 @@ export class GraphIntakeService {
       evidence: unknown; related_entities: unknown;
     }>(
       `SELECT id, type, status, created_at, description, severity, evidence, related_entities
-       FROM critique_annotations
+       FROM planning.critique_annotations
        WHERE plan_id = $1 AND scope = 'intake' AND status = 'open'
        ORDER BY created_at ASC`,
       [planId],
@@ -1786,7 +1786,7 @@ export class GraphIntakeService {
    */
   async synthesizeLegacyPlan(planId: string): Promise<ContentPlan | null> {
     const result = await queryOLTP<{ description: string }>(
-      'SELECT description FROM content_plans WHERE id = $1',
+      'SELECT description FROM planning.plans WHERE id = $1',
       [planId],
     );
 
@@ -1816,7 +1816,7 @@ export class GraphIntakeService {
     planId: string,
   ): Promise<{ notFound?: boolean; error?: string; plan?: ContentPlan }> {
     const result = await queryOLTP<{ plan_json: any }>(
-      'SELECT plan_json FROM content_plans WHERE id = $1',
+      'SELECT plan_json FROM planning.plans WHERE id = $1',
       [planId],
     );
     if (result.rows.length === 0) {

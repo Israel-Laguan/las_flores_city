@@ -103,7 +103,7 @@ export class ChatService {
   /** Load the durable plan description so prompts render the plan context. */
   private async loadPlanDescription(planId: string): Promise<string | undefined> {
     const result = await queryOLTP<{ description: string | null }>(
-      `SELECT description FROM content_plans WHERE id = $1`,
+      `SELECT description FROM planning.plans WHERE id = $1`,
       [planId],
     );
     return result.rows[0]?.description ?? undefined;
@@ -297,7 +297,7 @@ export class ChatService {
     const descById = new Map<string, string>();
     if (planIds.length > 0) {
       const result = await queryOLTP<{ id: string; description: string | null }>(
-        `SELECT id, description FROM content_plans WHERE id = ANY($1)`,
+        `SELECT id, description FROM planning.plans WHERE id = ANY($1)`,
         [planIds],
       );
       for (const row of result.rows) {

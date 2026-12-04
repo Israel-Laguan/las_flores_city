@@ -115,7 +115,7 @@ adminUsersRouter.get('/:id', async (req, res) => {
       id: string; event_type: string; event_data: any; created_at: string;
     }>(
       `SELECT id, event_type, event_data, created_at
-       FROM admin_events WHERE created_by = $1
+       FROM planning.admin_events WHERE created_by = $1
        ORDER BY created_at DESC LIMIT 20`,
       [id],
     );

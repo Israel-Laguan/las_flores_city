@@ -78,7 +78,7 @@ export async function getSolidifyJobStatus(planId: string): Promise<SolidifyJobS
 
   // Cache miss — fall back to DB status
   const result = await queryOLTP<{ status: string; verification_report: any }>(
-    'SELECT status, verification_report FROM content_plans WHERE id = $1',
+    'SELECT status, verification_report FROM planning.plans WHERE id = $1',
     [planId],
   );
   if (result.rows.length === 0) return null;
@@ -134,7 +134,7 @@ export async function approveAndSolidifyPlan(planId: string, userId?: string): P
     // clear PlanStatusError/PlanNotFoundError — never with a graph-availability
     // error that masks the real reason for the rejection.
     const pre = await queryOLTP<{ status: string }>(
-      'SELECT status FROM content_plans WHERE id = $1',
+      'SELECT status FROM planning.plans WHERE id = $1',
       [planId],
     );
     if (pre.rows.length === 0) {
@@ -155,7 +155,7 @@ export async function approveAndSolidifyPlan(planId: string, userId?: string): P
       }
       try {
         const planRow = await queryOLTP<{ description: string }>(
-          'SELECT plan_json->>\'description\' AS description FROM content_plans WHERE id = $1',
+          'SELECT plan_json->>\'description\' AS description FROM planning.plans WHERE id = $1',
           [planId],
         );
         const description = planRow.rows[0]?.description ?? 'Graph-authored plan';
@@ -185,7 +185,7 @@ export async function approveAndSolidifyPlan(planId: string, userId?: string): P
   // lock. This means Neo4j latency briefly holds the lock, but it ensures the
   // revision we check is the same one we persist against. The lock is held for
   // only the duration of the Neo4j read + comparison, not the full export.
-  // Mint a fresh run token BEFORE the transaction so the durable job_runs row
+  // Mint a fresh run token BEFORE the transaction so the durable planning.job_runs row
   // (created inside the transaction below) can carry it. A legacy resume reads
   // this same token from the DB, so it must exist before the plan commits to
   // `pending`.
@@ -215,7 +215,7 @@ export async function approveAndSolidifyPlan(planId: string, userId?: string): P
     }
 
     const load = await client.query<{ plan_json: any; status: string }>(
-      'SELECT plan_json, status FROM content_plans WHERE id = $1 FOR UPDATE',
+      'SELECT plan_json, status FROM planning.plans WHERE id = $1 FOR UPDATE',
       [planId],
     );
     if (load.rows.length === 0) {
@@ -234,7 +234,7 @@ export async function approveAndSolidifyPlan(planId: string, userId?: string): P
     // and now — the FOR UPDATE lock guards that window).
     if (exported) {
       await client.query(
-        'UPDATE content_plans SET plan_json = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2',
         [exported, planId],
       );
     }
@@ -308,7 +308,7 @@ async function attachConsistencyReport(
 /**
  * Resume a solidify job that was left `resumable` after a crash (M22). Consumes
  * one attempt with exponential backoff, then re-enters `runSolidify`, which
- * resumes from the last persisted stage (content_plans.status) instead of from
+ * resumes from the last persisted stage (planning.plans.status) instead of from
  * scratch. No-op when there is no resumable solidify run for the plan.
  */
 export async function resumeSolidify(planId: string, userId?: string): Promise<void> {
@@ -348,7 +348,7 @@ export async function resumeSolidify(planId: string, userId?: string): Promise<v
       '(cache evicted and job run has no run_token); cannot resume in unguarded legacy mode.',
     );
     await updateJobRun(run.id, { status: 'failed', error: 'Cannot resume: missing run_token' });
-    // The polling endpoint reads `content_plans.status` whenever the job-status
+    // The polling endpoint reads `planning.plans.status` whenever the job-status
     // cache is miss (e.g. evicted). Mark the plan terminal via the DB so the
     // endpoint stops reporting a nonterminal status and the user can retry.
     //
@@ -378,7 +378,7 @@ export async function resumeSolidify(planId: string, userId?: string): Promise<v
     //     solidify run for the plan; if a newer run exists, the subquery no
     //     longer matches `run.id` and the write no-ops.
     // Serialize this failure write with the approve-and-solidify retry path by
-    // taking the SAME `content_plans` row lock (`FOR UPDATE`) the approve
+    // taking the SAME `planning.plans` row lock (`FOR UPDATE`) the approve
     // transaction holds. Both lock the plan row, so a newer retry run cannot be
     // inserted (startJobRun runs inside that locked transaction) between the
     // ownership check and this UPDATE. Inside the lock we re-read the latest
@@ -386,9 +386,9 @@ export async function resumeSolidify(planId: string, userId?: string): Promise<v
     // still the owner — otherwise the newer run legitimately owns the plan and
     // the write no-ops.
     await withOLTPTransaction(async (client) => {
-      await client.query('SELECT 1 FROM content_plans WHERE id = $1 FOR UPDATE', [planId]);
+      await client.query('SELECT 1 FROM planning.plans WHERE id = $1 FOR UPDATE', [planId]);
       await client.query(
-        `UPDATE content_plans SET status = 'failed', updated_at = NOW()
+        `UPDATE planning.plans SET status = 'failed', updated_at = NOW()
          WHERE id = $1
            AND (
              status IN ('pending', 'staging', 'migrating', 'verifying')
@@ -396,7 +396,7 @@ export async function resumeSolidify(planId: string, userId?: string): Promise<v
              OR (status = 'migrated' AND COALESCE($3::jsonb, '[]') ? 'migrated')
            )
            AND $2 = (
-             SELECT id FROM job_runs
+             SELECT id FROM planning.job_runs
               WHERE plan_id = $1 AND job_type = 'solidify'
               ORDER BY created_at DESC, id DESC
               LIMIT 1

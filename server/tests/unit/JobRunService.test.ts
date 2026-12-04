@@ -7,7 +7,7 @@ jest.mock('@las-flores/infra', () => ({
   queryOLTP: jest.fn(async (_text: string, params?: any[]) => {
     const text = _text.toLowerCase();
 
-    if (text.includes('insert into job_runs')) {
+    if (text.includes('insert into planning.job_runs')) {
       const row = {
         id: `job-${++queryCounter}`,
         plan_id: params?.[0],
@@ -27,19 +27,19 @@ jest.mock('@las-flores/infra', () => ({
       return { rows: [row], rowCount: 1 };
     }
 
-    if (text.includes('select * from job_runs where id')) {
+    if (text.includes('select * from planning.job_runs where id')) {
       const row = dbRows.get(params?.[0]);
       return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
     }
 
-    if (text.includes('select * from job_runs') && text.includes('plan_id')) {
+    if (text.includes('select * from planning.job_runs') && text.includes('plan_id')) {
       const matches = Array.from(dbRows.values())
         .filter(r => r.plan_id === params?.[0] && r.job_type === params?.[1])
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || b.id.localeCompare(a.id));
       return { rows: matches.slice(0, 1), rowCount: matches.length > 0 ? 1 : 0 };
     }
 
-    if (text.includes('update job_runs')) {
+    if (text.includes('update planning.job_runs')) {
       if (text.includes("status = 'resumable'") && text.includes("status = 'running'")) {
         // Emulate the real query's cutoff bound (created_at <= $n) so the
         // "only pre-existing runs are claimed" guarantee is actually exercised
@@ -187,7 +187,7 @@ describe('JobRunService', () => {
     expect(dbRows.get(postCutoff.id).status).toBe('running');
 
     const calls = (queryOLTP as jest.MockedFunction<typeof queryOLTP>).mock.calls;
-    const updateCall = calls.find(c => typeof c[0] === 'string' && c[0].includes('UPDATE job_runs SET status'));
+    const updateCall = calls.find(c => typeof c[0] === 'string' && c[0].includes('UPDATE planning.job_runs SET status'));
     expect(updateCall).toBeDefined();
     expect(updateCall![0] as string).toContain('created_at <= $1');
     expect(updateCall![1]).toEqual([cutoff.toISOString()]);

@@ -60,7 +60,7 @@ async function main(): Promise<void> {
 
     // OLTP persistence
     const row = await infra.queryOLTP<{ status: string; created_by: string | null }>(
-      `SELECT status, created_by FROM content_plans WHERE id = $1`,
+      `SELECT status, created_by FROM planning.plans WHERE id = $1`,
       [planId],
     );
     const plan = row.rows[0];

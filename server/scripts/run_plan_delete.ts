@@ -1,6 +1,6 @@
 // CLI plan delete — hard-delete a proposed/rejected plan.
 //
-// Removes the content_plans row, its graph deltas/edges, and its scope='intake'
+// Removes the planning.plans row, its graph deltas/edges, and its scope='intake'
 // critique annotations. Irreversible — the CLI refuses to run without `--yes`
 // and refuses plans already in the materialize pipeline. Canonical content is
 // never touched (a plan's deltas are plan-scoped, never canonical).

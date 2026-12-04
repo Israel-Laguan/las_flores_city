@@ -4,7 +4,7 @@
 // `patches` is the unit of versioning. A rejected proposal is a
 // `patch → rejected → no-op` (rejectPatch mutates nothing in canon).
 // Applying a patch records, per affected entity, a new immutable
-// `canon_revisions` row carrying the post-patch snapshot, so that a
+// `planning.canon_revisions` row carrying the post-patch snapshot, so that a
 // rollback is a *lookup* (find the before-snapshot we already stored)
 // rather than an inverse-reasoning task against the DB.
 //
@@ -32,7 +32,7 @@ import { uuidv4 } from '@las-flores/shared';
 
 // Content tables that have a UUID `id` column and can be snapshotted /
 // restored generically. `story` / `story_beat` use a text slug PKs and are
-// excluded from snapshot restore (their canon_revisions are not recorded).
+// excluded from snapshot restore (their planning.canon_revisions are not recorded).
 const SNAPSHOT_TABLE_BY_TYPE: Record<string, string | undefined> = {
   character: 'characters',
   dialogue: 'dialogue_trees',
@@ -101,7 +101,7 @@ async function nextRevisionNumber(
 ): Promise<number> {
   const res = await exec(
     `SELECT COALESCE(MAX(revision_number), 0) + 1 AS next
-       FROM canon_revisions
+       FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = $2::uuid`,
     [entityType, entityId],
   );
@@ -114,7 +114,7 @@ async function nextRevisionNumber(
  */
 export async function createPatch(input: PatchCreate, userId?: string): Promise<string> {
   const result = await queryOLTP<{ id: string }>(
-    `INSERT INTO patches (plan_id, title, description, patch_json, status, created_by)
+    `INSERT INTO planning.patches (plan_id, title, description, patch_json, status, created_by)
      VALUES ($1, $2, $3, $4::jsonb, 'proposed', $5)
      RETURNING id`,
     [
@@ -131,13 +131,13 @@ export async function createPatch(input: PatchCreate, userId?: string): Promise<
 }
 /**
  * Apply a proposed patch: transitions it to `applied`, records a
- * `canon_revisions` row for each op in the patch_json (the post state is
+ * `planning.canon_revisions` row for each op in the patch_json (the post state is
  * captured from the DB at apply time), and stamps applied_by/at.
  */
 export async function applyPatch(patchId: string, userId?: string): Promise<void> {
   await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
-    const load = await exec('SELECT id, status, patch_json FROM patches WHERE id = $1 FOR UPDATE', [patchId]);
+    const load = await exec('SELECT id, status, patch_json FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
     if (load.rows.length === 0) throw new PatchNotFoundError(patchId);
     if (load.rows[0].status !== 'proposed') {
       throw new PatchStatusError(`Patch must be 'proposed' to apply. Current: ${load.rows[0].status}`);
@@ -154,7 +154,7 @@ export async function applyPatch(patchId: string, userId?: string): Promise<void
       if (snapshot === undefined) continue;
       const rev = await nextRevisionNumber(op.entityType, op.entityId, exec);
       await exec(
-        `INSERT INTO canon_revisions
+        `INSERT INTO planning.canon_revisions
            (entity_type, entity_id, revision_number, content_snapshot, applied_patch_id, created_by)
          VALUES ($1, $2::uuid, $3, $4::jsonb, $5, $6)`,
         [op.entityType, op.entityId, rev, JSON.stringify(snapshot), patchId, userId || null],
@@ -162,7 +162,7 @@ export async function applyPatch(patchId: string, userId?: string): Promise<void
     }
 
     await exec(
-      `UPDATE patches SET status = 'applied', applied_by = $1, applied_at = NOW(), updated_at = NOW()
+      `UPDATE planning.patches SET status = 'applied', applied_by = $1, applied_at = NOW(), updated_at = NOW()
        WHERE id = $2`,
       [userId || null, patchId],
     );
@@ -178,16 +178,16 @@ export async function applyPatch(patchId: string, userId?: string): Promise<void
 export async function rejectPatch(patchId: string, conflictReason: string, userId?: string): Promise<void> {
   await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
-    const load = await exec('SELECT status FROM patches WHERE id = $1 FOR UPDATE', [patchId]);
+    const load = await exec('SELECT status FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
     if (load.rows.length === 0) throw new PatchNotFoundError(patchId);
     // Only a `proposed` patch may be rejected. Rejecting an `applied` patch
-    // would strand its canon_revisions in an unreachable state (rollback only
+    // would strand its planning.canon_revisions in an unreachable state (rollback only
     // accepts `applied`), so restrict the transition here.
     if (load.rows[0].status !== 'proposed') {
       throw new PatchStatusError(`Only proposed patches can be rejected. Current: ${load.rows[0].status}`);
     }
     await exec(
-      `UPDATE patches
+      `UPDATE planning.patches
           SET status = 'rejected', conflict_reason = $1, rejected_at = NOW(), updated_at = NOW()
         WHERE id = $2`,
       [conflictReason || null, patchId],
@@ -204,7 +204,7 @@ export async function rejectPatch(patchId: string, conflictReason: string, userI
 export async function rollbackPatch(patchId: string, userId?: string): Promise<RollbackResult> {
   const { planId, restored } = await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
-    const load = await exec('SELECT id, status, plan_id FROM patches WHERE id = $1 FOR UPDATE', [patchId]);
+    const load = await exec('SELECT id, status, plan_id FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
     if (load.rows.length === 0) throw new PatchNotFoundError(patchId);
     if (load.rows[0].status !== 'applied') {
       throw new PatchStatusError(`Only applied patches can be rolled back. Current: ${load.rows[0].status}`);
@@ -213,7 +213,7 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
 
     const revisionsResult = await exec(
       `SELECT entity_type, entity_id, revision_number, content_snapshot
-         FROM canon_revisions
+         FROM planning.canon_revisions
         WHERE applied_patch_id = $1
         ORDER BY revision_number ASC`,
       [patchId],
@@ -233,7 +233,7 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
       // Find the prior snapshot (the state before this patch's revision) via lookup.
       const priorResult = await exec(
         `SELECT content_snapshot, revision_number
-           FROM canon_revisions
+           FROM planning.canon_revisions
           WHERE entity_type = $1 AND entity_id = $2::uuid
             AND revision_number < $3
           ORDER BY revision_number DESC
@@ -295,7 +295,7 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
     }
 
     await exec(
-      `UPDATE patches SET status = 'rolled_back', updated_at = NOW() WHERE id = $1`,
+      `UPDATE planning.patches SET status = 'rolled_back', updated_at = NOW() WHERE id = $1`,
       [patchId],
     );
 
@@ -310,7 +310,7 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
 }
 /**
  * Record canon changes produced by a successful `migrateContent`. Creates a
- * `patches` row (status `applied`) plus one `canon_revisions` row per
+ * `patches` row (status `applied`) plus one `planning.canon_revisions` row per
  * affected entity. Best-effort: a snapshot-ability failure for one entity
  * must not fail the whole migration.
  */
@@ -321,7 +321,7 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
   await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
     await exec(
-      `INSERT INTO patches
+      `INSERT INTO planning.patches
          (id, plan_id, title, description, patch_json, status, applied_by, applied_at, created_by)
        VALUES ($1, $2, $3, $4, $5::jsonb, 'applied', $6, NOW(), $7)`,
       [
@@ -360,7 +360,7 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
 
         const rev = await nextRevisionNumber(m.contentType, entityId, exec);
         await exec(
-          `INSERT INTO canon_revisions
+          `INSERT INTO planning.canon_revisions
              (entity_type, entity_id, revision_number, content_snapshot, applied_patch_id, plan_id, created_by)
            VALUES ($1, $2::uuid, $3, $4::jsonb, $5, $6, $7)`,
           [m.contentType, entityId, rev, JSON.stringify(after.snapshot), patchId, input.planId || null, input.userId || null],
@@ -371,7 +371,7 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
     // Persist the collected ops onto the patch row (we were inside a txn and
     // needed a stable id first).
     await exec(
-      `UPDATE patches SET patch_json = $1::jsonb, updated_at = NOW() WHERE id = $2`,
+      `UPDATE planning.patches SET patch_json = $1::jsonb, updated_at = NOW() WHERE id = $2`,
       [JSON.stringify({ ops }), patchId],
     );
   });
@@ -384,7 +384,7 @@ export async function getPatch(patchId: string): Promise<Patch> {
   const result = await queryOLTP<Record<string, any>>(
     `SELECT id, plan_id, title, description, patch_json, status, conflict_reason,
             applied_by, applied_at, rejected_at, created_by, created_at, updated_at
-       FROM patches WHERE id = $1`,
+       FROM planning.patches WHERE id = $1`,
     [patchId],
   );
   if (result.rows.length === 0) throw new PatchNotFoundError(patchId);
@@ -410,7 +410,7 @@ export async function listPatchesForPlan(planId: string): Promise<Patch[]> {
   const result = await queryOLTP<Record<string, any>>(
     `SELECT id, plan_id, title, description, patch_json, status, conflict_reason,
             applied_by, applied_at, rejected_at, created_by, created_at, updated_at
-       FROM patches
+       FROM planning.patches
       WHERE plan_id = $1
       ORDER BY created_at DESC`,
     [planId],
@@ -438,7 +438,7 @@ export async function listRevisions(entityType: string, entityId: string): Promi
   const result = await queryOLTP<Record<string, any>>(
     `SELECT id, entity_type, entity_id, revision_number, content_snapshot,
             applied_patch_id, plan_id, created_by, created_at
-       FROM canon_revisions
+       FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = $2::uuid
       ORDER BY revision_number ASC`,
     [entityType, entityId],

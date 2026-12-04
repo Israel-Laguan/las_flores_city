@@ -47,7 +47,7 @@ describe('claims-lifecycle', () => {
         process.env.DATABASE_URL || 'postgresql://las_flores:las_flores_dev_password@localhost:5434/las_flores',
       connectionTimeoutMillis: 5000,
     });
-    // The admin_events CHECK is already widened by later migrations (087/088);
+    // The planning.admin_events CHECK is already widened by later migrations (087/088);
     // skip 067/068 — re-running them would narrow-then-validate against newer
     // event types and fail.
     await applyMigration('064_patch_versioning.sql');
@@ -89,7 +89,7 @@ describe('claims-lifecycle', () => {
         }
         if (PATCH_IDS.length) {
           await client.query(
-            `DELETE FROM patches WHERE id = ANY($1::uuid[])`,
+            `DELETE FROM planning.patches WHERE id = ANY($1::uuid[])`,
             [PATCH_IDS],
           );
         }
@@ -142,7 +142,7 @@ describe('claims-lifecycle', () => {
   test('rejectClaimsForPatch rejects a patch\u2019s claimed proposal', async () => {
     // Create a real patch row so the claims.patch_id FK is satisfied.
     const patchRes = await queryOLTP<{ id: string }>(
-      `INSERT INTO patches (title, status) VALUES ('claimable patch', 'proposed') RETURNING id`,
+      `INSERT INTO planning.patches (title, status) VALUES ('claimable patch', 'proposed') RETURNING id`,
       [],
     );
     const patchId = patchRes.rows[0].id;

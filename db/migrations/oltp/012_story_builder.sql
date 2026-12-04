@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS admin_events_created_idx ON planning.admin_events (cr
 
 CREATE TABLE IF NOT EXISTS planning.job_runs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  plan_id UUID NOT NULL REFERENCES planning.plans (plan_id) ON DELETE CASCADE,
+  plan_id UUID NOT NULL REFERENCES planning.plans (id) ON DELETE CASCADE,
   job_type TEXT NOT NULL CHECK (job_type IN ('solidify', 'plan_fill', 'asset_generation')),
   status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'resumable', 'succeeded', 'failed')),
   attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt >= 1),
@@ -43,7 +43,7 @@ CREATE INDEX IF NOT EXISTS job_runs_next_retry_idx ON planning.job_runs (next_re
 
 CREATE TABLE IF NOT EXISTS planning.patches (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  plan_id UUID REFERENCES planning.plans (plan_id) ON DELETE SET NULL,
+  plan_id UUID REFERENCES planning.plans (id) ON DELETE SET NULL,
   title TEXT NOT NULL,
   description TEXT,
   patch_json JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS planning.canon_revisions (
   revision_number INTEGER NOT NULL,
   content_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
   applied_patch_id UUID REFERENCES planning.patches (id) ON DELETE SET NULL,
-  plan_id UUID REFERENCES planning.plans (plan_id) ON DELETE SET NULL,
+  plan_id UUID REFERENCES planning.plans (id) ON DELETE SET NULL,
   created_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (entity_type, entity_id, revision_number)
@@ -77,7 +77,7 @@ CREATE INDEX IF NOT EXISTS canon_revisions_patch_idx ON planning.canon_revisions
 
 CREATE TABLE IF NOT EXISTS planning.conflict_reports (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  plan_id UUID REFERENCES planning.plans (plan_id) ON DELETE CASCADE,
+  plan_id UUID REFERENCES planning.plans (id) ON DELETE CASCADE,
   patch_id UUID REFERENCES planning.patches (id) ON DELETE SET NULL,
   checked_scope JSONB NOT NULL DEFAULT '[]'::jsonb,
   findings JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS planning.critique_annotations (
   ai_model TEXT NOT NULL,
   input_hash TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'addressed', 'dismissed')),
-  plan_id UUID NOT NULL REFERENCES planning.plans (plan_id) ON DELETE CASCADE,
+  plan_id UUID NOT NULL REFERENCES planning.plans (id) ON DELETE CASCADE,
   item_ids TEXT[] NOT NULL DEFAULT '{}',
   is_marker BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

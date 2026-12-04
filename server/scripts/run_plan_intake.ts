@@ -43,7 +43,7 @@ async function main(): Promise<void> {
       updated_at: string;
     }>(
       `SELECT id, status, created_by, updated_at
-       FROM content_plans WHERE id = $1`,
+       FROM planning.plans WHERE id = $1`,
       [result.planId],
     );
     const plan = row.rows[0];

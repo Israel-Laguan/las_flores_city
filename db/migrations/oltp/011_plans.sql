@@ -1,9 +1,9 @@
 -- 011: planning.plans + planning.plan_deltas (SC-E9 P0c, step 1). Plan storage for the scene-shaped intake.
--- `plans` carries the columns the story-builder read from legacy content_plans (plan_json, feedback_log,
+-- `plans.id` matches legacy content_plans.id. `plans` carries the columns the story-builder read from legacy content_plans (plan_json, feedback_log,
 -- verification_report, parent_plan_id, graph_revision) so re-pointing it is a table-name change, not a rewrite.
 -- created_by is an opaque UUID (no FK): admin users live in the legacy database, not in identity.*.
 CREATE TABLE IF NOT EXISTS planning.plans (
-  plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT,
   description TEXT NOT NULL,
   plan_json JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS planning.plans (
   )),
   feedback_log JSONB NOT NULL DEFAULT '[]'::jsonb,
   verification_report JSONB,
-  parent_plan_id UUID REFERENCES planning.plans (plan_id) ON DELETE SET NULL,
+  parent_plan_id UUID REFERENCES planning.plans (id) ON DELETE SET NULL,
   -- Monotonic amendment counter; touch-only updates (status, verification_report) never bump it.
   graph_revision INTEGER NOT NULL DEFAULT 0,
   created_by UUID,
@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS plans_parent_idx ON planning.plans (parent_plan_id);
 
 -- One row per PlanDelta (api/contracts plan-delta.ts); (plan_id, position) is the dependency order.
 CREATE TABLE IF NOT EXISTS planning.plan_deltas (
-  plan_id UUID NOT NULL REFERENCES planning.plans (plan_id) ON DELETE CASCADE,
+  plan_id UUID NOT NULL REFERENCES planning.plans (id) ON DELETE CASCADE,
   position INTEGER NOT NULL CHECK (position >= 0),
   entity_type TEXT NOT NULL CHECK (entity_type IN (
     'scene_def', 'scene_overlay', 'dialogue', 'flag', 'character', 'location', 'personality_pool',

@@ -30,7 +30,7 @@ async function main(): Promise<void> {
 
   try {
     const planRow = await infra.queryOLTP<{ id: string; status: string }>(
-      `SELECT id, status FROM content_plans WHERE id = $1`,
+      `SELECT id, status FROM planning.plans WHERE id = $1`,
       [options.planId],
     );
     if (planRow.rows.length === 0) {

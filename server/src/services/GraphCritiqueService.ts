@@ -2,7 +2,7 @@
 // GraphCritiqueService — `:Conflict` / `:Suggestion` nodes + `:FLAGGED_IN` edge
 //
 // M27-b lifts the M26 AI-critique annotations (durable Postgres rows in
-// `critique_annotations`) into the Neo4j authoring graph. This service is the
+// `planning.critique_annotations`) into the Neo4j authoring graph. This service is the
 // graph write/read authority:
 //   - writeAnnotations() → `(:Conflict|:Suggestion)` nodes with provenance
 //     (`ai_model`, `input_hash`, `status`, ...) linked `-[:FLAGGED_IN]-> (:Content)`

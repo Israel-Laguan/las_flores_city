@@ -10,7 +10,7 @@
 //   4. If (aiModel, inputHash) already has non-dismissed annotations → return cached.
 //   5. Otherwise, call LLM → parse → persist → return new annotations.
 //
-// M26 persists to Postgres (`critique_annotations`). M27-b will swap the
+// M26 persists to Postgres (`planning.critique_annotations`). M27-b will swap the
 // `NeighborhoodProvider` and also write graph nodes.
 //
 // Live overrides: authors can set annotation status to 'dismissed' (false-positive)
@@ -105,7 +105,7 @@ export class AICritiqueService {
     } else {
       // 1. Load plan from DB
       const planResult = await queryOLTP<{ plan_json: any; description: string }>(
-        'SELECT plan_json, description FROM content_plans WHERE id = $1',
+        'SELECT plan_json, description FROM planning.plans WHERE id = $1',
         [planId],
       );
       if (planResult.rows.length === 0) {
@@ -198,7 +198,7 @@ export class AICritiqueService {
     const result = await queryOLTP<Record<string, unknown>>(
       `SELECT id, type, severity, description, evidence, related_entities,
                scope, ai_model, input_hash, status, plan_id, item_ids, created_at
-          FROM critique_annotations
+          FROM planning.critique_annotations
          WHERE plan_id = $1 AND status <> 'dismissed' AND is_marker = FALSE
          ORDER BY created_at DESC`,
       [planId],
@@ -232,7 +232,7 @@ export class AICritiqueService {
     const result = await queryOLTP<Record<string, unknown>>(
       `SELECT id, type, severity, description, evidence, related_entities,
               scope, ai_model, input_hash, status, plan_id, item_ids, created_at
-         FROM critique_annotations
+         FROM planning.critique_annotations
         WHERE id = $1`,
       [annotationId],
     );
@@ -267,7 +267,7 @@ export class AICritiqueService {
    */
   async setAnnotationStatus(annotationId: string, status: 'open' | 'addressed' | 'dismissed'): Promise<void> {
     const result = await queryOLTP(
-      `UPDATE critique_annotations SET status = $1 WHERE id = $2`,
+      `UPDATE planning.critique_annotations SET status = $1 WHERE id = $2`,
       [status, annotationId],
     );
     if (result.rowCount === 0) {
@@ -293,7 +293,7 @@ export class AICritiqueService {
     const result = await queryOLTP<Record<string, unknown>>(
       `SELECT id, type, severity, description, evidence, related_entities,
               scope, ai_model, input_hash, status, plan_id, item_ids, created_at
-         FROM critique_annotations
+         FROM planning.critique_annotations
         WHERE status = 'open'
           AND is_marker = FALSE
         ORDER BY created_at DESC`,
@@ -306,7 +306,7 @@ export class AICritiqueService {
    */
   async clearAnnotations(planId: string): Promise<void> {
     await queryOLTP(
-      `DELETE FROM critique_annotations WHERE plan_id = $1`,
+      `DELETE FROM planning.critique_annotations WHERE plan_id = $1`,
       [planId],
     );
     // M27-b: also detach-delete the plan's graph annotation nodes (best-effort).
@@ -381,7 +381,7 @@ export class AICritiqueService {
     const result = await queryOLTP<Record<string, unknown>>(
       `SELECT id, type, severity, description, evidence, related_entities,
                scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker
-          FROM critique_annotations
+          FROM planning.critique_annotations
          WHERE plan_id = $1
            AND scope = $2
            AND input_hash = $3
@@ -423,7 +423,7 @@ export class AICritiqueService {
     let reconciled = false;
     try {
       const result = await queryOLTP<{ id: unknown; status: unknown }>(
-        `SELECT id, status FROM critique_annotations WHERE id = ANY($1)`,
+        `SELECT id, status FROM planning.critique_annotations WHERE id = ANY($1)`,
         [ids],
       );
       rows = result.rows;
@@ -451,7 +451,7 @@ export class AICritiqueService {
   }
 
   /**
-   * Persist annotation rows to the critique_annotations table.
+   * Persist annotation rows to the planning.critique_annotations table.
    *
    * All real annotations (plus an optional cache marker for a clean plan) are
    * written inside one transaction so the batch commits or rolls back
@@ -474,13 +474,13 @@ export class AICritiqueService {
       // cleanly replaces the old one. Dismissed/addressed annotations are
       // preserved — they represent author actions that survive re-analysis.
       await client.query(
-        `DELETE FROM critique_annotations WHERE plan_id = $1 AND scope = $2 AND status = 'open'`,
+        `DELETE FROM planning.critique_annotations WHERE plan_id = $1 AND scope = $2 AND status = 'open'`,
         [meta.planId, meta.scope],
       );
 
       for (const annotation of annotations) {
         await client.query(
-          `INSERT INTO critique_annotations
+          `INSERT INTO planning.critique_annotations
               (id, type, severity, description, evidence, related_entities,
                scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, FALSE)`,
@@ -506,7 +506,7 @@ export class AICritiqueService {
 
       if (annotations.length === 0) {
         await client.query(
-          `INSERT INTO critique_annotations
+          `INSERT INTO planning.critique_annotations
               (id, type, severity, description, evidence, related_entities,
                scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE)`,

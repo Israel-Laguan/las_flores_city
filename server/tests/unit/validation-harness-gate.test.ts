@@ -61,7 +61,7 @@ jest.mock('@las-flores/infra', () => {
   };
   return {
     queryOLTP: jest.fn(async (text: string) => {
-      if (text === 'SELECT status FROM content_plans WHERE id = $1') {
+      if (text === 'SELECT status FROM planning.plans WHERE id = $1') {
         // M32 pre-status guard (outside the OLTP transaction).
         return { rows: [{ status: 'proposed' }] };
       }
@@ -184,7 +184,7 @@ describe('approveAndSolidifyPlan — validation harness gate (M20)', () => {
 
     // The gate must have written status='failed' via an UPDATE.
     const failedUpdate = mockQueryOLTP.mock.calls.find(
-      ([text]) => typeof text === 'string' && text.includes('UPDATE content_plans SET status = $1') && text.includes('verification_report'),
+      ([text]) => typeof text === 'string' && text.includes('UPDATE planning.plans SET status = $1') && text.includes('verification_report'),
     );
     expect(failedUpdate).toBeDefined();
     const [, params] = failedUpdate as [string, any[]];
