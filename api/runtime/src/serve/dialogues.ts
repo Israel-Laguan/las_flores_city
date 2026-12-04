@@ -5,6 +5,7 @@ import { isUuid } from '@las-flores/api-contracts';
 import {
   DialogueChoiceError,
   applyDialogueChoice,
+  type ApplyDialogueChoiceInput,
   getAvailableChoices,
   type DialogueEffectPorts,
 } from '../resolve/dialogue.js';
@@ -85,6 +86,7 @@ export const createDialogueChoiceHandler = (deps: {
   ports: DialogueEffectPorts;
   runInTransaction?: <T>(fn: (txPorts: DialogueEffectPorts) => Promise<T>) => Promise<T>;
   telemetry?: RuntimeTelemetry;
+  tierOf?: ApplyDialogueChoiceInput['tierOf'];
 }) =>
   async (req: HandlerRequest): Promise<HandlerResponse> => {
     const start = performance.now();
@@ -109,6 +111,7 @@ export const createDialogueChoiceHandler = (deps: {
           revisionId,
           choiceId,
           currentNodeId,
+          tierOf: deps.tierOf,
         });
       const result = deps.runInTransaction ? await deps.runInTransaction(exec) : await exec(deps.ports);
       (deps.telemetry ?? noopTelemetry).record({

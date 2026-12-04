@@ -34,12 +34,14 @@ export type AddRoleSlotOp = { op: 'add_role_slot'; slot: RoleSlot };
 export type AddSlotLinesOp = { op: 'add_slot_lines'; lines: SlotLine[] };
 /** Assigns `cast` on an existing slot (`null` = reopen it). */
 export type CastSlotOp = { op: 'cast_slot'; slot_id: string; cast: string | null };
+/** Sets `activity_slug` on an existing slot (`null` = back to idle). SC-802. */
+export type SetSlotActivityOp = { op: 'set_slot_activity'; slot_id: string; activity_slug: string | null };
 /** `null` = explicitly clear back to "inherit the district default". */
 export type SetWeatherOp = { op: 'set_weather'; weather: WeatherTag | null };
 /** `null` = explicitly clear back to "any time". */
 export type SetTimeOp = { op: 'set_time'; time: SceneTime | null };
 
-export type SceneOverlayOp = AddDialogueRefsOp | AddItemsOp | AddRoleSlotOp | AddSlotLinesOp | CastSlotOp | SetWeatherOp | SetTimeOp;
+export type SceneOverlayOp = AddDialogueRefsOp | AddItemsOp | AddRoleSlotOp | AddSlotLinesOp | CastSlotOp | SetSlotActivityOp | SetWeatherOp | SetTimeOp;
 
 export interface SceneOverlay {
   /** Identifier-valid authoring handle, unique across overlays. */
@@ -97,6 +99,8 @@ export function sceneOverlayOpToJSON(op: SceneOverlayOp): Record<string, unknown
       return { lines: op.lines.map(slotLineToJSON), op: op.op };
     case 'cast_slot':
       return { cast: op.cast ?? null, op: op.op, slot_id: op.slot_id };
+    case 'set_slot_activity':
+      return { activity_slug: op.activity_slug ?? null, op: op.op, slot_id: op.slot_id };
     case 'set_weather':
       return { op: op.op, weather: op.weather ?? null };
     case 'set_time':
@@ -130,12 +134,19 @@ function opFromJSON(raw: Record<string, any>): SceneOverlayOp {
     case 'add_role_slot':
       return {
         op: 'add_role_slot',
-        slot: { slot_id: raw.slot.slot_id, cast: raw.slot.cast, position: raw.slot.position },
+        slot: {
+          slot_id: raw.slot.slot_id,
+          cast: raw.slot.cast,
+          position: raw.slot.position,
+          ...(raw.slot.activity_slug === undefined ? {} : { activity_slug: raw.slot.activity_slug }),
+        },
       };
     case 'add_slot_lines':
       return { op: 'add_slot_lines', lines: raw.lines.map((l: Record<string, any>) => slotLineFromJSON(l)) };
     case 'cast_slot':
       return { op: 'cast_slot', slot_id: raw.slot_id, cast: raw.cast };
+    case 'set_slot_activity':
+      return { op: 'set_slot_activity', slot_id: raw.slot_id, activity_slug: raw.activity_slug };
     case 'set_weather':
       return { op: 'set_weather', weather: raw.weather };
     case 'set_time':

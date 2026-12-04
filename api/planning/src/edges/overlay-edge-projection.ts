@@ -15,6 +15,7 @@ import {
  * - `requires_flag` -> `flag` (from `availability`)
  * - `references_dialogue` -> `dialogue` (`add_dialogue_refs`)
  * - `references_item` -> `item` (`add_items`)
+ * - `uses_activity` -> `activity_def` (`set_slot_activity` with a non-null slug, or `add_role_slot` with `activity_slug`)
  * - `casts_character` -> `character` (`add_role_slot` / `cast_slot` with non-null `cast`)
  */
 export function projectSceneOverlayEdges(overlay: SceneOverlay): EntityEdgeRow[] {
@@ -73,14 +74,33 @@ export function projectSceneOverlayEdges(overlay: SceneOverlay): EntityEdgeRow[]
           attrs: {},
         });
       }
-    } else if (op.op === 'add_role_slot' && op.slot.cast !== null) {
-      push({
+    } else if (op.op === 'add_role_slot') {
+      if (op.slot.activity_slug !== undefined) {
+        push({
+          from_type: 'scene_overlay',
+          from_slug: overlay.slug,
+          edge_kind: 'uses_activity',
+          to_type: 'activity_def',
+          to_slug: op.slot.activity_slug,
+          attrs: { slot_id: op.slot.slot_id },
+        });
+      }
+      if (op.slot.cast !== null) push({
         from_type: 'scene_overlay',
         from_slug: overlay.slug,
         edge_kind: 'casts_character',
         to_type: 'character',
         to_slug: op.slot.cast,
         attrs: { slot_id: op.slot.slot_id },
+      });
+    } else if (op.op === 'set_slot_activity' && op.activity_slug !== null) {
+      push({
+        from_type: 'scene_overlay',
+        from_slug: overlay.slug,
+        edge_kind: 'uses_activity',
+        to_type: 'activity_def',
+        to_slug: op.activity_slug,
+        attrs: { slot_id: op.slot_id },
       });
     } else if (op.op === 'cast_slot' && op.cast !== null) {
       push({

@@ -4,12 +4,14 @@
 
 import {
   evaluate,
+  type ContentTier,
   type DialogueChoiceDef,
   type DialogueDef,
   type DialogueEffects,
   type DialogueNodeDef,
 } from '@las-flores/api-contracts';
 import type { WorldPorts } from '../effects/ports.js';
+import { applyRelationshipDeltas, type RelationshipDeltaResult } from '../effects/relationship-delta.js';
 import { advanceTime, type TickResult } from '../effects/tick.js';
 import type { DialogueProgressRepository, GameFlagRepository } from '../state/ports.js';
 
@@ -121,6 +123,8 @@ export interface ApplyDialogueChoiceInput {
   choiceId: string;
   /** Optional explicit node; defaults to persisted progress or `dialogue.start_node_id`. */
   currentNodeId?: string;
+  /** Required (with world ports) when the choice or destination node emits `relationship_delta`. */
+  tierOf?: (characterSlug: string) => ContentTier | undefined;
 }
 
 export interface ApplyDialogueChoiceResult {
@@ -133,18 +137,25 @@ export interface ApplyDialogueChoiceResult {
   statSet: Record<string, number>;
   storyBeat?: string;
   tickResult?: TickResult;
+  relationshipDelta?: RelationshipDeltaResult;
 }
 
 function collectEffects(
   list: Array<DialogueEffects | undefined>,
-): { flagsToSet: string[]; stateSet: Record<string, string>; statSet: Record<string, number>; storyBeat?: string } {
+): { flagsToSet: string[]; stateSet: Record<string, string>; statSet: Record<string, number>; storyBeat?: string; relDelta: NonNullable<DialogueEffects['relationship_delta']> } {
   const flagsToSet: string[] = [];
   const stateSet: Record<string, string> = {};
   const statSet: Record<string, number> = {};
   let storyBeat: string | undefined;
+  // Null prototype: slugs are content-controlled, so `__proto__` must be an ordinary key.
+  const relDelta: NonNullable<DialogueEffects['relationship_delta']> = Object.create(null);
 
   for (const eff of list) {
     if (!eff) continue;
+    for (const [slug, axes] of Object.entries(eff.relationship_delta ?? {})) {
+      const acc: Record<string, number> = (relDelta[slug] ??= Object.create(null));
+      for (const [axis, v] of Object.entries(axes)) acc[axis] = (acc[axis] ?? 0) + (v ?? 0);
+    }
     if (eff.flag_set) {
       for (const [k, v] of Object.entries(eff.flag_set)) {
         if (v === true) flagsToSet.push(k);
@@ -159,7 +170,7 @@ function collectEffects(
     if (eff.story_beat !== undefined) storyBeat = eff.story_beat;
   }
 
-  return { flagsToSet: [...new Set(flagsToSet)], stateSet, statSet, storyBeat };
+  return { flagsToSet: [...new Set(flagsToSet)], stateSet, statSet, storyBeat, relDelta };
 }
 
 /**
@@ -186,7 +197,7 @@ export async function applyDialogueChoice(
   }
 
   const { choice, nextNode } = validateDialogueChoice(dialogue, previousNodeId, choiceId, trueFlags);
-  const { flagsToSet, stateSet, statSet, storyBeat } = collectEffects([choice.effects, nextNode.effects]);
+  const { flagsToSet, stateSet, statSet, storyBeat, relDelta } = collectEffects([choice.effects, nextNode.effects]);
   const postChoiceFlags = new Set(trueFlags);
   for (const f of flagsToSet) postChoiceFlags.add(f);
 
@@ -205,6 +216,14 @@ export async function applyDialogueChoice(
     );
   }
 
+  const hasRelDelta = Object.keys(relDelta).length > 0;
+  if (hasRelDelta && (!ports.world || !input.tierOf)) {
+    throw new DialogueChoiceError(
+      'world_ports_required',
+      `choice '${choice.id}' emits relationship_delta but world ports or a tier resolver were not provided`,
+    );
+  }
+
   const appliedFlags: string[] = [];
   for (const flagSlug of flagsToSet) {
     const res = await ports.flags.setFlag(playerId, gameId, flagSlug);
@@ -215,6 +234,11 @@ export async function applyDialogueChoice(
   if (timeCost > 0 && ports.world) {
     tickResult = await advanceTime(ports.world, gameId, timeCost);
   }
+
+  const relationshipDelta =
+    hasRelDelta && ports.world && input.tierOf
+      ? await applyRelationshipDeltas(ports.world.relationships, gameId, relDelta, input.tierOf)
+      : undefined;
 
   const mergedState: Record<string, string> = {
     ...(sameRevision ? existingProgress.state : {}),
@@ -247,5 +271,6 @@ export async function applyDialogueChoice(
     statSet,
     ...(storyBeat !== undefined ? { storyBeat } : {}),
     ...(tickResult !== undefined ? { tickResult } : {}),
+    ...(relationshipDelta !== undefined ? { relationshipDelta } : {}),
   };
 }

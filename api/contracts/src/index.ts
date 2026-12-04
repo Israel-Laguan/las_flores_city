@@ -467,3 +467,21 @@ export {
   isKnownEntityType,
   isValidEntityEdgeRow,
 } from './edges/entity-edge.js';
+
+// Activity, look/asset model, mob pools (SC-E8)
+export type { ActivityDef, ActivityIssueCode, ActivityVerb } from './activity/activity-def.js';
+export { ACTIVITY_ISSUE_CODES, ACTIVITY_VERBS, validateActivityCatalog, validateActivityDef } from './activity/activity-def.js';
+export type { ContentTier, Look, LookIssueCode, LookOwnerKind, LookVariant } from './asset/look.js';
+export {
+  BASE_LOOK,
+  BASE_VARIANT,
+  CONTENT_TIERS,
+  LOOK_ISSUE_CODES,
+  LOOK_OWNER_KINDS,
+  lookVariantKey,
+  validateLook,
+} from './asset/look.js';
+export type { MobPool, MobPoolIssueCode } from './asset/mob-pool.js';
+export { MOB_POOL_ISSUE_CODES, validateMobPool } from './asset/mob-pool.js';
+export type { FallbackResolution, FallbackStep, LookRequest } from './asset/fallback.js';
+export { fallbackChain, resolveLookVariant } from './asset/fallback.js';

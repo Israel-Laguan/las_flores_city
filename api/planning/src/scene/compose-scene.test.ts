@@ -248,3 +248,16 @@ describe('add_slot_lines in compile (SC-307)', () => {
     expect(issues).toEqual([]);
   });
 });
+
+describe('composeScene set_slot_activity (SC-802)', () => {
+  test('targeting a slot no base/earlier layer defines → SCENE_SLOT_MISSING at the op path', () => {
+    const o = createSceneOverlay({
+      slug: 'late',
+      base_scene_slug: 'vq_airport_gate',
+      ops: [{ op: 'set_slot_activity', slot_id: 'ghost', activity_slug: 'wait' }],
+    });
+    const res = composeScene(base(), [o]);
+    expect(JSON.stringify(res)).toContain('SCENE_SLOT_MISSING');
+    expect(JSON.stringify(res)).toContain('late.ops[0]');
+  });
+});

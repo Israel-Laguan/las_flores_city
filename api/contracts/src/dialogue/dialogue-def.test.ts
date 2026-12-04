@@ -118,3 +118,27 @@ describe('DialogueDef contract (SC-407)', () => {
     expect(parsed.nodes['__proto__'].text).toBe('Safe');
   });
 });
+
+describe('effects.relationship_delta (SC-811)', () => {
+  const withDelta = (delta: unknown) => {
+    const def = baseDialogue();
+    (def.nodes.n2 as { effects: unknown }).effects = { relationship_delta: delta };
+    return validateDialogueDef(def);
+  };
+  test('accepts known axes and round-trips canonically', () => {
+    const def = baseDialogue();
+    def.nodes.n2.effects = { relationship_delta: { camila: { trust: 5, tension: -2 } } };
+    expect(validateDialogueDef(def).valid).toBe(true);
+    expect(dialogueDefFromJSON(dialogueDefToJSON(def))).toEqual(def);
+    def.nodes.n2.effects = { relationship_delta: { camila: { trust: 5, tension: -2 } } };
+    expect(JSON.stringify(dialogueDefToJSON(def))).toContain('"relationship_delta":{"camila":{"tension":-2,"trust":5}}');
+  });
+  test.each([
+    ['DIALOGUE_FIELD_UNKNOWN', { camila: { luck: 1 } }],
+    ['DIALOGUE_FIELD_TYPE', { camila: { trust: 0.5 } }],
+    ['DIALOGUE_FIELD_TYPE', { camila: { trust: 'lots' } }],
+    ['DIALOGUE_FIELD_TYPE', { camila: { familiarity: 500 } }],
+    ['DIALOGUE_SLUG_INVALID', { 'bad slug': { trust: 1 } }],
+    ['DIALOGUE_FIELD_TYPE', 'camila'],
+  ])('%s %j', (code, delta) => expect(withDelta(delta).issues.map((i) => i.code)).toContain(code));
+});

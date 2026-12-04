@@ -74,6 +74,20 @@ describe('detectConflicts (SC-304)', () => {
     ]);
   });
 
+  test('set_slot_activity to different activities at equal priority → SCENE_SLOT_ACTIVITY_CONFLICT (SC-802)', () => {
+    const a = ov('a', 3, { ops: [{ op: 'set_slot_activity', slot_id: 'bystander', activity_slug: 'wait' }] });
+    const b = ov('b', 3, { ops: [{ op: 'set_slot_activity', slot_id: 'bystander', activity_slug: 'work' }] });
+    expect(detectConflicts([a, b])).toEqual([
+      expect.objectContaining({ code: 'SCENE_SLOT_ACTIVITY_CONFLICT', property: 'role_slots.bystander.activity', severity: 'error' }),
+    ]);
+  });
+
+  test('set_slot_activity: same activity or different priority is not a conflict', () => {
+    const op = (v: string) => [{ op: 'set_slot_activity' as const, slot_id: 'bystander', activity_slug: v }];
+    expect(detectConflicts([ov('a', 3, { ops: op('wait') }), ov('b', 3, { ops: op('wait') })])).toEqual([]);
+    expect(detectConflicts([ov('a', 3, { ops: op('wait') }), ov('b', 4, { ops: op('work') })])).toEqual([]);
+  });
+
   test('cast_slot to the SAME character is not a conflict', () => {
     const a = ov('a', 3, { ops: [{ op: 'cast_slot', slot_id: 'bystander', cast: 'marco' }] });
     const b = ov('b', 3, { ops: [{ op: 'cast_slot', slot_id: 'bystander', cast: 'marco' }] });

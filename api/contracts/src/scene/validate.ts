@@ -31,6 +31,7 @@
 // SCENE_SLOT_DUPLICATE            error     role_slots[i].slot_id         slot_id repeats an earlier slot
 // SCENE_SLOT_CAST_INVALID         error     role_slots[i].cast            not null | a valid character slug
 // SCENE_SLOT_POSITION_INVALID     error     role_slots[i].position        not left | center | right
+// SCENE_SLOT_ACTIVITY_INVALID     error     role_slots[i].activity_slug   present but not a valid slug
 // SCENE_SLOT_LINE_INVALID         error     slot_lines[i](.<key>)         shape problem in a slot line (unknown key,
 //                                                                         bad slug, empty text, bad `when`)
 // SCENE_SLOT_LINE_SLOT_UNKNOWN    error     slot_lines[i].slot_id         names a slot that is not in role_slots
@@ -72,6 +73,7 @@ export const SCENE_ISSUE_CODES = {
   SCENE_SLOT_DUPLICATE: 'SCENE_SLOT_DUPLICATE',
   SCENE_SLOT_CAST_INVALID: 'SCENE_SLOT_CAST_INVALID',
   SCENE_SLOT_POSITION_INVALID: 'SCENE_SLOT_POSITION_INVALID',
+  SCENE_SLOT_ACTIVITY_INVALID: 'SCENE_SLOT_ACTIVITY_INVALID',
   SCENE_SLOT_LINE_INVALID: 'SCENE_SLOT_LINE_INVALID',
   SCENE_SLOT_LINE_SLOT_UNKNOWN: 'SCENE_SLOT_LINE_SLOT_UNKNOWN',
   SCENE_SLOT_LINE_DUPLICATE: 'SCENE_SLOT_LINE_DUPLICATE',
@@ -199,6 +201,11 @@ function checkRoleSlots(sink: IssueSink, obj: Record<string, unknown>): void {
     const castPath = issuePath('role_slots', i, 'cast');
     if (sink.require(entry, 'cast', castPath) && entry.cast !== null && !isValidSlug(entry.cast)) {
       sink.add('SCENE_SLOT_CAST_INVALID', castPath, `'${castPath}' must be null or a valid character slug`);
+    }
+
+    const actPath = issuePath('role_slots', i, 'activity_slug');
+    if (entry.activity_slug !== undefined && !isValidSlug(entry.activity_slug)) {
+      sink.add('SCENE_SLOT_ACTIVITY_INVALID', actPath, `'${actPath}' must be a valid activity slug`);
     }
 
     const posPath = issuePath('role_slots', i, 'position');

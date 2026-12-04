@@ -30,6 +30,7 @@
 // SCENE_OVERLAY_SLOT_ID_INVALID           error     ops[i](.slot).slot_id   not an identifier-valid slug
 // SCENE_OVERLAY_SLOT_CAST_INVALID         error     ops[i](.slot).cast      not null | a valid character slug
 // SCENE_OVERLAY_SLOT_POSITION_INVALID     error     ops[i].slot.position    not left | center | right
+// SCENE_OVERLAY_SLOT_ACTIVITY_INVALID     error     ops[i].slot.activity_slug | ops[i].activity_slug   not null/valid slug
 // SCENE_OVERLAY_SLOT_LINE_INVALID         error     ops[i].lines[j](.<key>) shape problem in a slot line
 // SCENE_OVERLAY_WEATHER_INVALID           error     ops[i].weather          not null | a WeatherTag
 // SCENE_OVERLAY_TIME_INVALID              error     ops[i].time             not null | a SceneTime
@@ -69,6 +70,7 @@ export const SCENE_OVERLAY_ISSUE_CODES = {
   SCENE_OVERLAY_SLOT_ID_INVALID: 'SCENE_OVERLAY_SLOT_ID_INVALID',
   SCENE_OVERLAY_SLOT_CAST_INVALID: 'SCENE_OVERLAY_SLOT_CAST_INVALID',
   SCENE_OVERLAY_SLOT_POSITION_INVALID: 'SCENE_OVERLAY_SLOT_POSITION_INVALID',
+  SCENE_OVERLAY_SLOT_ACTIVITY_INVALID: 'SCENE_OVERLAY_SLOT_ACTIVITY_INVALID',
   SCENE_OVERLAY_SLOT_LINE_INVALID: 'SCENE_OVERLAY_SLOT_LINE_INVALID',
   SCENE_OVERLAY_WEATHER_INVALID: 'SCENE_OVERLAY_WEATHER_INVALID',
   SCENE_OVERLAY_TIME_INVALID: 'SCENE_OVERLAY_TIME_INVALID',
@@ -197,6 +199,9 @@ function checkOpBody(sink: Sink, op: Record<string, unknown>, name: keyof typeof
       sink.checkKeys(slot, ROLE_SLOT_JSON_KEYS, (k) => `${path}.${k}`);
       const id = checkSlotId(sink, slot, `${path}.slot_id`);
       checkCast(sink, slot, `${path}.cast`);
+      if (slot.activity_slug !== undefined && !isValidSlug(slot.activity_slug)) {
+        sink.add('SCENE_OVERLAY_SLOT_ACTIVITY_INVALID', `${path}.activity_slug`, 'must be a valid activity slug');
+      }
       if (sink.require(slot, 'position', `${path}.position`) && !isSlotPosition(slot.position)) {
         sink.add('SCENE_OVERLAY_SLOT_POSITION_INVALID', `${path}.position`, `must be one of: ${SLOT_POSITIONS.join(', ')}`);
       }
@@ -221,6 +226,14 @@ function checkOpBody(sink: Sink, op: Record<string, unknown>, name: keyof typeof
       const id = checkSlotId(sink, op, `${at}.slot_id`);
       checkCast(sink, op, `${at}.cast`);
       return id === undefined ? undefined : `cast_slot:${id}`;
+    }
+    case 'set_slot_activity': {
+      const id = checkSlotId(sink, op, `${at}.slot_id`);
+      const ap = `${at}.activity_slug`;
+      if (sink.require(op, 'activity_slug', ap) && op.activity_slug !== null && !isValidSlug(op.activity_slug)) {
+        sink.add('SCENE_OVERLAY_SLOT_ACTIVITY_INVALID', ap, `'${ap}' must be null or a valid activity slug`);
+      }
+      return id === undefined ? undefined : `set_slot_activity:${id}`;
     }
     case 'set_weather':
       if (sink.require(op, 'weather', `${at}.weather`) && op.weather !== null && !isWeatherTag(op.weather)) {

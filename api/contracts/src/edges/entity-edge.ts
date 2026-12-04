@@ -12,6 +12,10 @@ export const ENTITY_TYPES = [
   'location',
   'item',
   'fact',
+  // SC-E8
+  'look',
+  'activity_def',
+  'mob_pool',
 ] as const;
 
 export type EntityType = (typeof ENTITY_TYPES)[number];
@@ -31,6 +35,10 @@ export const ENTITY_EDGE_KINDS = [
   'starts_at',
   'transitions_to',
   'speaks_in',
+  // SC-E8
+  'character_uses_pool',
+  'uses_activity',
+  'has_look',
 ] as const;
 
 export type EntityEdgeKind = (typeof ENTITY_EDGE_KINDS)[number];

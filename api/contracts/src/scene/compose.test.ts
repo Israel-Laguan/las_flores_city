@@ -196,3 +196,47 @@ describe('add_slot_lines (SC-307)', () => {
     expect(scene.role_slots.find((s) => s.slot_id === 'valentina')?.cast).toBe('marco_reyes');
   });
 });
+
+describe('set_slot_activity (SC-802)', () => {
+  const run2 = (...layers: OverlayLayer[]) => applyOverlayOps(deepFreeze(toComposedScene(base())), deepFreeze(layers));
+  const lyr = (slug: string, op: SceneOverlayOp): OverlayLayer => ({ slug, availability: TRUE, ops: [op] } as unknown as OverlayLayer);
+
+  test('sets and clears activity on an existing slot with provenance', () => {
+    const set = run2(lyr('a', { op: 'set_slot_activity', slot_id: 'valentina', activity_slug: 'wait' }));
+    expect(set.scene.role_slots.find((s) => s.slot_id === 'valentina')?.activity_slug).toBe('wait');
+    expect(set.scene.provenance['role_slots.valentina.activity']).toBe('a');
+    const cleared = run2(
+      lyr('a', { op: 'set_slot_activity', slot_id: 'valentina', activity_slug: 'wait' }),
+      lyr('b', { op: 'set_slot_activity', slot_id: 'valentina', activity_slug: null }),
+    );
+    expect(cleared.scene.role_slots.find((s) => s.slot_id === 'valentina')).not.toHaveProperty('activity_slug');
+  });
+
+  test('missing slot is skipped with SCENE_SLOT_MISSING', () => {
+    const { issues } = run2(lyr('a', { op: 'set_slot_activity', slot_id: 'ghost', activity_slug: 'wait' }));
+    expect(issues).toEqual([expect.objectContaining({ code: 'SCENE_SLOT_MISSING' })]);
+  });
+});
+
+describe('activity provenance (SC-802)', () => {
+  test('base and added slots with an activity get role_slots.<id>.activity provenance; others stay unchanged', () => {
+    const def = createSceneDef({
+      id: 'c3000000-0000-4000-8000-0000000000bb',
+      slug: 'prov',
+      title: 'T',
+      description: 'D',
+      location: 'a1b2c3d4-e5f6-7890-abcd-ef1234567001',
+      role_slots: [
+        { slot_id: 'a', cast: null, position: 'left', activity_slug: 'wait' },
+        { slot_id: 'b', cast: null, position: 'right' },
+      ],
+    });
+    const c = toComposedScene(def);
+    expect(c.provenance['role_slots.a.activity']).toBe('base');
+    expect(c.provenance).not.toHaveProperty('role_slots.b.activity');
+    const added = applyOverlayOps(c, [
+      { slug: 'x', availability: TRUE, ops: [{ op: 'add_role_slot', slot: { slot_id: 'g', cast: null, position: 'center', activity_slug: 'work' } }] },
+    ] as unknown as OverlayLayer[]);
+    expect(added.scene.provenance['role_slots.g.activity']).toBe('x');
+  });
+});

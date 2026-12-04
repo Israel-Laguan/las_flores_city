@@ -138,3 +138,5 @@ export type { LatencySummary, RuntimeTelemetry, RuntimeTelemetryEvent } from './
 export { InMemoryTelemetrySink, noopTelemetry, summarizeLatencies } from './telemetry/metrics.js';
 export type { ServingBenchmarkOptions, ServingBenchmarkResult } from './benchmark/serving-benchmark.js';
 export { runServingBenchmark } from './benchmark/serving-benchmark.js';
+export { applyRelationshipDeltas } from './effects/relationship-delta.js';
+export type { RelationshipDeltaResult } from './effects/relationship-delta.js';

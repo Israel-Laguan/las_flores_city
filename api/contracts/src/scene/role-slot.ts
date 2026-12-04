@@ -29,10 +29,12 @@ export interface RoleSlot {
   /** Character slug, or `null` = open for overlay/runtime assignment. */
   cast: string | null;
   position: SlotPosition;
+  /** SC-802: optional activity catalog slug; omitted = idle. Presentation only. */
+  activity_slug?: string;
 }
 
 /** Every key of the serialized form, sorted (the only keys a slot may carry). */
-export const ROLE_SLOT_JSON_KEYS = ['cast', 'position', 'slot_id'] as const;
+export const ROLE_SLOT_JSON_KEYS = ['activity_slug', 'cast', 'position', 'slot_id'] as const;
 
 /** `slot_id`s that appear more than once, each once, sorted. */
 /**
@@ -58,5 +60,10 @@ export function findDuplicateSlotIds(slots: ReadonlyArray<RoleSlot>): string[] {
  * @returns JSON-compatible object
  */
 export function roleSlotToJSON(slot: RoleSlot): Record<string, unknown> {
-  return { cast: slot.cast ?? null, position: slot.position, slot_id: slot.slot_id };
+  return {
+    ...(slot.activity_slug === undefined ? {} : { activity_slug: slot.activity_slug }),
+    cast: slot.cast ?? null,
+    position: slot.position,
+    slot_id: slot.slot_id,
+  };
 }

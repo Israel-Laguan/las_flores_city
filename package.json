@@ -28,6 +28,7 @@
     "guard:writer": "node scripts/check-story-builder-writer-guard.mjs",
     "guard:writer:test": "node --test scripts/check-story-builder-writer-guard.test.mjs",
     "gate:edges": "node scripts/check-entity-edges-gate.mjs",
+    "gate:look": "node scripts/check-look-gate.mjs",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test:server && npm run test:client:e2e",
     "test:server": "npm run test --workspace=server",

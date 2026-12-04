@@ -75,6 +75,7 @@ const CASES: Case[] = [
   ],
   ['SCENE_SLOT_CAST_INVALID', 'role_slots[0].cast', 'error', mutate((o) => (o.role_slots[0].cast = 'no good'))],
   ['SCENE_SLOT_POSITION_INVALID', 'role_slots[0].position', 'error', mutate((o) => (o.role_slots[0].position = 'top'))],
+  ['SCENE_SLOT_ACTIVITY_INVALID', 'role_slots[0].activity_slug', 'error', mutate((o) => (o.role_slots[0].activity_slug = 'no good'))],
   ['SCENE_FIELD_MISSING', 'availability', 'error', mutate((o) => delete o.availability)],
   ['SCENE_AVAILABILITY_INVALID', 'availability', 'error', mutate((o) => (o.availability = { type: 'maybe' }))],
   [

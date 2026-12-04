@@ -6,6 +6,7 @@ import {
   validateFactDef,
   validateItemEvent,
   validatePlanDeltaShape,
+  type ContentTier,
   type DialogueDef,
   type FactDef,
   type ItemEvent,
@@ -14,6 +15,7 @@ import {
 } from '@las-flores/api-contracts';
 import { projectPlanEntityEdges } from '../edges/entity-edges-projection.js';
 import { projectKnowsFactEdges, type KnowledgeProjectionInput } from '../edges/knowledge-projection.js';
+import { checkRelationshipDeltaTargets } from './relationship-delta-checker.js';
 import { checkInventoryConsistency } from './inventory-checker.js';
 import { checkMetagame, METAGAME_ISSUE_CODES, type FactAssertion } from './metagame-checker.js';
 import { checkGraphReachability } from './reachability-checker.js';
@@ -34,6 +36,8 @@ export interface PlanReviewInput {
   readonly entryScenes?: readonly string[];
   readonly strictFlags?: boolean;
   readonly knownTargets?: Readonly<Record<string, ReadonlySet<string>>>;
+  /** Character slug -> tier. When given, dialogue relationship deltas on non-named characters are errors (SC-812). */
+  readonly characterTiers?: Readonly<Record<string, ContentTier>>;
 }
 
 export interface PlanReviewReport {
@@ -132,6 +136,11 @@ export async function reviewPlan(
       });
       for (const i of tbRes.issues) {
         issues.push({ ...i, path: `dialogue:${d.entity_slug}.${i.path}` });
+      }
+      const tiers = input.characterTiers;
+      if (tiers) {
+        const rd = checkRelationshipDeltaTargets(d.payload as unknown as DialogueDef, (s) => tiers[s]);
+        for (const i of rd.issues) issues.push({ ...i, path: `dialogue:${d.entity_slug}.${i.path}` });
       }
     }
   }
