@@ -39,4 +39,22 @@ describe('checkAssetCoverage (SC-808/809)', () => {
     ];
     expect(codes(checkAssetCoverage({ subjects, pool_looks: new Map(), requests: [] }))).toEqual(['ASSET_POOL_MISSING:error', 'ASSET_POOL_MISSING:error']);
   });
+
+  test('a pool that exists with zero looks fails', () => {
+    const subjects: CoverageSubject[] = [{ character_slug: 'c', tier: 'mob', looks: [], pool_slug: 'empty' }];
+    expect(codes(checkAssetCoverage({ subjects, pool_looks: new Map([['empty', []]]), requests: [] }))).toEqual(['ASSET_POOL_MISSING:error']);
+  });
+
+  test('a mob request the non-empty pool cannot resolve is an error, not silently covered', () => {
+    const subjects: CoverageSubject[] = [{ character_slug: 'm', tier: 'mob', looks: [], pool_slug: 'p' }];
+    const pool = new Map([['p', [look('p', 'winter', ['angry'])]]]);
+    const r = checkAssetCoverage({ subjects, pool_looks: pool, requests: [{ character_slug: 'm', look: 'default', variant: 'default' }] });
+    expect(r.valid).toBe(false);
+    expect(codes(r)).toEqual(['ASSET_REQUEST_UNRESOLVABLE:error']);
+  });
+
+  test('a request for a character with no subject is an error', () => {
+    const r = checkAssetCoverage({ subjects: [], pool_looks: new Map(), requests: [{ character_slug: 'ghost', look: 'default', variant: 'default' }] });
+    expect(codes(r)).toEqual(['ASSET_REQUEST_SUBJECT_UNKNOWN:error']);
+  });
 });

@@ -38,3 +38,21 @@ describe('applyRelationshipDeltas (SC-811)', () => {
     expect(await applyRelationshipDeltas(relationships, 'g', undefined, () => undefined)).toEqual({ applied: [], dropped: [] });
   });
 });
+
+describe('applyRelationshipDeltas robustness', () => {
+  test('rounds fractional sums to integers (SMALLINT axes)', async () => {
+    const { relationships } = inMemoryWorld();
+    await relationships.put(rel('camila'));
+    await applyRelationshipDeltas(relationships, 'g', { camila: { trust: 2.5 } }, (s) => tiers[s]);
+    expect((await relationships.listForGame('g'))[0].trust).toBe(13);
+  });
+
+  test('no row is written when a later put would be reached only after all rows were computed', async () => {
+    const { relationships } = inMemoryWorld();
+    await relationships.put(rel('camila'));
+    const puts: string[] = [];
+    const spy = { listForGame: (g: string) => relationships.listForGame(g), put: async (r: Relationship) => void puts.push(r.characterId) };
+    await applyRelationshipDeltas(spy, 'g', { camila: { trust: 1 }, nobody: { trust: 1 } }, (s) => (s === 'camila' ? 'named' : undefined));
+    expect(puts).toEqual(['camila']);
+  });
+});

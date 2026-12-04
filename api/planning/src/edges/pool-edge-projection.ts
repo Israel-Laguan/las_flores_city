@@ -9,7 +9,10 @@ export interface CharacterPoolAssignment {
   pool_slug: string;
 }
 
-/** `character_uses_pool` edges (deduped, input order) and `has_look` edges for each pool's looks. */
+/**
+ * `character_uses_pool` edges (deduped, input order) and `has_look` edges for each pool's looks.
+ * @throws if one character is assigned to two different pools (coverage models one pool per character).
+ */
 export function projectMobPoolEdges(
   pools: ReadonlyArray<MobPool>,
   assignments: ReadonlyArray<CharacterPoolAssignment>,
@@ -28,7 +31,13 @@ export function projectMobPoolEdges(
       push({ from_type: 'mob_pool', from_slug: pool.slug, edge_kind: 'has_look', to_type: 'look', to_slug: `${pool.slug}/${look}`, attrs: {} });
     }
   }
+  const poolOf = new Map<string, string>();
   for (const a of assignments) {
+    const prev = poolOf.get(a.character_slug);
+    if (prev !== undefined && prev !== a.pool_slug) {
+      throw new Error(`character '${a.character_slug}' is assigned to multiple mob pools ('${prev}', '${a.pool_slug}')`);
+    }
+    poolOf.set(a.character_slug, a.pool_slug);
     push({ from_type: 'character', from_slug: a.character_slug, edge_kind: 'character_uses_pool', to_type: 'mob_pool', to_slug: a.pool_slug, attrs: {} });
   }
   return edges;

@@ -40,6 +40,16 @@ export function projectSceneDefEdges(scene: SceneDef): EntityEdgeRow[] {
   }
 
   for (const slot of scene.role_slots) {
+    if (slot.activity_slug !== undefined) {
+      pushUnique(edges, seen, {
+        from_type: 'scene_def',
+        from_slug: scene.slug,
+        edge_kind: 'uses_activity',
+        to_type: 'activity_def',
+        to_slug: slot.activity_slug,
+        attrs: { slot_id: slot.slot_id },
+      });
+    }
     if (slot.cast !== null) {
       pushUnique(edges, seen, {
         from_type: 'scene_def',

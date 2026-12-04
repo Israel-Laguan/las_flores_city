@@ -217,3 +217,26 @@ describe('set_slot_activity (SC-802)', () => {
     expect(issues).toEqual([expect.objectContaining({ code: 'SCENE_SLOT_MISSING' })]);
   });
 });
+
+describe('activity provenance (SC-802)', () => {
+  test('base and added slots with an activity get role_slots.<id>.activity provenance; others stay unchanged', () => {
+    const def = createSceneDef({
+      id: 'c3000000-0000-4000-8000-0000000000bb',
+      slug: 'prov',
+      title: 'T',
+      description: 'D',
+      location: 'a1b2c3d4-e5f6-7890-abcd-ef1234567001',
+      role_slots: [
+        { slot_id: 'a', cast: null, position: 'left', activity_slug: 'wait' },
+        { slot_id: 'b', cast: null, position: 'right' },
+      ],
+    });
+    const c = toComposedScene(def);
+    expect(c.provenance['role_slots.a.activity']).toBe('base');
+    expect(c.provenance).not.toHaveProperty('role_slots.b.activity');
+    const added = applyOverlayOps(c, [
+      { slug: 'x', availability: TRUE, ops: [{ op: 'add_role_slot', slot: { slot_id: 'g', cast: null, position: 'center', activity_slug: 'work' } }] },
+    ] as unknown as OverlayLayer[]);
+    expect(added.scene.provenance['role_slots.g.activity']).toBe('x');
+  });
+});

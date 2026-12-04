@@ -166,3 +166,28 @@ describe('reviewPlan (SC-605 / SC-1008)', () => {
     );
   });
 });
+
+describe('reviewPlan relationship-delta targets (SC-812)', () => {
+  const deltas = [
+    {
+      entity_type: 'dialogue' as const,
+      entity_slug: 'rel_dlg',
+      op: 'ADD' as const,
+      position: 0,
+      payload: {
+        schema_version: 1,
+        slug: 'rel_dlg',
+        title: 'R',
+        start_node_id: 'n1',
+        nodes: { n1: { id: 'n1', type: 'narrator', text: 't', is_end: true, effects: { relationship_delta: { bob: { trust: 1 } } } } },
+      },
+    },
+  ];
+  test('flags a cameo target when characterTiers is provided; silent otherwise', async () => {
+    const withTiers = await reviewPlan({ deltas, characterTiers: { bob: 'cameo' } }, makeLookup());
+    expect(withTiers.issues.map((i) => i.code)).toContain('RELDELTA_TARGET_NOT_NAMED');
+    expect(withTiers.ok).toBe(false);
+    const without = await reviewPlan({ deltas }, makeLookup());
+    expect(without.issues.map((i) => i.code)).not.toContain('RELDELTA_TARGET_NOT_NAMED');
+  });
+});

@@ -15,8 +15,14 @@ describe('validateLook (SC-804)', () => {
     ['LOOK_VARIANT_DUPLICATE', { ...look, variants: [look.variants[0], look.variants[0]] }],
   ])('%s', (code, raw) => expect(validateLook(raw).issues.map((i) => i.code)).toContain(code));
   test('identity excludes the hash (hash is the version)', () => {
-    expect(lookVariantKey(look as never, 'default')).toBe(lookVariantKey(look as never, 'default'));
+    const rehashed = { ...look, variants: [{ variant: 'default', content_hash: 'd'.repeat(64) }] };
+    expect(lookVariantKey(look as never, 'default')).toBe(lookVariantKey(rehashed as never, 'default'));
     expect(lookVariantKey(look as never, 'default')).not.toContain(H);
+  });
+  test('empty variants rejected; owner errors report their own path', () => {
+    expect(validateLook({ ...look, variants: [] }).issues.map((i) => i.path)).toEqual(['variants']);
+    expect(validateLook({ ...look, owner_kind: 'x' }).issues.map((i) => i.path)).toEqual(['owner_kind']);
+    expect(validateLook({ ...look, owner_slug: 'a b' }).issues.map((i) => i.path)).toEqual(['owner_slug']);
   });
 });
 
@@ -49,7 +55,7 @@ describe('validateMobPool (SC-805)', () => {
   test('valid pool', () => expect(validateMobPool({ slug: 'dockers', looks: ['a', 'b'] }).valid).toBe(true));
   test.each([
     ['MOB_POOL_LOOKS_INVALID', { slug: 'p', looks: [] }],
-    ['MOB_POOL_LOOKS_INVALID', { slug: 'p', looks: ['a', 'a'] }],
+    ['MOB_POOL_LOOK_DUPLICATE', { slug: 'p', looks: ['a', 'a'] }],
     ['MOB_POOL_SLUG_INVALID', { slug: 'P P', looks: ['a'] }],
     ['MOB_POOL_FIELD_UNKNOWN', { slug: 'p', looks: ['a'], assets: [] }],
     ['MOB_POOL_NOT_OBJECT', null],

@@ -16,6 +16,9 @@ describe('validateActivityDef (SC-801)', () => {
   ])('%s', (code, raw) => {
     expect(validateActivityDef(raw).issues.map((i) => i.code)).toContain(code);
   });
+  test('non-array catalog has its own code', () => {
+    expect(validateActivityCatalog({}).issues.map((i) => i.code)).toEqual(['ACTIVITY_CATALOG_NOT_ARRAY']);
+  });
   test('catalog rejects duplicate slugs', () => {
     const r = validateActivityCatalog([ok, { ...ok, verb: 'work' }]);
     expect(r.issues).toEqual([expect.objectContaining({ code: 'ACTIVITY_DUPLICATE_SLUG', path: '[1].slug' })]);

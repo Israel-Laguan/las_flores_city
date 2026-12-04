@@ -20,3 +20,11 @@ describe('projectMobPoolEdges (SC-805)', () => {
     expect(edges.every(isValidEntityEdgeRow)).toBe(true);
   });
 });
+
+describe('conflicting pool assignments', () => {
+  test('one character in two pools throws; re-stating the same pool does not', () => {
+    const pools = [{ slug: 'a', looks: ['x'] }, { slug: 'b', looks: ['x'] }];
+    expect(() => projectMobPoolEdges(pools, [{ character_slug: 'm', pool_slug: 'a' }, { character_slug: 'm', pool_slug: 'b' }])).toThrow(/multiple mob pools/);
+    expect(() => projectMobPoolEdges(pools, [{ character_slug: 'm', pool_slug: 'a' }, { character_slug: 'm', pool_slug: 'a' }])).not.toThrow();
+  });
+});

@@ -6,6 +6,7 @@
 // Every non-exact resolution is reported with the fallback step that signalled it.
 
 import {
+  BASE_LOOK,
   BASE_VARIANT,
   createValidationResult,
   resolveLookVariant,
@@ -19,6 +20,8 @@ export const ASSET_COVERAGE_ISSUE_CODES = {
   ASSET_BASE_LOOK_MISSING: 'ASSET_BASE_LOOK_MISSING',
   ASSET_POOL_MISSING: 'ASSET_POOL_MISSING',
   ASSET_VARIANT_DEGRADED: 'ASSET_VARIANT_DEGRADED',
+  ASSET_REQUEST_SUBJECT_UNKNOWN: 'ASSET_REQUEST_SUBJECT_UNKNOWN',
+  ASSET_REQUEST_UNRESOLVABLE: 'ASSET_REQUEST_UNRESOLVABLE',
 } as const;
 export type AssetCoverageIssueCode = (typeof ASSET_COVERAGE_ISSUE_CODES)[keyof typeof ASSET_COVERAGE_ISSUE_CODES];
 
@@ -59,7 +62,7 @@ export function checkAssetCoverage(input: CoverageInput): ValidationResult<Asset
       add('ASSET_POOL_MISSING', s.character_slug, `mob '${s.character_slug}' has no resolvable mob pool`, 'error');
       continue;
     }
-    if (s.tier !== 'mob' && resolveLookVariant(looks ?? [], { look: BASE_VARIANT, variant: BASE_VARIANT }).step !== 'exact') {
+    if (s.tier !== 'mob' && resolveLookVariant(looks ?? [], { look: BASE_LOOK, variant: BASE_VARIANT }).step !== 'exact') {
       add('ASSET_BASE_LOOK_MISSING', s.character_slug, `${s.tier} '${s.character_slug}' is missing its base look`, 'error');
     }
   }
@@ -67,10 +70,17 @@ export function checkAssetCoverage(input: CoverageInput): ValidationResult<Asset
   const bySlug = new Map(input.subjects.map((s) => [s.character_slug, s]));
   for (const r of input.requests) {
     const s = bySlug.get(r.character_slug);
-    if (!s) continue;
+    if (!s) {
+      add('ASSET_REQUEST_SUBJECT_UNKNOWN', r.character_slug, `asset requested for unknown character '${r.character_slug}'`, 'error');
+      continue;
+    }
     const looks = (s.tier === 'mob' ? input.pool_looks.get(s.pool_slug ?? '') : s.looks) ?? [];
     const res = resolveLookVariant(looks, r);
-    if (res.step === 'exact' || res.step === 'missing') continue; // missing is already reported above
+    if (res.step === 'exact') continue;
+    if (res.step === 'missing') {
+      add('ASSET_REQUEST_UNRESOLVABLE', `${r.character_slug}/${r.look}/${r.variant}`, `no asset resolves for ${r.look}/${r.variant}`, 'error');
+      continue;
+    }
     add(
       'ASSET_VARIANT_DEGRADED',
       `${r.character_slug}/${r.look}/${r.variant}`,

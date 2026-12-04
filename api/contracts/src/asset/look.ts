@@ -15,6 +15,8 @@ export type LookOwnerKind = (typeof LOOK_OWNER_KINDS)[number];
 
 /** The variant every look must provide for a named character; all others are optional. */
 export const BASE_VARIANT = 'default';
+/** The look every named/cameo character must provide. Separate from BASE_VARIANT: different slug spaces. */
+export const BASE_LOOK = 'default';
 
 export interface LookVariant {
   /** `default` or an expression tag (e.g. `angry`). Slug-valid. */
@@ -69,14 +71,16 @@ export function validateLook(raw: unknown, path = ''): ValidationResult<LookIssu
   for (const k of Object.keys(raw)) {
     if (!LOOK_KEYS.has(k)) issues.push(err('LOOK_FIELD_UNKNOWN', at(k), `unknown field '${k}'`));
   }
-  if (!(LOOK_OWNER_KINDS as readonly unknown[]).includes(raw.owner_kind) || !isValidSlug(raw.owner_slug)) {
-    issues.push(err('LOOK_OWNER_INVALID', at('owner_slug'), `owner must be one of ${LOOK_OWNER_KINDS.join(', ')} with a valid slug`));
+  if (!(LOOK_OWNER_KINDS as readonly unknown[]).includes(raw.owner_kind)) {
+    issues.push(err('LOOK_OWNER_INVALID', at('owner_kind'), `owner_kind must be one of ${LOOK_OWNER_KINDS.join(', ')}`));
   }
+  if (!isValidSlug(raw.owner_slug)) issues.push(err('LOOK_OWNER_INVALID', at('owner_slug'), 'owner_slug must be a valid slug'));
   if (!isValidSlug(raw.look)) issues.push(err('LOOK_SLUG_INVALID', at('look'), 'look must be a valid slug'));
   if (!Array.isArray(raw.variants)) {
     issues.push(err('LOOK_VARIANT_INVALID', at('variants'), 'variants must be an array'));
     return createValidationResult(issues);
   }
+  if (raw.variants.length === 0) issues.push(err('LOOK_VARIANT_INVALID', at('variants'), 'variants must not be empty'));
   const seen = new Set<unknown>();
   raw.variants.forEach((v, i) => {
     if (!isPlainObject(v)) {

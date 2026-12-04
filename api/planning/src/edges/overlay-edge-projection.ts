@@ -74,8 +74,18 @@ export function projectSceneOverlayEdges(overlay: SceneOverlay): EntityEdgeRow[]
           attrs: {},
         });
       }
-    } else if (op.op === 'add_role_slot' && op.slot.cast !== null) {
-      push({
+    } else if (op.op === 'add_role_slot') {
+      if (op.slot.activity_slug !== undefined) {
+        push({
+          from_type: 'scene_overlay',
+          from_slug: overlay.slug,
+          edge_kind: 'uses_activity',
+          to_type: 'activity_def',
+          to_slug: op.slot.activity_slug,
+          attrs: { slot_id: op.slot.slot_id },
+        });
+      }
+      if (op.slot.cast !== null) push({
         from_type: 'scene_overlay',
         from_slug: overlay.slug,
         edge_kind: 'casts_character',

@@ -473,6 +473,7 @@ export type { ActivityDef, ActivityIssueCode, ActivityVerb } from './activity/ac
 export { ACTIVITY_ISSUE_CODES, ACTIVITY_VERBS, validateActivityCatalog, validateActivityDef } from './activity/activity-def.js';
 export type { ContentTier, Look, LookIssueCode, LookOwnerKind, LookVariant } from './asset/look.js';
 export {
+  BASE_LOOK,
   BASE_VARIANT,
   CONTENT_TIERS,
   LOOK_ISSUE_CODES,

@@ -247,3 +247,18 @@ describe('SceneOverlay serialization (SC-303a m-54)', () => {
     expect(() => sceneOverlayFromJSON({ ...valid(), ops: [] })).not.toThrow();
   });
 });
+
+describe('activity ops round-trip (SC-802)', () => {
+  test('set_slot_activity and add_role_slot.activity_slug survive toJSON/fromJSON', () => {
+    const o: SceneOverlay = {
+      ...overlay(),
+      ops: [
+        { op: 'add_role_slot', slot: { slot_id: 'guard', cast: null, position: 'right', activity_slug: 'wait' } },
+        { op: 'set_slot_activity', slot_id: 'bystander', activity_slug: null },
+      ],
+    };
+    const json = sceneOverlayToJSON(o);
+    expect(validateSceneOverlay(json).valid).toBe(true);
+    expect(sceneOverlayFromJSON(json)).toEqual(o);
+  });
+});

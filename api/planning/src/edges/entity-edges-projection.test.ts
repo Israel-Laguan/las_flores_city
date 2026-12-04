@@ -170,3 +170,19 @@ describe('entity-edges-projection', () => {
     expect(edges.some((e) => e.edge_kind === 'starts_at' && e.from_slug === 'dlg_alley')).toBe(true);
   });
 });
+
+describe('projectSceneDefEdges activity (SC-802)', () => {
+  it('emits uses_activity for a base slot activity_slug', () => {
+    const scene = createSceneDef({
+      id: '00000000-0000-4000-8000-0000000000aa',
+      slug: 'act_scene',
+      title: 'T',
+      description: 'D',
+      location: '11111111-1111-4111-8111-111111111111',
+      role_slots: [{ slot_id: 'a', cast: null, position: 'left', activity_slug: 'work' }],
+    });
+    expect(projectSceneDefEdges(scene).filter((e) => e.edge_kind === 'uses_activity')).toEqual([
+      expect.objectContaining({ from_slug: 'act_scene', to_type: 'activity_def', to_slug: 'work', attrs: { slot_id: 'a' } }),
+    ]);
+  });
+});

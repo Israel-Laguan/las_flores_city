@@ -1,7 +1,9 @@
 // api/runtime/src/effects/relationship-delta.ts
 // SC-811: apply scene/dialogue-emitted relationship deltas. Only NAMED characters with an
 // existing relationship row are written; deltas to cameos, mobs, unknown characters or
-// characters with no relationship row are DROPPED (returned, never stored). Axes are clamped.
+// characters with no relationship row are DROPPED (returned, never stored). Deltas are rounded to
+// integers (axes are SMALLINT) and the sum is clamped. Pass a transaction-bound store: rows are all
+// computed before any `put`, so a failing write rolls the whole delta back with the transaction.
 
 import {
   RELATIONSHIP_AXES,
@@ -9,7 +11,7 @@ import {
   type ContentTier,
   type DialogueEffects,
 } from '@las-flores/api-contracts';
-import type { RelationshipStore } from './ports.js';
+import type { Relationship, RelationshipStore } from './ports.js';
 
 export interface RelationshipDeltaResult {
   /** Character slugs whose relationship row was updated. */
@@ -28,6 +30,7 @@ export async function applyRelationshipDeltas(
   const entries = Object.entries(delta ?? {});
   if (entries.length === 0) return result;
   const rows = new Map((await store.listForGame(gameId)).map((r) => [r.characterId, r]));
+  const updates: Relationship[] = [];
   for (const [slug, axes] of entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const row = rows.get(slug);
     if (tierOf(slug) !== 'named' || !row) {
@@ -39,10 +42,11 @@ export async function applyRelationshipDeltas(
       const d = axes[axis];
       if (d === undefined) continue;
       const { min, max } = RELATIONSHIP_AXIS_RANGES[axis];
-      next[axis] = Math.min(max, Math.max(min, row[axis] + d));
+      next[axis] = Math.min(max, Math.max(min, Math.round(row[axis] + d)));
     }
-    await store.put(next);
+    updates.push(next);
     result.applied.push(slug);
   }
+  for (const next of updates) await store.put(next);
   return result;
 }

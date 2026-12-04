@@ -15,6 +15,7 @@ export const MOB_POOL_ISSUE_CODES = {
   MOB_POOL_NOT_OBJECT: 'MOB_POOL_NOT_OBJECT',
   MOB_POOL_SLUG_INVALID: 'MOB_POOL_SLUG_INVALID',
   MOB_POOL_LOOKS_INVALID: 'MOB_POOL_LOOKS_INVALID',
+  MOB_POOL_LOOK_DUPLICATE: 'MOB_POOL_LOOK_DUPLICATE',
   MOB_POOL_FIELD_UNKNOWN: 'MOB_POOL_FIELD_UNKNOWN',
 } as const;
 export type MobPoolIssueCode = (typeof MOB_POOL_ISSUE_CODES)[keyof typeof MOB_POOL_ISSUE_CODES];
@@ -42,8 +43,9 @@ export function validateMobPool(raw: unknown): ValidationResult<MobPoolIssueCode
   } else {
     const seen = new Set<unknown>();
     o.looks.forEach((l, i) => {
-      if (!isValidSlug(l) || seen.has(l)) issues.push(err('MOB_POOL_LOOKS_INVALID', issuePath('looks', i), 'look must be a unique valid slug'));
-      seen.add(l);
+      if (!isValidSlug(l)) issues.push(err('MOB_POOL_LOOKS_INVALID', issuePath('looks', i), 'look must be a valid slug'));
+      else if (seen.has(l)) issues.push(err('MOB_POOL_LOOK_DUPLICATE', issuePath('looks', i), `duplicate look '${l}'`));
+      else seen.add(l);
     });
   }
   return createValidationResult(issues);

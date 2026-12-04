@@ -179,3 +179,39 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     expect(await progress.get('p1', gameId, 'camila_intro')).toBeUndefined();
   });
 });
+
+describe('applyDialogueChoice relationship_delta (SC-811)', () => {
+  const dlg: DialogueDef = {
+    schema_version: DIALOGUE_SCHEMA_VERSION,
+    slug: 'rel',
+    title: 'Rel',
+    start_node_id: 'a',
+    nodes: {
+      a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'go', text: 'go', next_node_id: 'b', effects: { relationship_delta: { camila: { trust: 4 }, thug: { trust: 9 } } } }] },
+      b: { id: 'b', type: 'narrator', text: 'e', is_end: true },
+    },
+  };
+  const tierOf = (s: string) => (s === 'camila' ? ('named' as const) : s === 'thug' ? ('mob' as const) : undefined);
+
+  test('applies to named, drops mob, and reports the result', async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const world = inMemoryWorld();
+    const { gameId } = await games.startGame('p1');
+    await world.relationships.put({ gameId, characterId: 'camila', trust: 1, familiarity: 0, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: null, lastDecayDay: null });
+    const res = await applyDialogueChoice({ flags, progress, world }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf });
+    expect(res.relationshipDelta).toEqual({ applied: ['camila'], dropped: ['thug'] });
+    expect((await world.relationships.listForGame(gameId))[0].trust).toBe(5);
+  });
+
+  test('refuses (before any write) when world ports or tierOf are missing', async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const { gameId } = await games.startGame('p1');
+    await expect(applyDialogueChoice({ flags, progress, world: inMemoryWorld() }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' })).rejects.toMatchObject({ code: 'world_ports_required' });
+    await expect(applyDialogueChoice({ flags, progress }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf })).rejects.toMatchObject({ code: 'world_ports_required' });
+    expect(await progress.get('p1', gameId, 'rel')).toBeUndefined();
+  });
+});

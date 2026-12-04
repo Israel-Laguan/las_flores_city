@@ -30,6 +30,7 @@
 // SCENE_OVERLAY_SLOT_ID_INVALID           error     ops[i](.slot).slot_id   not an identifier-valid slug
 // SCENE_OVERLAY_SLOT_CAST_INVALID         error     ops[i](.slot).cast      not null | a valid character slug
 // SCENE_OVERLAY_SLOT_POSITION_INVALID     error     ops[i].slot.position    not left | center | right
+// SCENE_OVERLAY_SLOT_ACTIVITY_INVALID     error     ops[i].slot.activity_slug | ops[i].activity_slug   not null/valid slug
 // SCENE_OVERLAY_SLOT_LINE_INVALID         error     ops[i].lines[j](.<key>) shape problem in a slot line
 // SCENE_OVERLAY_WEATHER_INVALID           error     ops[i].weather          not null | a WeatherTag
 // SCENE_OVERLAY_TIME_INVALID              error     ops[i].time             not null | a SceneTime

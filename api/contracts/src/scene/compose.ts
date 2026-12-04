@@ -15,13 +15,14 @@
 // - `add_slot_lines`: append lines by identity (`slot_id` + `line_id`, first wins); a line
 //   for a slot the scene does not have is skipped → SCENE_SLOT_MISSING.
 // - `cast_slot`: replace `cast` on an existing slot; missing → SCENE_SLOT_MISSING.
+// - `set_slot_activity`: set (or, with null, clear) `activity_slug` on an existing slot; missing → SCENE_SLOT_MISSING.
 // - exclusive (`set_weather`, `set_time`): replace; the last layer applied (= highest
 //   priority) wins.
 // A failing op is skipped and reported as an issue; the engine never throws.
 //
 // Provenance: field key → `'base'` or the overlay slug that last wrote it. Keys:
 // `weather`, `time`, `dialogue_refs.<ref>`, `items.<item>`, `role_slots.<slot_id>`,
-// `role_slots.<slot_id>.cast`, `slot_lines.<slot_id>.<line_id>`. Emitted with sorted keys for stable JSON.
+// `role_slots.<slot_id>.cast`, `role_slots.<slot_id>.activity` (only when set), `slot_lines.<slot_id>.<line_id>`. Emitted with sorted keys for stable JSON.
 
 import type { ConditionExpr } from '../condition/expression.js';
 import { issuePath, type IssueSeverity, type ValidationIssue } from '../validation/issue.js';
@@ -110,6 +111,7 @@ export function toComposedScene(def: SceneDef): ComposedScene {
   for (const slot of def.role_slots) {
     provenance[`role_slots.${slot.slot_id}`] = 'base';
     provenance[`role_slots.${slot.slot_id}.cast`] = 'base';
+    if (slot.activity_slug !== undefined) provenance[`role_slots.${slot.slot_id}.activity`] = 'base';
   }
   for (const line of def.slot_lines) provenance[`slot_lines.${slotLineKey(line)}`] = 'base';
   return {
@@ -191,6 +193,7 @@ export function applyOverlayOps(scene: ComposedScene, layers: ReadonlyArray<Over
           out.role_slots.push(copySlot(op.slot));
           prov[`role_slots.${op.slot.slot_id}`] = layer.slug;
           prov[`role_slots.${op.slot.slot_id}.cast`] = layer.slug;
+          if (op.slot.activity_slug !== undefined) prov[`role_slots.${op.slot.slot_id}.activity`] = layer.slug;
           return;
         case 'add_slot_lines':
           for (const line of op.lines) {

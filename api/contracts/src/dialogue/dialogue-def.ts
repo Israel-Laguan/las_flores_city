@@ -165,8 +165,8 @@ function validateRelationshipDelta(raw: unknown, at: string, issues: ValidationI
         continue;
       }
       const { min, max } = RELATIONSHIP_AXIS_RANGES[axis as RelationshipAxis];
-      if (typeof delta !== 'number' || !Number.isFinite(delta) || Math.abs(delta) > max - min) {
-        issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${p}.${axis}`, `delta must be a finite number within +/-${max - min}`));
+      if (typeof delta !== 'number' || !Number.isInteger(delta) || Math.abs(delta) > max - min) {
+        issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${p}.${axis}`, `delta must be an integer within +/-${max - min}`));
       }
     }
   }

@@ -17,6 +17,7 @@ export interface ActivityDef {
 
 export const ACTIVITY_ISSUE_CODES = {
   ACTIVITY_NOT_OBJECT: 'ACTIVITY_NOT_OBJECT',
+  ACTIVITY_CATALOG_NOT_ARRAY: 'ACTIVITY_CATALOG_NOT_ARRAY',
   ACTIVITY_SLUG_INVALID: 'ACTIVITY_SLUG_INVALID',
   ACTIVITY_VERB_INVALID: 'ACTIVITY_VERB_INVALID',
   ACTIVITY_COMPLETION_INVALID: 'ACTIVITY_COMPLETION_INVALID',
@@ -59,7 +60,7 @@ export function validateActivityDef(raw: unknown, path = ''): ValidationResult<A
 
 /** Validates a catalog: every entry valid, slugs unique. */
 export function validateActivityCatalog(raw: unknown): ValidationResult<ActivityIssueCode> {
-  if (!Array.isArray(raw)) return createValidationResult([err('ACTIVITY_NOT_OBJECT', '', 'catalog must be an array')]);
+  if (!Array.isArray(raw)) return createValidationResult([err('ACTIVITY_CATALOG_NOT_ARRAY', '', 'catalog must be an array')]);
   const issues: ValidationIssue<ActivityIssueCode>[] = [];
   const seen = new Set<unknown>();
   raw.forEach((entry, i) => {
