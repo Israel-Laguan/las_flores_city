@@ -45,7 +45,8 @@ describe('scene intake HTTP', () => {
   test('list includes the created plan; bad body is 400 and unknown plan is 404', async () => {
     const list = await request(app).get('/admin/scene-intake/plans?limit=100');
     expect(list.status).toBe(200);
-    expect(list.body.data.plans.some((p: { title: string }) => p.title === TITLE)).toBe(true);
+    // Match this run's own plan by id (a leftover row with the same title must not satisfy it).
+    expect(list.body.data.plans.some((p: { planId: string }) => p.planId === created[0])).toBe(true);
     expect((await request(app).post('/admin/scene-intake/plans').send({ title: TITLE })).status).toBe(400);
     expect((await request(app).get('/admin/scene-intake/plans/00000000-0000-4000-8000-0000000000ff')).status).toBe(404);
   });

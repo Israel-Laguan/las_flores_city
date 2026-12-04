@@ -2,7 +2,7 @@
 // import runtime). The Express mount in server/ only translates {status, body}.
 export interface HandlerRequest {
   /** Authenticated admin, filled in by the mount (never read from the client body). */
-  actorId?: string;
+  actorId: string;
   params?: Record<string, string | undefined>;
   query?: Record<string, string | undefined>;
   body?: unknown;

@@ -20,12 +20,24 @@ describe('SceneIntakePage', () => {
 
   it('submits the typed JSON and shows the review issues', async () => {
     render(<SceneIntakePage />);
+    const typed = JSON.stringify({ title: 'Typed title', description: 'd', scene: { slug: 's' } });
+    fireEvent.change(screen.getByLabelText('Proposal JSON'), { target: { value: typed } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit proposal' }));
     await waitFor(() => expect(screen.getByText('scene is invalid')).toBeTruthy());
     const post = mockAdminFetch.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'POST')!;
     expect(post[0]).toBe('/admin/scene-intake/plans');
-    expect(JSON.parse((post[1] as RequestInit).body as string).title).toBe('New scene');
+    expect(JSON.parse((post[1] as RequestInit).body as string).title).toBe('Typed title');
     expect(screen.getByText(/review failed/)).toBeTruthy();
+  });
+
+  it('shows the server validation message from a rejected submit', async () => {
+    mockAdminFetch.mockImplementation(async (_u: string, init?: RequestInit) => {
+      if (init?.method === 'POST') throw Object.assign(new Error('API request failed: 400'), { status: 400, payload: { error: 'title must be a non-empty string' } });
+      return { success: true, data: { plans: [] } };
+    });
+    render(<SceneIntakePage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit proposal' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('title must be a non-empty string'));
   });
 
   it('reports invalid JSON without calling the server', async () => {

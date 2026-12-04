@@ -43,7 +43,7 @@ adminAnalyticsRouter.get('/summary', async (_req, res) => {
 /**
  * GET /admin/analytics/story-builder
  *
- * Returns Story Builder analytics from the planning.admin_events OLAP table:
+ * Returns Story Builder analytics from the planning.admin_events OLTP table:
  * - Plans created (24h / 7d)
  * - Event breakdown by type
  * - Average items per plan

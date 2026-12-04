@@ -21,8 +21,11 @@ export async function adminFetch<T = unknown>(
   if (!response.ok) {
     const error = new Error(`API request failed: ${response.status}`) as Error & {
       status?: number;
+      payload?: unknown;
     };
     error.status = response.status;
+    // Keep the message stable for existing callers; expose the JSON body (e.g. { error }) for those that want it.
+    error.payload = await response.json().catch(() => undefined);
     throw error;
   }
 

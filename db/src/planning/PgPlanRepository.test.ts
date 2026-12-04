@@ -2,10 +2,11 @@ import { describe, expect, test } from '@jest/globals';
 import { PgPlanRepository } from './PgPlanRepository.js';
 
 describe('PgPlanRepository', () => {
-  test('createPlan inserts the plan then one row per delta, in a single tx, serialising payload', async () => {
+  test('createPlan inserts the plan then ALL deltas in one batched statement, inside a single tx', async () => {
     const calls: Array<[string, unknown[] | undefined]> = [];
+    let txRuns = 0;
     const q = async (text: string, params?: unknown[]) => { calls.push([text, params]); return { rows: [{ id: 'p1' }], rowCount: 1 }; };
-    const repo = new PgPlanRepository((fn) => fn(q as never), q as never);
+    const repo = new PgPlanRepository((fn) => { txRuns++; return fn(q as never); }, q as never);
     const out = await repo.createPlan({
       title: 't', description: 'd', status: 'draft', createdBy: 'u',
       deltas: [
@@ -14,10 +15,18 @@ describe('PgPlanRepository', () => {
       ],
     });
     expect(out).toEqual({ planId: 'p1' });
+    expect(txRuns).toBe(1);
     expect(calls[0][1]).toEqual(['t', 'd', 'draft', 'u']);
-    expect(calls).toHaveLength(3);
-    expect(calls[1][1]).toEqual(['p1', 0, 'flag', 'f', 'ADD', '{"a":1}', null]);
-    expect(calls[2][1]![5]).toBeNull();
+    expect(calls).toHaveLength(2); // plan + ONE delta insert, not one per delta
+    expect(calls[1][0]).toMatch(/unnest/);
+    expect(calls[1][1]).toEqual(['p1', [0, 1], ['flag', 'scene_def'], ['f', 's'], ['ADD', 'ADD'], ['{"a":1}', null], [null, null]]);
+  });
+
+  test('createPlan with no deltas inserts only the plan', async () => {
+    const calls: string[] = [];
+    const q = async (text: string) => { calls.push(text); return { rows: [{ id: 'p1' }], rowCount: 1 }; };
+    await new PgPlanRepository((fn) => fn(q as never), q as never).createPlan({ title: 't', description: 'd', status: 'draft', deltas: [] });
+    expect(calls).toHaveLength(1);
   });
 
   test('getPlan returns undefined for a missing plan and maps rows otherwise', async () => {

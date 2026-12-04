@@ -21,7 +21,7 @@ export function createSceneIntakeRouter(): express.Router {
   const mount = (h: (r: HandlerRequest) => Promise<HandlerResponse>): express.RequestHandler => async (req: AuthRequest, res: Response) => {
     try {
       const out = await h({
-        actorId: req.userId,
+        actorId: req.userId as string, // authAndAdminMiddleware guarantees it
         params: req.params as Record<string, string>,
         query: req.query as Record<string, string>,
         body: req.body,

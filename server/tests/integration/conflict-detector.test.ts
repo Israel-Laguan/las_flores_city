@@ -50,8 +50,9 @@ const item = (overrides: Record<string, any>): Record<string, any> => ({
 describe('ConflictDetector (bounded, neighborhood-scoped)', () => {
   beforeAll(async () => {
     // Ensure the M25 `planning.conflict_reports` table exists. Inline single-statement
-    // DDL (same pattern as aftermath.worker.test.ts) so it works regardless of
-    // whether the migration runner has applied 069 yet.
+    // DDL (same pattern as aftermath.worker.test.ts) so it works regardless of whether
+    // the migration runner has applied 110 yet. Its FKs target planning.plans / planning.patches (110), not the
+    // legacy public tables from 069.
     await withSchemaLock(async (client) => {
       await client.query(
         `CREATE TABLE IF NOT EXISTS planning.conflict_reports (

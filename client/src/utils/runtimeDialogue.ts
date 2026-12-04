@@ -2,7 +2,8 @@
 // (session pin -> game -> scene/dialogue/choose) and answers in the legacy *tree* shape DialogueUI already
 // renders, so the UI is unchanged. Enabled by VITE_RUNTIME_DIALOGUE=true (see DialogueUI).
 // Known gaps vs legacy: no `speakers` map (portraits), no vault/mystery/alignment side effects,
-// no chunk prefetch, and "resume" only works within the page session.
+// no chunk prefetch, "resume" only works within the page session, and character+scene starts cannot yet map a
+// legacy location id to a runtime scene slug (see startDialogueWithCharacter).
 import { requestRuntime } from './runtimeApi';
 
 const GAME_KEY = 'lf_runtime_game_id';
@@ -35,10 +36,16 @@ async function newGame(): Promise<void> {
   try { storage()?.setItem(GAME_KEY, gameId); } catch { /* private mode: game lives for this page only */ }
 }
 
-// A stored game can be gone (new account/DB): 404 once -> mint a fresh game and retry.
+// A stored game can be gone (new account/DB). Only the handler's exact "game not found" 404 means that: a missing
+// scene or dialogue is also a 404 and must not replace the stored game.
+const isGameMissing = (err: unknown): boolean => {
+  const e = err as { status?: number; message?: string };
+  return e?.status === 404 && e.message === 'game not found';
+};
+
 async function inGame<T>(call: (id: string) => Promise<T>): Promise<T> {
   try { return await call(await ensureGame()); } catch (err) {
-    if ((err as { status?: number }).status !== 404 || !gameId) throw err;
+    if (!isGameMissing(err) || !gameId) throw err;
     storage()?.removeItem(GAME_KEY);
     await newGame();
     return call(gameId as string);
@@ -70,13 +77,18 @@ export async function startDialogue(slug: string): Promise<any> {
   } };
 }
 
-// Legacy starts by (character, scene); the runtime serves dialogues by slug, so resolve the scene's
-// dialogue_refs. shortcut: takes the first ref, upgrade once refs carry a speaker/character tag.
-export async function startDialogueWithCharacter(_characterId: string, sceneId: string): Promise<any> {
+// Legacy starts by (character, scene); the runtime serves dialogues by slug. The scene's dialogue_refs carry no
+// speaker tag yet, so: one ref -> use it; several -> take the one whose slug names the character, else refuse
+// rather than open the wrong conversation.
+// Known gap: `sceneId` is the legacy location UUID but the runtime looks scenes up by slug, so this 404s until a
+// location -> scene-slug resolver exists (the flag is off by default for that reason).
+export async function startDialogueWithCharacter(characterId: string, sceneId: string): Promise<any> {
   const res = await inGame((id) => pinned<{ scene?: { dialogue_refs?: string[] }; dialogue_refs?: string[] }>(
     `/games/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}`));
-  const slug = (res.scene?.dialogue_refs ?? res.dialogue_refs ?? [])[0];
-  if (!slug) return { success: false, error: 'scene has no dialogue' };
+  const refs = res.scene?.dialogue_refs ?? res.dialogue_refs ?? [];
+  if (refs.length === 0) return { success: false, error: 'scene has no dialogue' };
+  const slug = refs.length === 1 ? refs[0] : refs.find((r) => r.toLowerCase().includes(characterId.toLowerCase()));
+  if (!slug) return { success: false, error: 'ambiguous dialogue: scene has several and none names the character' };
   return startDialogue(slug);
 }
 

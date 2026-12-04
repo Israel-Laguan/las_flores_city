@@ -1,4 +1,4 @@
-// SC-M4: canon lookup for plan-time review. Extends PgContentLookup (locations/characters/dialogues) with the
+// SC-M4: canon lookup for plan-time review. Extends PgContentLookup (locations/characters; it has no dialogues) with the
 // planning-schema tables the Tier-2 checker can also verify against: active flags and existing scene defs.
 import { queryOLTP } from '@las-flores/infra';
 import type { PlanCanonLookup } from '@las-flores/api-planning';
@@ -14,7 +14,7 @@ export class PgPlanCanonLookup extends PgContentLookup implements PlanCanonLooku
   }
 
   async scenes(slugs: readonly string[]): Promise<ReadonlySet<string>> {
-    return this.slugSet('SELECT slug FROM planning.scene_defs WHERE slug = ANY($1::text[])', slugs);
+    return this.slugSet('SELECT slug FROM planning.scene_defs WHERE retired_at IS NULL AND slug = ANY($1::text[])', slugs);
   }
 
   private async slugSet(sql: string, slugs: readonly string[]): Promise<ReadonlySet<string>> {

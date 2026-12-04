@@ -48,7 +48,7 @@ describe('runtimeDialogue', () => {
     let first = true;
     const base = responder;
     responder = (path) => {
-      if (path.includes('/games/stale/') && first) { first = false; throw Object.assign(new Error('nf'), { status: 404 }); }
+      if (path.includes('/games/stale/') && first) { first = false; throw Object.assign(new Error('game not found'), { status: 404 }); }
       return base(path);
     };
     const r = await rd.startDialogue('d1');
@@ -56,8 +56,35 @@ describe('runtimeDialogue', () => {
     expect(window.localStorage.getItem('lf_runtime_game_id')).toBe(GAME);
   });
 
+  it('does NOT replace the stored game on a 404 for missing content', async () => {
+    window.localStorage.setItem('lf_runtime_game_id', 'kept');
+    const base = responder;
+    responder = (path) => {
+      if (path.includes('/dialogues/')) throw Object.assign(new Error('artifact_not_in_revision'), { status: 404 });
+      return base(path);
+    };
+    await expect(rd.startDialogue('missing')).rejects.toThrow('artifact_not_in_revision');
+    expect(window.localStorage.getItem('lf_runtime_game_id')).toBe('kept');
+    expect(calls.filter((c) => c.path === '/games')).toHaveLength(0);
+  });
+
+  const sceneWith = (refs: string[]) => (p: string) =>
+    p === '/sessions' ? { revisionId: 'r' } : p === '/games' ? { gameId: GAME }
+      : p.includes('/scenes/') ? { scene: { dialogue_refs: refs } }
+      : { currentNode: { id: 'n1', text: 'yo' }, availableChoices: choices };
+
   it('fails cleanly when a scene has no dialogue', async () => {
-    responder = (p) => (p === '/sessions' ? { revisionId: 'r' } : p === '/games' ? { gameId: GAME } : { scene: { dialogue_refs: [] } });
+    responder = sceneWith([]);
     expect((await rd.startDialogueWithCharacter('c', 's')).success).toBe(false);
+  });
+
+  it('uses the only dialogue; with several picks the one naming the character; otherwise refuses', async () => {
+    responder = sceneWith(['only_one']);
+    expect((await rd.startDialogueWithCharacter('diego', 's')).data.tree.id).toBe('only_one');
+    responder = sceneWith(['dialogue_sofia_intro', 'dialogue_diego_intro']);
+    expect((await rd.startDialogueWithCharacter('diego', 's')).data.tree.id).toBe('dialogue_diego_intro');
+    const ambiguous = await rd.startDialogueWithCharacter('nobody', 's');
+    expect(ambiguous.success).toBe(false);
+    expect(ambiguous.error).toMatch(/ambiguous/);
   });
 });

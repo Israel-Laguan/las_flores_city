@@ -315,7 +315,6 @@ export function generateFallbackPlanImpl(description: string): ContentPlan {
         fields: {
           name: charName,
           description: 'TODO: Add description',
-          title: 'TODO: Add title',
           metadata: {
             type: 'human',
             role: 'npc',
@@ -337,7 +336,6 @@ export function generateFallbackPlanImpl(description: string): ContentPlan {
           name: `${locationName} Scene`,
           description: 'TODO: Add description',
           district: 'TODO: Add district',
-          mood: 'TODO: Add mood',
         },
         assetNeeds: [],
         dependsOn: [],

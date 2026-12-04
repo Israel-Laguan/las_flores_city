@@ -170,5 +170,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE planning.admin_events, planning.jo
 
 -- claims/evidence/entity_aliases stay in the legacy schema: detach their FKs from the retired tables so
 -- plan/patch ids that now live in planning.* remain valid references (opaque UUIDs).
-ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_plan_id_fkey;
-ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_patch_id_fkey;
+ALTER TABLE IF EXISTS claims DROP CONSTRAINT IF EXISTS claims_plan_id_fkey;
+ALTER TABLE IF EXISTS claims DROP CONSTRAINT IF EXISTS claims_patch_id_fkey;

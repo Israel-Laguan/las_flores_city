@@ -22,7 +22,7 @@ export interface PlanSummary { planId: string; title: string | null; status: str
 
 /** Persistence port; the Pg adapter lives in db/ (db/src/planning/PgPlanRepository.ts). */
 export interface PlanRepository {
-  createPlan(input: { title: string; description: string; status: StoredPlanStatus; createdBy?: string; deltas: PlanDelta[] }): Promise<{ planId: string }>;
+  createPlan(input: { title: string; description: string; status: StoredPlanStatus; createdBy: string; deltas: PlanDelta[] }): Promise<{ planId: string }>;
   getPlan(planId: string): Promise<StoredPlan | undefined>;
   listPlans(limit: number): Promise<PlanSummary[]>;
 }
@@ -51,7 +51,7 @@ export const createSceneIntakeHandler = (deps: { plans: PlanRepository; lookup: 
     const proposal = parseProposal(req.body);
     if (typeof proposal === 'string') return fail(400, proposal);
     const deltas = expandSceneShapedProposal(proposal);
-    const report = await reviewPlan({ deltas, facts: (proposal.facts ?? []) as never }, deps.lookup);
+    const report = await reviewPlan({ deltas, facts: (proposal.facts ?? []) as never, checkEdgesAndReachability: true }, deps.lookup);
     // A plan with errors is still stored (as a draft) so the author can iterate on the reported issues.
     const status: StoredPlanStatus = report.ok ? 'proposed' : 'draft';
     const { planId } = await deps.plans.createPlan({ title: proposal.title, description: proposal.description, status, createdBy: req.actorId, deltas });
@@ -65,7 +65,7 @@ export const getSceneIntakeHandler = (deps: { plans: PlanRepository; lookup: Pla
     const plan = await deps.plans.getPlan(planId);
     if (!plan) return fail(404, 'plan not found');
     // Re-review on read: canon may have changed since the plan was stored.
-    const report = await reviewPlan({ deltas: plan.deltas, facts: plan.deltas.filter((d) => d.entity_type === 'fact' && d.op === 'ADD' && d.payload).map((d) => d.payload) as never }, deps.lookup);
+    const report = await reviewPlan({ checkEdgesAndReachability: true, deltas: plan.deltas, facts: plan.deltas.filter((d) => d.entity_type === 'fact' && d.op === 'ADD' && d.payload).map((d) => d.payload) as never }, deps.lookup);
     return ok({ ...plan, review: summarize(report) });
   };
 

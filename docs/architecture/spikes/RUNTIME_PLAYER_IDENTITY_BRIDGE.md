@@ -3,9 +3,11 @@
 **Status:** option A implemented (SC-E9 P0a: `db/migrations/oltp/010_legacy_user_map.sql`, `PgPlayerIdentityBridge`); the `/runtime` mount is now on by default. Unrun against a real DB; clock mapping and the other follow-ups below remain open. Time-box: 1 day. Output: a decision + a 1-page ADR, then a small implementation PR.
 
 ## Problem
-The `/runtime/*` mount (`server/src/routes/runtimeRoutes.ts`) passes `req.userId` from the legacy `authMiddleware` as `playerId`.
-`runtime.games.player_id` references `identity.players(player_id)` (FK in `db/migrations/oltp/005_runtime.sql`; table in `004_identity.sql`), and nothing in `server/` creates or reads `identity.players`.
-A legacy `users.id` therefore violates the FK on `POST /runtime/games`. Until this is solved the mount is **off by default** (`RUNTIME_HTTP_ENABLED=true` to enable).
+The `/runtime/*` mount (`server/src/routes/runtimeRoutes.ts`) receives `req.userId` from the legacy `authMiddleware`.
+In the baseline DB, `runtime.games.player_id` references `identity.players(player_id)` (FK in `db/migrations/oltp/005_runtime.sql`; table in `004_identity.sql`), so a raw legacy `users.id` violates the FK on `POST /runtime/games`.
+
+**Now:** `PgPlayerIdentityBridge` (option A below) maps `users.id` to an `identity.players` row through `identity.legacy_user_map`, minting one on first use (advisory-locked, so concurrent first calls cannot orphan rows). The mount is **on by default**; set `RUNTIME_HTTP_ENABLED=false` to unmount it.
+The tables exist in both databases: baseline migrations `004`/`010`/`013` in `db/`, and legacy migration `111_identity_bridge.sql` for the `las_flores` DB, which has no `identity` schema otherwise (without it every `/runtime` request would 500).
 
 ## Questions to answer
 1. Is passkey auth (`identity.passkeys`) landing soon enough that a bridge would be throwaway?

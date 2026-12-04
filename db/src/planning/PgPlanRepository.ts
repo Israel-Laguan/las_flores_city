@@ -24,10 +24,22 @@ export class PgPlanRepository implements PlanRepository {
         [input.title, input.description, input.status, input.createdBy ?? null],
       );
       const planId = rows[0].id as string;
-      for (const d of input.deltas) {
+      if (input.deltas.length > 0) {
+        // One round trip for all deltas (same unnest pattern as the sibling adapters).
         await q(
-          'INSERT INTO planning.plan_deltas (plan_id, position, entity_type, entity_slug, op, payload, base_hash) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-          [planId, d.position, d.entity_type, d.entity_slug, d.op, d.payload === null ? null : JSON.stringify(d.payload), d.base_hash ?? null],
+          `INSERT INTO planning.plan_deltas (plan_id, position, entity_type, entity_slug, op, payload, base_hash)
+           SELECT $1, d.position, d.entity_type, d.entity_slug, d.op, d.payload, d.base_hash
+           FROM unnest($2::int[], $3::text[], $4::text[], $5::text[], $6::jsonb[], $7::text[])
+             AS d(position, entity_type, entity_slug, op, payload, base_hash)`,
+          [
+            planId,
+            input.deltas.map((d) => d.position),
+            input.deltas.map((d) => d.entity_type),
+            input.deltas.map((d) => d.entity_slug),
+            input.deltas.map((d) => d.op),
+            input.deltas.map((d) => (d.payload === null ? null : JSON.stringify(d.payload))),
+            input.deltas.map((d) => d.base_hash ?? null),
+          ],
         );
       }
       return { planId };

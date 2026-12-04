@@ -354,6 +354,10 @@ export async function validateContentString(
   const xssErrors = checkForXSS(data);
   errors.push(...xssErrors);
 
+  for (const at of findPlaceholderPaths(data)) {
+    errors.push({ message: `placeholder text (TODO) at ${at}: write the real content`, severity: 'error' });
+  }
+
   if (contentType === 'dialogue') {
     validateDialogueThoughts('<string>', data, warnings);
   }

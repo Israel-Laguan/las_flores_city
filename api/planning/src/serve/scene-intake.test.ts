@@ -37,10 +37,28 @@ const validScene = {
 };
 
 describe('scene intake handlers', () => {
+  test('an unreachable dialogue node makes the review fail (reachability check is on)', async () => {
+    const { repo } = memoryPlans();
+    const known = { ...lookup, locations: async () => new Map([[LOC, { weather: 'clear' }]]) } as never;
+    const dialogue = {
+      schema_version: 1, slug: 'orphaned', title: 'Orphaned', start_node_id: 'a',
+      nodes: {
+        a: { id: 'a', type: 'narrator', text: 'hi', is_end: true },
+        orphan: { id: 'orphan', type: 'narrator', text: 'never shown', is_end: true },
+      },
+    };
+    const res = await createSceneIntakeHandler({ plans: repo, lookup: known })({
+      actorId: 'a', body: { title: 't', description: 'd', scene: { ...validScene, dialogue_refs: ['orphaned'] }, dialogues: [dialogue] },
+    });
+    const data = (res.body as { data: { status: string; review: { ok: boolean; issues: Array<{ code: string }> } } }).data;
+    expect(data.review.issues.some((i) => /UNREACHABLE|ORPHAN/i.test(i.code))).toBe(true);
+    expect(data.status).toBe('draft');
+  });
+
   test('a valid proposal is stored as proposed with a clean review and one scene_def delta', async () => {
     const { repo } = memoryPlans();
     const known = { ...lookup, locations: async () => new Map([[LOC, { weather: 'clear' }]]) } as never;
-    const res = await createSceneIntakeHandler({ plans: repo, lookup: known })({ body: { title: 't', description: 'd', scene: validScene } });
+    const res = await createSceneIntakeHandler({ plans: repo, lookup: known })({ actorId: 'a', body: { title: 't', description: 'd', scene: validScene } });
     const data = (res.body as { data: { status: string; deltas: PlanDelta[]; review: { ok: boolean } } }).data;
     expect(data.review.ok).toBe(true);
     expect(data.status).toBe('proposed');
@@ -49,7 +67,7 @@ describe('scene intake handlers', () => {
 
   test('400 on a malformed body, nothing stored', async () => {
     const { repo, rows } = memoryPlans();
-    const res = await createSceneIntakeHandler({ plans: repo, lookup })({ body: { title: 't' } });
+    const res = await createSceneIntakeHandler({ plans: repo, lookup })({ actorId: 'a', body: { title: 't' } });
     expect(res.status).toBe(400);
     expect(rows.size).toBe(0);
   });
@@ -68,18 +86,23 @@ describe('scene intake handlers', () => {
   test('get returns 400 for a bad id, 404 for a missing plan, and the plan with a fresh review', async () => {
     const { repo } = memoryPlans();
     const get = getSceneIntakeHandler({ plans: repo, lookup });
-    expect((await get({ params: { planId: 'nope' } })).status).toBe(400);
-    expect((await get({ params: { planId: '00000000-0000-4000-8000-000000000099' } })).status).toBe(404);
-    const created = await createSceneIntakeHandler({ plans: repo, lookup })({ body: { title: 't', description: 'd', scene: {} } });
+    expect((await get({ actorId: 'a', params: { planId: 'nope' } })).status).toBe(400);
+    expect((await get({ actorId: 'a', params: { planId: '00000000-0000-4000-8000-000000000099' } })).status).toBe(404);
+    const created = await createSceneIntakeHandler({ plans: repo, lookup })({ actorId: 'a', body: { title: 't', description: 'd', scene: {} } });
     const { planId } = (created.body as { data: { planId: string } }).data;
-    const res = await get({ params: { planId } });
+    const res = await get({ actorId: 'a', params: { planId } });
     expect(res.status).toBe(200);
     expect((res.body as { data: { deltas: unknown[]; review: unknown } }).data.deltas).toHaveLength(1);
   });
 
-  test('list clamps the limit', async () => {
-    const { repo } = memoryPlans();
-    const res = await listSceneIntakeHandler({ plans: repo })({ query: { limit: '9999' } });
-    expect(res.status).toBe(200);
+  test('list clamps the limit to 100 and defaults a bad one to 25', async () => {
+    const seen: number[] = [];
+    const repo = { ...memoryPlans().repo, listPlans: async (n: number) => { seen.push(n); return []; } };
+    const list = listSceneIntakeHandler({ plans: repo });
+    await list({ actorId: 'a', query: { limit: '9999' } });
+    await list({ actorId: 'a', query: { limit: 'abc' } });
+    await list({ actorId: 'a', query: { limit: '7' } });
+    await list({ actorId: 'a' });
+    expect(seen).toEqual([100, 25, 7, 25]);
   });
 });

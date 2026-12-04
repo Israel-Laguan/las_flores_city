@@ -40,3 +40,11 @@ describe('validateYAMLFile placeholder guard', () => {
     expect(res.errors.filter((e) => /placeholder/.test(e.message))).toEqual([]);
   });
 });
+
+describe('validateContentString placeholder guard', () => {
+  it('rejects submitted content that still has TODO placeholder text', async () => {
+    const { validateContentString } = await import('../../src/content/validate.js');
+    const res = await validateContentString("id: d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f80\nname: X\ndescription: 'TODO: Add description'\nstart_node_id: start\nnodes:\n  start:\n    id: start\n    type: narrator\n    text: hi\n    is_end: true\n", 'dialogue');
+    expect(res.errors.some((e) => /placeholder text \(TODO\) at description/.test(e.message))).toBe(true);
+  });
+});

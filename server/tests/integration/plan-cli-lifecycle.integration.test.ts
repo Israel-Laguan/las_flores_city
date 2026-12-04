@@ -141,16 +141,12 @@ async function cleanupPlanArtifacts(planId: string): Promise<void> {
 }
 
 beforeAll(async () => {
-  // 001: users table.
-  // 047: planning.plans + status CHECK (initial set, no 'rejected' yet).
-  // 070: planning.critique_annotations table (with initial scope CHECK).
-  // 084: widen planning.critique_annotations.scope CHECK to include 'intake'.
-  // 086: widen planning.plans.status CHECK to include 'rejected'.
+  // 001: users table (FK target for the test user below).
+  // 110: planning.plans + planning.critique_annotations (and the other story-builder tables) in their current
+  //      shape: status CHECK incl. 'rejected', scope CHECK incl. 'intake'. It supersedes the legacy 047/070/084/086
+  //      chain, which only touches the old public.content_plans / public.critique_annotations tables.
   await applyMigration('001_initial_schema.sql');
-  await applyMigration('047_content_plans.sql');
-  await applyMigration('070_critique_annotations.sql');
-  await applyMigration('084_critique_scope_intake.sql');
-  await applyMigration('086_content_plans_rejected.sql');
+  await applyMigration('110_planning_story_builder.sql');
 
   // Test user — created in beforeAll, removed in afterAll. The `role` column
   // is added by 043_user_roles.sql; if the test DB has not yet applied it, the

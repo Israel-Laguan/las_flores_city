@@ -66,8 +66,8 @@ async function main(): Promise<void> {
     const plan = row.rows[0];
 
     console.log(`\nPlan ${planId} (actor ${actor.id}/${actor.role}):`);
-    check('content_plans.status = proposed', plan?.status === 'proposed', plan?.status);
-    check('content_plans.created_by = actor', plan?.created_by === actor.id, plan?.created_by);
+    check('planning.plans.status = proposed', plan?.status === 'proposed', plan?.status);
+    check('planning.plans.created_by = actor', plan?.created_by === actor.id, plan?.created_by);
 
     // Neo4j deltas + edges
     const neo = await runNeo4jTransaction(async (tx: any) => {

@@ -10,9 +10,14 @@ describe('findPlaceholderPaths', () => {
   it('ignores real prose that merely contains the word, non-strings and null', () => {
     expect(findPlaceholderPaths({ a: 'Todos los dias', b: 'A TODO list on the wall', c: 5, d: null, e: [] })).toEqual([]);
   });
-  it('stops at the depth limit instead of recursing forever', () => {
-    const cyc: any = {}; let cur = cyc; for (let i = 0; i < 50; i++) { cur.n = {}; cur = cur.n; }
-    cur.leaf = 'TODO';
-    expect(findPlaceholderPaths(cyc)).toEqual([]);
+  it('finds a TODO nested far deeper than any fixed cap would allow', () => {
+    const root: any = {}; let cur = root;
+    for (let i = 0; i < 200; i++) { cur.n = {}; cur = cur.n; }
+    cur.leaf = 'TODO: deep';
+    expect(findPlaceholderPaths(root)).toHaveLength(1);
+  });
+  it('terminates on a cyclic graph (YAML aliases) and still reports the TODO once', () => {
+    const a: any = { text: 'TODO: x' }; a.self = a;
+    expect(findPlaceholderPaths({ a, b: a })).toEqual(['a.text']);
   });
 });

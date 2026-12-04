@@ -220,11 +220,6 @@ async function runHarnessStagePublish(
     throw new Error(stageResult.error ?? 'Staging failed');
   }
 
-  // Persist any plan changes made while staging
-  await queryOLTP(
-    'UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2',
-    [plan, planId],
-  );
   if (jobId) await commitStage(jobId, 'staging');
   if (jobId) {
     await updateJobRun(jobId, { partialResult: { stage: stageResult } });
