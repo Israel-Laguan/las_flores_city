@@ -71,10 +71,10 @@ function validDelta(): unknown {
 let neo4jLive = false;
 
 beforeAll(async () => {
-  // Ensure the `critique_annotations` table exists (same pattern as ai-critique).
+  // Ensure the `planning.critique_annotations` table exists (same pattern as ai-critique).
   await withSchemaLock(async (client) => {
     await client.query(
-      `CREATE TABLE IF NOT EXISTS critique_annotations (
+      `CREATE TABLE IF NOT EXISTS planning.critique_annotations (
          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
          type VARCHAR(20) NOT NULL CHECK (type IN ('conflict', 'suggestion')),
          severity VARCHAR(10) NOT NULL CHECK (severity IN ('error', 'warning', 'info')),
@@ -87,7 +87,7 @@ beforeAll(async () => {
          input_hash VARCHAR(64) NOT NULL,
          status VARCHAR(20) NOT NULL DEFAULT 'open'
            CHECK (status IN ('open', 'addressed', 'dismissed')),
-         plan_id UUID NOT NULL REFERENCES content_plans(id) ON DELETE CASCADE,
+         plan_id UUID NOT NULL REFERENCES planning.plans(id) ON DELETE CASCADE,
          item_ids TEXT[] DEFAULT '{}',
          created_at TIMESTAMPTZ DEFAULT NOW(),
          is_marker BOOLEAN NOT NULL DEFAULT FALSE
@@ -102,14 +102,14 @@ beforeAll(async () => {
     [TEST_USER_ID],
   );
   await queryOLTP(
-    `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+    `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
      VALUES ($1, 'M29 chat-apply-delta integration', $2::jsonb, 'draft', $3)
      ON CONFLICT (id) DO NOTHING`,
     [TEST_PLAN_ID, JSON.stringify(planJson), TEST_USER_ID],
   );
   // Durable open annotation — the "to be resolved" conflict the apply marks.
   await queryOLTP(
-    `INSERT INTO critique_annotations
+    `INSERT INTO planning.critique_annotations
        (id, type, severity, description, evidence, related_entities,
         scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker)
      VALUES ($1, 'conflict', 'error', 'Fixture conflict for M29 apply-delta',
@@ -127,8 +127,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await queryOLTP(`DELETE FROM critique_annotations WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
-  await queryOLTP(`DELETE FROM content_plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
+  await queryOLTP(`DELETE FROM planning.critique_annotations WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
+  await queryOLTP(`DELETE FROM planning.plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
   await queryOLTP(`DELETE FROM users WHERE id = $1`, [TEST_USER_ID]).catch(() => {});
   if (neo4jLive) await cleanupNeo4j();
   await closeNeo4j();
@@ -155,7 +155,7 @@ describe('chat-apply-delta contract (always)', () => {
     const bad = { id: crypto.randomUUID(), planId: TEST_PLAN_ID, nodeType: 'Character', nodeId: CHAR_ID, op: 'DOES_NOT_EXIST', fields: {}, createdAt: new Date().toISOString() };
     await expect(service.applyDeltas(TEST_PLAN_ID, [bad as never], [], ANNOTATION_ID)).rejects.toBeInstanceOf(ChatDeltaValidationError);
 
-    const row = await queryOLTP<{ status: string }>(`SELECT status FROM critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
+    const row = await queryOLTP<{ status: string }>(`SELECT status FROM planning.critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
     expect(row.rows[0].status).toBe('open');
   });
 
@@ -182,7 +182,7 @@ describe('chat-apply-delta contract (always)', () => {
       else process.env.NEO4J_ENABLED = prev;
     }
     // The gate threw before any write or status change.
-    const row = await queryOLTP<{ status: string }>(`SELECT status FROM critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
+    const row = await queryOLTP<{ status: string }>(`SELECT status FROM planning.critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
     expect(row.rows[0].status).toBe('open');
   });
 });
@@ -199,7 +199,7 @@ describe('chat-apply-delta run (Neo4j-backed, optional)', () => {
     const deltas = await getDeltasForPlan(TEST_PLAN_ID);
     expect(deltas.some((d) => d.nodeId === CHAR_ID && d.op === 'MODIFY')).toBe(true);
 
-    const ann = await queryOLTP<{ status: string }>(`SELECT status FROM critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
+    const ann = await queryOLTP<{ status: string }>(`SELECT status FROM planning.critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
     expect(ann.rows[0].status).toBe('addressed');
 
     // The merged-view refresh surfaces the new shadow node (planId = the plan).
@@ -213,7 +213,7 @@ describe('chat-apply-delta run (Neo4j-backed, optional)', () => {
     // The preceding Neo4j-backed test marks this annotation 'addressed'; reset
     // it so the failure path below actually validates the absence of the
     // 'addressed' side-effect from a rejected request.
-    await queryOLTP(`UPDATE critique_annotations SET status = 'open' WHERE id = $1`, [ANNOTATION_ID]);
+    await queryOLTP(`UPDATE planning.critique_annotations SET status = 'open' WHERE id = $1`, [ANNOTATION_ID]);
 
     // Valid MODIFY delta for an existing canonical node…
     const goodDelta = validDelta();
@@ -235,7 +235,7 @@ describe('chat-apply-delta run (Neo4j-backed, optional)', () => {
     // No delta was persisted — the proposal did not partially apply.
     expect(await getDeltasForPlan(TEST_PLAN_ID)).toHaveLength(0);
     // The conflict was NOT marked addressed (the request failed).
-    const ann = await queryOLTP<{ status: string }>(`SELECT status FROM critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
+    const ann = await queryOLTP<{ status: string }>(`SELECT status FROM planning.critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
     expect(ann.rows[0].status).toBe('open');
   });
 

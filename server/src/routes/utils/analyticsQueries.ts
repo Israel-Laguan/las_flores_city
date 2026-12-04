@@ -96,28 +96,28 @@ export interface AdminAnalyticsData {
 export async function fetchAdminAnalytics(): Promise<AdminAnalyticsData> {
   const [plans24h, plans7d, eventsByType, avgItemsPerPlan, terminalEvents, tokensCost] = await Promise.all([
     queryOLTP<{ count: string }>(
-      `SELECT count(*)::int AS count FROM admin_events
+      `SELECT count(*)::int AS count FROM planning.admin_events
        WHERE event_type = 'plan_created' AND created_at > NOW() - INTERVAL '24 hours'`
     ),
     queryOLTP<{ count: string }>(
-      `SELECT count(*)::int AS count FROM admin_events
+      `SELECT count(*)::int AS count FROM planning.admin_events
        WHERE event_type = 'plan_created' AND created_at > NOW() - INTERVAL '7 days'`
     ),
     queryOLTP<{ event_type: string; count: string }>(
-      `SELECT event_type, count(*)::int AS count FROM admin_events
+      `SELECT event_type, count(*)::int AS count FROM planning.admin_events
        WHERE created_at > NOW() - INTERVAL '7 days'
        GROUP BY event_type ORDER BY count DESC`
     ),
     queryOLTP<{ avg_items: string }>(
       `SELECT round(avg((event_data->>'itemCount')::numeric), 1) AS avg_items
-       FROM admin_events
+       FROM planning.admin_events
        WHERE event_type = 'plan_created' AND created_at > NOW() - INTERVAL '7 days'`
     ),
     queryOLTP<{ verified: string; failed: string }>(
       `SELECT
          count(*) FILTER (WHERE event_type = 'plan_verified')::int AS verified,
          count(*) FILTER (WHERE event_type = 'plan_failed')::int AS failed
-       FROM admin_events
+       FROM planning.admin_events
        WHERE event_type IN ('plan_verified', 'plan_failed')
          AND created_at > NOW() - INTERVAL '7 days'`
     ),
@@ -125,7 +125,7 @@ export async function fetchAdminAnalytics(): Promise<AdminAnalyticsData> {
       `SELECT
          coalesce(sum((event_data->>'totalTokens')::numeric), 0)::numeric(12,0) AS totalTokens,
          coalesce(sum((event_data->>'estimatedCostUsd')::numeric), 0)::numeric(12,6) AS estimatedCost
-       FROM admin_events
+       FROM planning.admin_events
        WHERE event_type IN ('plan_created', 'plan_refined')
          AND created_at > NOW() - INTERVAL '7 days'`
     ),

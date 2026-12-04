@@ -1,7 +1,7 @@
 // ============================================================
 // backfill-critique-graph — promote M26 Postgres rows into graph nodes
 //
-// M27-b one-off operational script: reads durable `critique_annotations` rows
+// M27-b one-off operational script: reads durable `planning.critique_annotations` rows
 // (Postgres) and writes them as `:Conflict` / `:Suggestion` graph nodes with
 // `-[:FLAGGED_IN]-> (:Content)` edges, WITHOUT re-deriving the critique.
 // Clean-run cache markers are recreated as `:CacheMarker` nodes so the graph
@@ -70,12 +70,12 @@ async function main(): Promise<number> {
   const result = await queryOLTP<CritiqueRow>(
     `SELECT id, type, severity, description, evidence, related_entities,
             scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker
-       FROM critique_annotations
+       FROM planning.critique_annotations
       ORDER BY plan_id, scope, input_hash, ai_model`,
   );
   const rows = result.rows;
   if (rows.length === 0) {
-    console.log('[backfill-critique-graph] No critique_annotations rows to promote.');
+    console.log('[backfill-critique-graph] No planning.critique_annotations rows to promote.');
     return 0;
   }
 

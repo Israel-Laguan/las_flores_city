@@ -10,7 +10,7 @@ export async function handleGetVerificationReport(req: AuthRequest, res: any) {
     const { id } = req.params;
 
     const result = await queryOLTP<{ verification_report: any }>(
-      'SELECT verification_report FROM content_plans WHERE id = $1',
+      'SELECT verification_report FROM planning.plans WHERE id = $1',
       [id],
     );
 
@@ -28,7 +28,7 @@ export async function handleGetVerificationReport(req: AuthRequest, res: any) {
     try {
       const cr = await queryOLTP<{ checked_scope: any; findings: any; passed: boolean; created_at: any }>(
         `SELECT checked_scope, findings, passed, created_at
-           FROM conflict_reports
+           FROM planning.conflict_reports
           WHERE plan_id = $1
           ORDER BY created_at DESC
           LIMIT 1`,

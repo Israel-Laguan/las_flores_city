@@ -68,11 +68,11 @@ const fixedNeighborhood: ExistingContentContext = {
 let neo4jLive = false;
 
 beforeAll(async () => {
-  // Ensure the 070 `critique_annotations` table exists regardless of whether the
+  // Ensure the 070 `planning.critique_annotations` table exists regardless of whether the
   // migration runner has applied it yet (same pattern as ai-critique).
   await withSchemaLock(async (client) => {
     await client.query(
-      `CREATE TABLE IF NOT EXISTS critique_annotations (
+      `CREATE TABLE IF NOT EXISTS planning.critique_annotations (
          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
          type VARCHAR(20) NOT NULL CHECK (type IN ('conflict', 'suggestion')),
          severity VARCHAR(10) NOT NULL CHECK (severity IN ('error', 'warning', 'info')),
@@ -85,7 +85,7 @@ beforeAll(async () => {
          input_hash VARCHAR(64) NOT NULL,
          status VARCHAR(20) NOT NULL DEFAULT 'open'
            CHECK (status IN ('open', 'addressed', 'dismissed')),
-         plan_id UUID NOT NULL REFERENCES content_plans(id) ON DELETE CASCADE,
+         plan_id UUID NOT NULL REFERENCES planning.plans(id) ON DELETE CASCADE,
          item_ids TEXT[] DEFAULT '{}',
          created_at TIMESTAMPTZ DEFAULT NOW(),
          is_marker BOOLEAN NOT NULL DEFAULT FALSE
@@ -100,7 +100,7 @@ beforeAll(async () => {
     [TEST_USER_ID],
   );
   await queryOLTP(
-    `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+    `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
      VALUES ($1, 'M27-b graph-critique integration', $2::jsonb, 'draft', $3)
      ON CONFLICT (id) DO NOTHING`,
     [TEST_PLAN_ID, JSON.stringify(planJson), TEST_USER_ID],
@@ -115,8 +115,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await queryOLTP(`DELETE FROM critique_annotations WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
-  await queryOLTP(`DELETE FROM content_plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
+  await queryOLTP(`DELETE FROM planning.critique_annotations WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
+  await queryOLTP(`DELETE FROM planning.plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
   await queryOLTP(`DELETE FROM users WHERE id = $1`, [TEST_USER_ID]).catch(() => {});
   if (neo4jLive) await cleanupNeo4j();
   await closeNeo4j();

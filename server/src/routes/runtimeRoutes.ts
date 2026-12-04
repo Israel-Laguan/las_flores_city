@@ -1,5 +1,5 @@
 // SC-510: thin Express mount for the framework-free runtime handlers (api/runtime/src/serve).
-// Auth: legacy authMiddleware supplies req.userId, passed on as the handler's playerId.
+// Auth: legacy authMiddleware supplies req.userId, mapped to an identity.players id (PgPlayerIdentityBridge) and passed on as the handler's playerId.
 import express, { type Response } from 'express';
 import {
   RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createEndingsHandler,
@@ -8,12 +8,13 @@ import {
 } from '@las-flores/api-runtime';
 import {
   PgArtifactReader, PgDialogueProgressRepository, PgEndingCodexRepository, PgGameFlagRepository,
-  PgGameRepository, PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository,
+  PgGameRepository, PgPlayerIdentityBridge, PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository,
   pgWorldPorts, withOLTPTransaction,
 } from '@las-flores/db';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 
 export function createRuntimeRouter(): express.Router {
+  const identity = new PgPlayerIdentityBridge();
   const games = new PgGameRepository();
   const revisions = new PgRevisionReader();
   const flags = new PgGameFlagRepository();
@@ -53,7 +54,7 @@ export function createRuntimeRouter(): express.Router {
   const mount = (h: (r: HandlerRequest) => Promise<HandlerResponse>): express.RequestHandler => async (req: AuthRequest, res: Response) => {
     try {
       const out = await h({
-        playerId: req.userId as string,
+        playerId: await identity.resolvePlayerId(req.userId as string),
         params: req.params as Record<string, string>,
         headers: req.headers,
         body: req.body as Record<string, unknown> | undefined,

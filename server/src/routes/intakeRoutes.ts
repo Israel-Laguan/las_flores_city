@@ -15,6 +15,7 @@ import { adminStoryBeatsRouter } from './admin-story-beats.js';
 import { adminAiConfigRouter } from './admin-ai-config.js';
 import { adminListViewsRouter } from './admin-list-views.js';
 import { adminStoryBuilderRouter } from './admin-story-builder.js';
+import { createSceneIntakeRouter } from './admin-scene-intake.js';
 import { adminAssetRouter } from './admin-asset.js';
 import { adminStatsRouter } from './admin-stats.js';
 import { adminAnalyticsRouter } from './admin-analytics.js';
@@ -57,6 +58,7 @@ export function registerIntakeRoutes(app: express.Express, opts?: { skipShared?:
   app.use('/admin/ai-config', adminAiConfigRouter);
   app.use('/admin', adminListViewsRouter);
   app.use('/admin/story-builder', adminStoryBuilderRouter);
+  app.use('/admin/scene-intake', createSceneIntakeRouter()); // SC-M4
   app.use('/admin/asset', adminAssetRouter);
   app.use('/admin/stats', adminStatsRouter);
   app.use('/admin/analytics', adminAnalyticsRouter);

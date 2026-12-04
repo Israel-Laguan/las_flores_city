@@ -105,7 +105,7 @@ export async function publishChosenDrafts(
     client ? client.query<T>(text, params) : queryOLTP<T>(text, params);
 
   const load = await exec<{ plan_json: any }>(
-    'SELECT plan_json FROM content_plans WHERE id = $1',
+    'SELECT plan_json FROM planning.plans WHERE id = $1',
     [planId],
   );
   if (load.rows.length === 0) {
@@ -198,7 +198,7 @@ export async function publishChosenDrafts(
     }
   }
 
-  await exec('UPDATE content_plans SET plan_json = $1, updated_at = NOW() WHERE id = $2', [
+  await exec('UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2', [
     plan,
     planId,
   ]);

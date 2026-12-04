@@ -101,7 +101,7 @@ async function main(): Promise<void> {
     const actor = await resolveActor(infra.queryOLTP, options);
 
     const planRow = await infra.queryOLTP<{ id: string; status: string; description: string | null }>(
-      `SELECT id, status, description FROM content_plans WHERE id = $1`,
+      `SELECT id, status, description FROM planning.plans WHERE id = $1`,
       [options.planId],
     );
     if (planRow.rows.length === 0) {

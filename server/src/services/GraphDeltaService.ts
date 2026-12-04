@@ -3,7 +3,7 @@
 // GraphDeltaService — plan delta model (ADD / MODIFY / DELETE)
 //
 // Plans (READ path this milestone; write/merge is M28) are expressed as deltas
-// tagged with `plan_id` referencing `content_plans(id)`:
+// tagged with `plan_id` referencing `planning.plans(id)`:
 //   - ADD     : a new `:ContentDelta` node (no canonical `:Content` yet)
 //   - MODIFY  : a shadow `:ContentDelta` node (same `(nodeType, nodeId)` as the
 //               canonical node) carrying the proposed changed fields

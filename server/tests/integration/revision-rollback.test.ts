@@ -45,17 +45,17 @@ async function applyMigration(filename: string): Promise<void> {
 
 async function clearState(): Promise<void> {
   await pool.query(
-    `DELETE FROM canon_revisions WHERE plan_id = $1 OR entity_id = $2::uuid`,
+    `DELETE FROM planning.canon_revisions WHERE plan_id = $1 OR entity_id = $2::uuid`,
     [PLAN_ID, CHARACTER_ID],
   );
   await pool.query(
-    `DELETE FROM patches WHERE plan_id = $1`,
+    `DELETE FROM planning.patches WHERE plan_id = $1`,
     [PLAN_ID],
   );
   await pool.query(`DELETE FROM characters WHERE id = ANY($1::uuid[])`, [
     [CHARACTER_ID, NEW_CHARACTER_ID],
   ]);
-  await pool.query(`DELETE FROM content_plans WHERE id = $1::uuid`, [PLAN_ID]);
+  await pool.query(`DELETE FROM planning.plans WHERE id = $1::uuid`, [PLAN_ID]);
 }
 
 describe('revision-rollback', () => {
@@ -65,7 +65,7 @@ describe('revision-rollback', () => {
         process.env.DATABASE_URL || 'postgresql://las_flores:las_flores_dev_password@localhost:5434/las_flores',
       connectionTimeoutMillis: 5000,
     });
-    // Ensure the M24 tables exist. The admin_events CHECK constraint is
+    // Ensure the M24 tables exist. The planning.admin_events CHECK constraint is
     // already widened by later migrations (087/088); re-running 067/068
     // would narrow-then-validate it against newer event types and fail.
     await applyMigration('064_patch_versioning.sql');
@@ -74,9 +74,9 @@ describe('revision-rollback', () => {
     // Clean any prior state for our synthetic ids.
     await clearState();
 
-    // Create a synthetic content_plans row (required FK for plan_id).
+    // Create a synthetic planning.plans row (required FK for plan_id).
     await pool.query(
-      `INSERT INTO content_plans (id, description, plan_json, status)
+      `INSERT INTO planning.plans (id, description, plan_json, status)
        VALUES ($1::uuid, 'revision rollback fixture', '{"items":[],"links":[]}'::jsonb, 'draft')`,
       [PLAN_ID],
     );
@@ -170,7 +170,7 @@ test('rollback restores the prior canon snapshot via lookup', async () => {
   test('rejecting a patch is a no-op on canon', async () => {
     // Reject does not touch canon — this is the "patch → rejected → no-op" contract.
     const c = await queryOLTP<{ id: string }>(
-      `INSERT INTO patches (plan_id, title, status) VALUES ($1, 'proposed noop', 'proposed') RETURNING id`,
+      `INSERT INTO planning.patches (plan_id, title, status) VALUES ($1, 'proposed noop', 'proposed') RETURNING id`,
       [PLAN_ID],
     );
     const patchId = c.rows[0].id;

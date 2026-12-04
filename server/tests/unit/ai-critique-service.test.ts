@@ -96,7 +96,7 @@ describe('AICritiqueService', () => {
 
     expect(result.cached).toBe(false);
     const inserts = mockQueryOLTP.mock.calls.filter(
-      (call) => typeof call[0] === 'string' && (call[0] as string).includes('INSERT INTO critique_annotations'),
+      (call) => typeof call[0] === 'string' && (call[0] as string).includes('INSERT INTO planning.critique_annotations'),
     );
     // Non-vacuous: the mock must have produced and persisted at least one annotation.
     expect(inserts.length).toBeGreaterThan(0);
@@ -140,7 +140,7 @@ describe('AICritiqueService', () => {
     mockQueryOLTP.mockResolvedValue({ rowCount: 1 } as any);
     await service.setAnnotationStatus('ann-1', 'dismissed');
     const update = mockQueryOLTP.mock.calls.find(
-      (call) => typeof call[0] === 'string' && (call[0] as string).includes('UPDATE critique_annotations'),
+      (call) => typeof call[0] === 'string' && (call[0] as string).includes('UPDATE planning.critique_annotations'),
     );
     expect(update).toBeDefined();
     expect(update![1]).toEqual(['dismissed', 'ann-1']);
@@ -172,7 +172,7 @@ describe('AICritiqueService', () => {
     mockQueryOLTP.mockResolvedValue({ rowCount: 0 } as any);
     await service.clearAnnotations(PLAN_ID);
     const del = mockQueryOLTP.mock.calls.find(
-      (call) => typeof call[0] === 'string' && (call[0] as string).includes('DELETE FROM critique_annotations'),
+      (call) => typeof call[0] === 'string' && (call[0] as string).includes('DELETE FROM planning.critique_annotations'),
     );
     expect(del).toBeDefined();
     expect(del![1]).toEqual([PLAN_ID]);

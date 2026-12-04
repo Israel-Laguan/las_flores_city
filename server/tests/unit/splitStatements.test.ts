@@ -20,7 +20,7 @@ DECLARE
   updated INT;
 BEGIN
   LOOP
-    UPDATE job_runs SET run_token = gen_random_uuid();
+    UPDATE planning.job_runs SET run_token = gen_random_uuid();
     GET DIAGNOSTICS updated = ROW_COUNT;
     COMMIT;
     EXIT WHEN updated = 0;

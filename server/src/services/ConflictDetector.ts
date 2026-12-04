@@ -64,7 +64,7 @@ export class ConflictDetector {
   /**
    * Run the bounded neighborhood-scoped checks over a plan's items, build a
    * `ConflictReport` recording the honest checked-scope per rule, and persist
-   * it to the `conflict_reports` table. Returns the report.
+   * it to the `planning.conflict_reports` table. Returns the report.
    */
   async detectConflicts(
     plan: ContentPlan,
@@ -306,7 +306,7 @@ export class ConflictDetector {
   private async persistReport(report: ConflictReport): Promise<void> {
     try {
       await queryOLTP(
-        `INSERT INTO conflict_reports (plan_id, patch_id, checked_scope, findings, passed)
+        `INSERT INTO planning.conflict_reports (plan_id, patch_id, checked_scope, findings, passed)
          VALUES ($1, $2, $3, $4, $5)`,
         [
           report.planId,

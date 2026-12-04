@@ -4,12 +4,17 @@ import '../styles/dialogue.css';
 import { buildDialogueHTML, buildChoiceButtons } from '../utils/dialogue-templates';
 import { Typewriter } from '../utils/Typewriter';
 import { disableChoiceButtons, enableChoiceButtons, attachChoiceButtonListeners } from '../utils/dialogueButtons';
-import * as api from '../utils/api';
+import * as legacyApi from '../utils/api';
+import * as runtimeDialogue from '../utils/runtimeDialogue';
 import { getLocalKey } from '../utils/crypto';
 
 export type { DialogueNode } from '../types/dialogue';
 import type { DialogueNode } from '../types/dialogue';
 import type { DialogueSpeakers } from '../types/dialogue';
+
+// SC-E9 P0a: VITE_RUNTIME_DIALOGUE=true serves dialogue from /api/runtime instead of the legacy /dialogue routes.
+// Only the dialogue calls swap; everything else on `api` is untouched. Read at startup (Vite freezes import.meta.env).
+const api = import.meta.env.VITE_RUNTIME_DIALOGUE === 'true' ? { ...legacyApi, ...runtimeDialogue } : legacyApi;
 
 enum DialogueUIState {
   HIDDEN = 'HIDDEN',

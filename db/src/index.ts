@@ -14,6 +14,8 @@ export type {
   TxRunner,
 } from './planning/PgEntityEdgesRepository.js';
 export { PgFlagRegistry } from './planning/PgFlagRegistry.js';
+export { PgPlanCanonLookup } from './planning/PgPlanCanonLookup.js';
+export { PgPlanRepository } from './planning/PgPlanRepository.js';
 export { PgPersonalityPoolRepository, PgCharacterPoolRepository } from './planning/PgPersonalityPoolRepository.js';
 export { PgRevisionRepository } from './planning/PgRevisionRepository.js';
 export { PgSceneDefRepository } from './planning/PgSceneDefRepository.js';
@@ -26,6 +28,7 @@ export {
   PgGameRepository,
   PgResolutionRepository,
 } from './runtime/PgGameStateRepositories.js';
+export { PgPlayerIdentityBridge, type PlayerIdentityResolver } from './runtime/PgPlayerIdentityBridge.js';
 export { PgRevisionReader } from './runtime/PgRevisionReader.js';
 export * from './runtime/PgSimulationRepositories.js';
 export { pgWorldPorts, withPgWorldPorts } from './runtime/PgWorldStateAdapter.js';

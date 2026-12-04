@@ -68,11 +68,11 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
   const service = new AICritiqueService(new MockProvider());
 
   beforeAll(async () => {
-    // Ensure the 070 `critique_annotations` table exists regardless of whether
+    // Ensure the 070 `planning.critique_annotations` table exists regardless of whether
     // the migration runner has applied it yet (same pattern as conflict-detector).
     await withSchemaLock(async (client) => {
       await client.query(
-        `CREATE TABLE IF NOT EXISTS critique_annotations (
+        `CREATE TABLE IF NOT EXISTS planning.critique_annotations (
            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
            type VARCHAR(20) NOT NULL CHECK (type IN ('conflict', 'suggestion')),
            severity VARCHAR(10) NOT NULL CHECK (severity IN ('error', 'warning', 'info')),
@@ -85,7 +85,7 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
            input_hash VARCHAR(64) NOT NULL,
            status VARCHAR(20) NOT NULL DEFAULT 'open'
              CHECK (status IN ('open', 'addressed', 'dismissed')),
-            plan_id UUID NOT NULL REFERENCES content_plans(id) ON DELETE CASCADE,
+            plan_id UUID NOT NULL REFERENCES planning.plans(id) ON DELETE CASCADE,
             item_ids TEXT[] DEFAULT '{}',
             created_at TIMESTAMPTZ DEFAULT NOW(),
             is_marker BOOLEAN NOT NULL DEFAULT FALSE
@@ -100,7 +100,7 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
       [TEST_USER_ID],
     );
     await queryOLTP(
-      `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+      `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
        VALUES ($1, 'M26 ai-critique integration', $2::jsonb, 'draft', $3)
        ON CONFLICT (id) DO NOTHING`,
       [TEST_PLAN_ID, JSON.stringify(planJson), TEST_USER_ID],
@@ -108,8 +108,8 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
   });
 
   afterAll(async () => {
-    await queryOLTP(`DELETE FROM critique_annotations WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
-    await queryOLTP(`DELETE FROM content_plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
+    await queryOLTP(`DELETE FROM planning.critique_annotations WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
+    await queryOLTP(`DELETE FROM planning.plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
     await queryOLTP(`DELETE FROM users WHERE id = $1`, [TEST_USER_ID]).catch(() => {});
     await closeConnections();
     await closeRedis();
@@ -129,7 +129,7 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
 
     // Confirmed written in the DB with provenance columns populated.
     const row = await queryOLTP<{ type: string; ai_model: string; input_hash: string; evidence: any }>(
-      `SELECT type, ai_model, input_hash, evidence FROM critique_annotations WHERE plan_id = $1 AND id = $2`,
+      `SELECT type, ai_model, input_hash, evidence FROM planning.critique_annotations WHERE plan_id = $1 AND id = $2`,
       [TEST_PLAN_ID, conflict!.id],
     );
     expect(row.rows.length).toBe(1);
@@ -149,7 +149,7 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
     expect(seeded.annotations.length).toBeGreaterThan(0);
 
     const before = await queryOLTP<{ count: string }>(
-      'SELECT count(*)::text AS count FROM critique_annotations WHERE plan_id = $1',
+      'SELECT count(*)::text AS count FROM planning.critique_annotations WHERE plan_id = $1',
       [TEST_PLAN_ID],
     );
 
@@ -159,7 +159,7 @@ describe('AICritiqueService (Postgres-backed, M26)', () => {
     expect(result.annotations.length).toBeGreaterThan(0);
 
     const after = await queryOLTP<{ count: string }>(
-      'SELECT count(*)::text AS count FROM critique_annotations WHERE plan_id = $1',
+      'SELECT count(*)::text AS count FROM planning.critique_annotations WHERE plan_id = $1',
       [TEST_PLAN_ID],
     );
     expect(after.rows[0].count).toBe(before.rows[0].count);

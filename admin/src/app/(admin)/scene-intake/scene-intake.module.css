@@ -1,0 +1,10 @@
+.main { padding: 2rem; min-height: 100vh; }
+.muted { color: var(--muted); }
+.editor { width: 100%; min-height: 16rem; font-family: monospace; padding: 0.75rem; border-radius: 5px; }
+.submit { margin: 0.75rem 0; padding: 0.5rem 1rem; }
+.errorBox { background: var(--danger-bg); border: 1px solid var(--danger); padding: 1rem; border-radius: 5px; margin-top: 1rem; }
+.ok { color: var(--success); font-size: 0.9rem; }
+.bad { color: var(--danger); font-size: 0.9rem; }
+.table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+.table th, .table td { text-align: left; padding: 0.4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.link { background: none; border: none; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; }

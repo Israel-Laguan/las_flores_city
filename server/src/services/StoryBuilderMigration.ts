@@ -26,7 +26,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
     client ? client.query<any>(text, params) : queryOLTP<any>(text, params);
   try {
     const result = await exec(
-      'SELECT plan_json, status FROM content_plans WHERE id = $1',
+      'SELECT plan_json, status FROM planning.plans WHERE id = $1',
       [planId]
     );
 
@@ -44,7 +44,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
     // migration requests cannot both claim the row: exactly one caller observes
     // a rowCount of 1 and proceeds, the loser throws PlanStatusError below.
     const claim = await exec(
-      'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2 AND status IN (\'staged\', \'approved\')',
+      'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2 AND status IN (\'staged\', \'approved\')',
       ['migrating', planId]
     );
     if (claim.rowCount === 0) {
@@ -58,7 +58,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
     // Propagate migration failure: do not flip to 'migrated' on partial failure.
     if (!migrationResult.success) {
       await exec(
-        'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
         ['failed', planId]
       );
 
@@ -119,7 +119,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
 
     const newStatus = 'migrated';
     await exec(
-      'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
       [newStatus, planId]
     );
 
@@ -147,7 +147,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
     // unexpected error) marks the plan `failed`.
     try {
       await exec(
-        'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
         ['failed', planId]
       );
     } catch { /* ignore */ }
@@ -166,7 +166,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
  */
 export async function verifyPlan(planId: string): Promise<VerificationReport> {
   const result = await queryOLTP<{ plan_json: any; status: string }>(
-    'SELECT plan_json, status FROM content_plans WHERE id = $1',
+    'SELECT plan_json, status FROM planning.plans WHERE id = $1',
     [planId],
   );
 
@@ -190,7 +190,7 @@ export async function verifyPlan(planId: string): Promise<VerificationReport> {
   let boundedConflict: import('@las-flores/shared').ConflictReport | undefined;
   try {
     const audit = await queryOLTP<{ patch_id: string | null }>(
-      `SELECT id AS patch_id FROM patches WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      `SELECT id AS patch_id FROM planning.patches WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 1`,
       [planId],
     );
     boundedConflict = await conflictDetector.detectConflicts(plan, { patchId: audit.rows[0]?.patch_id ?? null });

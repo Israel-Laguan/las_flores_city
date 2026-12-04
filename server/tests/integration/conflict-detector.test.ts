@@ -7,7 +7,7 @@
 //   * `lineage_conflict`  — two characters claiming the same exclusive
 //     relationship slot to the same target
 //   * `checkedScope` is recorded honestly (what did we actually check?)
-//   * a `conflict_reports` row is persisted for the plan
+//   * a `planning.conflict_reports` row is persisted for the plan
 //
 // Uses dedicated synthetic UUIDs + a self-owned test user/plan, cleaned up in
 // afterAll (AGENTS.md isolation rules).
@@ -49,15 +49,15 @@ const item = (overrides: Record<string, any>): Record<string, any> => ({
 
 describe('ConflictDetector (bounded, neighborhood-scoped)', () => {
   beforeAll(async () => {
-    // Ensure the M25 `conflict_reports` table exists. Inline single-statement
+    // Ensure the M25 `planning.conflict_reports` table exists. Inline single-statement
     // DDL (same pattern as aftermath.worker.test.ts) so it works regardless of
     // whether the migration runner has applied 069 yet.
     await withSchemaLock(async (client) => {
       await client.query(
-        `CREATE TABLE IF NOT EXISTS conflict_reports (
+        `CREATE TABLE IF NOT EXISTS planning.conflict_reports (
            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-           plan_id UUID REFERENCES content_plans(id) ON DELETE CASCADE,
-           patch_id UUID REFERENCES patches(id) ON DELETE SET NULL,
+           plan_id UUID REFERENCES planning.plans(id) ON DELETE CASCADE,
+           patch_id UUID REFERENCES planning.patches(id) ON DELETE SET NULL,
            checked_scope JSONB NOT NULL DEFAULT '[]'::jsonb,
            findings JSONB NOT NULL DEFAULT '[]'::jsonb,
            passed BOOLEAN NOT NULL DEFAULT TRUE,
@@ -66,7 +66,7 @@ describe('ConflictDetector (bounded, neighborhood-scoped)', () => {
       );
     });
 
-    // Self-owned test user + plan (FK targets for conflict_reports).
+    // Self-owned test user + plan (FK targets for planning.conflict_reports).
     await queryOLTP(
       `INSERT INTO users (id, username, email, display_name, password_hash)
        VALUES ($1, 'conflict_detector_t', 'conflict_detector_t@example.com', 'Conflict Detector', 'x')
@@ -75,7 +75,7 @@ describe('ConflictDetector (bounded, neighborhood-scoped)', () => {
     );
 
     await queryOLTP(
-      `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+      `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
        VALUES ($1, 'M25 conflict-detector integration', '{}'::jsonb, 'draft', $2)
        ON CONFLICT (id) DO NOTHING`,
       [TEST_PLAN_ID, TEST_USER_ID],
@@ -83,8 +83,8 @@ describe('ConflictDetector (bounded, neighborhood-scoped)', () => {
   });
 
   afterAll(async () => {
-    await queryOLTP(`DELETE FROM conflict_reports WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
-    await queryOLTP(`DELETE FROM content_plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
+    await queryOLTP(`DELETE FROM planning.conflict_reports WHERE plan_id = $1`, [TEST_PLAN_ID]).catch(() => {});
+    await queryOLTP(`DELETE FROM planning.plans WHERE id = $1`, [TEST_PLAN_ID]).catch(() => {});
     await queryOLTP(`DELETE FROM users WHERE id = $1`, [TEST_USER_ID]).catch(() => {});
     await closeConnections();
     await closeRedis();
@@ -123,7 +123,7 @@ describe('ConflictDetector (bounded, neighborhood-scoped)', () => {
 
     // Report is persisted.
     const persisted = await queryOLTP<any>(
-      `SELECT id FROM conflict_reports WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      `SELECT id FROM planning.conflict_reports WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 1`,
       [TEST_PLAN_ID],
     );
     expect(persisted.rows.length).toBe(1);

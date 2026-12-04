@@ -272,4 +272,22 @@ describe('runValidationHarness', () => {
       expect(report.findings.some(f => f.code === 'ordering_succession')).toBe(false);
     });
   });
+
+  describe('placeholder_text (SC-903: no fill step any more)', () => {
+    it('blocks an item that still has TODO placeholder prose and names the fields', () => {
+      const plan = makePlan({ items: [item({ id: A, name: 'Diego', fields: { description: 'TODO: Add description', metadata: { mood: 'TODO: Add mood' } } })] });
+      const report = runValidationHarness(plan, makeContext());
+      expect(report.passed).toBe(false);
+      const f = report.findings.find((x) => x.code === 'placeholder_text')!;
+      expect(f.severity).toBe('error');
+      expect(f.itemIds).toEqual([A]);
+      expect(f.message).toContain('description');
+      expect(f.message).toContain('metadata.mood');
+    });
+
+    it('passes an item whose prose is real content', () => {
+      const plan = makePlan({ items: [item({ fields: { description: 'A weathered bartender.' } })] });
+      expect(runValidationHarness(plan, makeContext()).findings.some((f) => f.code === 'placeholder_text')).toBe(false);
+    });
+  });
 });

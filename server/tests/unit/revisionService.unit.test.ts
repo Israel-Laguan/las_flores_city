@@ -60,7 +60,7 @@ describe('RevisionService — createPatch', () => {
     );
     expect(id).toBe('p-11111111-1111-4111-8111-111111111111');
     const insert = mockQueryOLTP.mock.calls[0][0] as string;
-    expect(insert).toContain('INSERT INTO patches');
+    expect(insert).toContain('INSERT INTO planning.patches');
     expect(insert).toContain("'proposed'");
   });
 });
@@ -75,20 +75,20 @@ describe('RevisionService — applyPatch', () => {
     };
     // Query order inside the transaction for one `update` op:
     //  FOR UPDATE select → SAVEPOINT → row_to_json → RELEASE → nextRevision →
-    //  INSERT canon_revisions → UPDATE patches → (emitAdminEvent fallback)
+    //  INSERT planning.canon_revisions → UPDATE planning.patches → (emitAdminEvent fallback)
     queueRows([
       [patchRow],                                 // 1. SELECT patch FOR UPDATE
       [{ rows: [] }],                             // 2. SAVEPOINT (readSnapshot)
       [{ snapshot: { id: C, name: 'Charlie' } }], // 3. row_to_json (readSnapshot)
       [{ rows: [] }],                             // 4. RELEASE SAVEPOINT
       [{ next: 3 }],                              // 5. nextRevisionNumber
-      [{ rowCount: 1, rows: [] }],                // 6. INSERT canon_revisions
-      [{ rowCount: 1, rows: [] }],                // 7. UPDATE patches → applied
+      [{ rowCount: 1, rows: [] }],                // 6. INSERT planning.canon_revisions
+      [{ rowCount: 1, rows: [] }],                // 7. UPDATE planning.patches → applied
     ]);
     await expect(applyPatch('p-1', 'u-1')).resolves.toBeUndefined();
 
     const canonInsert = mockQueryOLTP.mock.calls.find((c) =>
-      (c[0] as string).includes('INSERT INTO canon_revisions'),
+      (c[0] as string).includes('INSERT INTO planning.canon_revisions'),
     );
     expect(canonInsert).toBeDefined();
     expect(canonInsert![1]).toEqual([
@@ -109,7 +109,7 @@ describe('RevisionService — rejectPatch (no-op on canon)', () => {
     queueRows([[{ status: 'proposed' }]]);
     await expect(rejectPatch('p-1', 'conflicts with existing lore', 'u-1')).resolves.toBeUndefined();
 
-    const updateCall = mockQueryOLTP.mock.calls.find((c) => (c[0] as string).includes('UPDATE patches'));
+    const updateCall = mockQueryOLTP.mock.calls.find((c) => (c[0] as string).includes('UPDATE planning.patches'));
     expect(updateCall).toBeDefined();
     expect(updateCall![0]).toContain("status = 'rejected'");
     expect(updateCall![0]).toContain('conflict_reason = $1');

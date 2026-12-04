@@ -5,6 +5,7 @@ import type {
   HarnessReport,
 } from '@las-flores/shared';
 import type { ExistingContentContext } from './types/LLMTypes.js';
+import { findPlaceholderPaths } from '../content/placeholders.js';
 
 /**
  * Deterministic validation harness (M20 / ARCHITECTURE_SEPARATION_ANALYSIS §15.5).
@@ -29,9 +30,26 @@ export function runValidationHarness(
   findings.push(...checkTimelineOverlap(plan));
   findings.push(...checkForeignKeyIntegrity(plan, context));
   findings.push(...checkOrderingSuccession(plan));
+  findings.push(...checkPlaceholderText(plan));
 
   const hasErrors = findings.some((f) => f.severity === 'error');
   return { passed: !hasErrors, findings };
+}
+
+/** No fill step exists any more, so a TODO placeholder in an approved plan would be written to content as-is. */
+function checkPlaceholderText(plan: ContentPlan): HarnessFinding[] {
+  const findings: HarnessFinding[] = [];
+  for (const item of plan.items) {
+    const paths = findPlaceholderPaths(item.fields);
+    if (paths.length === 0) continue;
+    findings.push({
+      code: 'placeholder_text',
+      severity: 'error',
+      message: `"${item.name}" still has TODO placeholder text in: ${paths.join(', ')}`,
+      itemIds: [item.id],
+    });
+  }
+  return findings;
 }
 
 /** Normalize a name/slug for collision detection (case-insensitive, punctuation-insensitive). */

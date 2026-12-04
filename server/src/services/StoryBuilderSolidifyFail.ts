@@ -33,7 +33,7 @@ async function failWithHarnessReport(
     warnings: harnessReport.findings.filter(f => f.severity === 'warning').map(f => f.message),
   };
   await queryOLTP(
-    'UPDATE content_plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
+    'UPDATE planning.plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
     ['failed', JSON.stringify(verificationReport), planId],
   );
   await setJobStatus(planId, {
@@ -54,7 +54,7 @@ async function failWithVerificationReport(
   runToken: string | undefined,
 ): Promise<void> {
   await queryOLTP(
-    'UPDATE content_plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
+    'UPDATE planning.plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
     ['failed', JSON.stringify(verificationReport), planId],
   );
   await setJobStatus(planId, {

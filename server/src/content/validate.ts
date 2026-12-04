@@ -1,4 +1,5 @@
 import * as yaml from 'js-yaml';
+import { findPlaceholderPaths } from './placeholders.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { glob } from 'glob';
@@ -245,6 +246,10 @@ export async function validateYAMLFile(filePath: string, schemaOnly: boolean = f
 
     const xssErrors = checkForXSS(data);
     errors.push(...xssErrors.map(e => ({ ...e, file: filePath })));
+
+    for (const at of findPlaceholderPaths(data)) {
+      errors.push({ file: filePath, message: `placeholder text (TODO) at ${at}: write the real content`, severity: 'error' });
+    }
 
     await validateLorePaths(filePath, data, warnings);
 
