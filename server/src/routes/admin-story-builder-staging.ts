@@ -1,5 +1,4 @@
 import { queryOLTP } from '@las-flores/infra';
-import { contentPlanService } from '../services/ContentPlanService.js';
 import { stagePlan } from '../services/StoryBuilderOrchestrator.js';
 import {
   generateLocalDrafts,
@@ -9,7 +8,6 @@ import {
   autoSelectDefaultDrafts,
 } from '../services/LocalDraftService.js';
 import { markDrafted, markChosen } from '../services/AssetNeedsService.js';
-import { createLLMProvider } from '../services/LLMService.js';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
 import { resolveContentDir } from '../services/StoryBuilderLore.js';
 import { graphIntakeService } from '../services/GraphIntakeService.js';
@@ -75,12 +73,10 @@ export async function loadPlanForStaging(
   }
 }
 
-// Runs LLM staging and the non-fatal local auto-draft generation, persisting
+// Runs staging and the non-fatal local auto-draft generation, persisting
 // results back to the database.
 export async function runStagingPipeline(plan: ContentPlan, id: string): Promise<StagingOutcome> {
-  const provider = createLLMProvider();
-  const context = await contentPlanService.gatherContext();
-  const stagingResult = await stagePlan(plan, { provider, context, planId: id });
+  const stagingResult = await stagePlan(plan);
 
   if (!stagingResult.success) {
     return { plan, success: false, error: stagingResult.error };

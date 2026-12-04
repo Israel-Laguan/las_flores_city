@@ -76,14 +76,6 @@ export class LiteLLMProvider implements LLMProvider {
     return this.callLLMText(prompt, item.fields.description || item.name);
   }
 
-  async generateFill(prompt: string): Promise<{ fields: Record<string, string>; lore_refs?: string[] }> {
-    const { result } = await this.callLLM('You are a content writer for Las Flores 2077.', prompt);
-    return {
-      fields: (result.fields as Record<string, string>) || {},
-      lore_refs: Array.isArray(result.lore_refs) ? result.lore_refs : [],
-    };
-  }
-
   async analyzeIntakeConflicts(plan: ContentPlan, context: ExistingContentContext): Promise<{ conflicts: IntakeConflictPreview[]; usage: LLMUsage | null }> {
     const systemPrompt = buildIntakeConflictPrompt(plan, context);
     const maxTokens = finiteInt(process.env.LLM_INTAKE_CONFLICT_MAX_TOKENS, 2048);

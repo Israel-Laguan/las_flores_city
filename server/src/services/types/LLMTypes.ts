@@ -50,7 +50,6 @@ export type CritiqueScopeType = CritiqueScope;
 
 export interface LLMProvider {
   generateLore(item: ContentPlanItem, context: ExistingContentContext): Promise<string>;
-  generateFill(prompt: string): Promise<{ fields: Record<string, string>; lore_refs?: string[] }>;
   analyzeIntakeConflicts(plan: ContentPlan, context: ExistingContentContext): Promise<{ conflicts: IntakeConflictPreview[]; usage: LLMUsage | null }>;
 
   /**

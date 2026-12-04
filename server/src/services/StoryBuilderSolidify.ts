@@ -13,7 +13,6 @@ import { getCache } from '@las-flores/infra';
 import { setJobStatus, JOB_CACHE_PREFIX } from './StoryBuilderJobStatus.js';
 import { runValidationHarness } from './ValidationHarnessService.js';
 import { publishChosenDrafts, type PublishResult } from './AssetPublishService.js';
-import { createLLMProvider } from './LLMService.js';
 import { contentPlanService } from './ContentPlanService.js';
 import { emitAdminEvent } from './AdminEventEmitter.js';
 import { failWithHarnessReport, failWithVerificationReport } from './StoryBuilderSolidifyFail.js';
@@ -216,13 +215,12 @@ async function runHarnessStagePublish(
     ['staging', planId],
   );
 
-  const provider = createLLMProvider();
-  const stageResult = await stagePlan(plan, { provider, context, planId });
+  const stageResult = await stagePlan(plan);
   if (!stageResult.success) {
     throw new Error(stageResult.error ?? 'Staging failed');
   }
 
-  // Persist LLM-filled fields
+  // Persist any plan changes made while staging
   await queryOLTP(
     'UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2',
     [plan, planId],

@@ -304,10 +304,9 @@ Return a JSON object with an "items" key containing an array of the modified ite
 
 // ── Intake Conflict Scan Prompt Builder (Moment 1) ────────────────────────
 // Asks the LLM for a surface-level conflict preview of a proposed plan against
-// ── Intake Conflict & Fill Prompts ────────────────────────────────────────
+// ── Intake Conflict Prompt ────────────────────────────────────────
 // Implementation lives in llmPromptsExtra.ts.
 export {
   buildIntakeConflictPrompt,
-  buildFillFieldsPrompt,
 } from './llmPromptsExtra.js';
 
