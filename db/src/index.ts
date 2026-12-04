@@ -26,6 +26,7 @@ export {
   PgGameRepository,
   PgResolutionRepository,
 } from './runtime/PgGameStateRepositories.js';
+export { PgPlayerIdentityBridge, type PlayerIdentityResolver } from './runtime/PgPlayerIdentityBridge.js';
 export { PgRevisionReader } from './runtime/PgRevisionReader.js';
 export * from './runtime/PgSimulationRepositories.js';
 export { pgWorldPorts, withPgWorldPorts } from './runtime/PgWorldStateAdapter.js';

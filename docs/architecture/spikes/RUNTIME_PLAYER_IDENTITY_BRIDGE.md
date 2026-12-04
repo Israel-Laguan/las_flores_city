@@ -1,6 +1,6 @@
 # Spike: runtime player identity bridge (follow-up to #165 / #169 SC-510)
 
-**Status:** proposed, not started. Time-box: 1 day. Output: a decision + a 1-page ADR, then a small implementation PR.
+**Status:** option A implemented (SC-E9 P0a: `db/migrations/oltp/010_legacy_user_map.sql`, `PgPlayerIdentityBridge`); the `/runtime` mount is now on by default. Unrun against a real DB; clock mapping and the other follow-ups below remain open. Time-box: 1 day. Output: a decision + a 1-page ADR, then a small implementation PR.
 
 ## Problem
 The `/runtime/*` mount (`server/src/routes/runtimeRoutes.ts`) passes `req.userId` from the legacy `authMiddleware` as `playerId`.
