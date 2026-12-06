@@ -17,11 +17,11 @@ export class PgPlanRepository implements PlanRepository {
     private readonly query: QueryFn = queryOLTP as unknown as QueryFn,
   ) {}
 
-  async createPlan(input: { title: string; description: string; status: StoredPlanStatus; createdBy?: string; deltas: PlanDelta[] }): Promise<{ planId: string }> {
+  async createPlan(input: { title: string; description: string; status: StoredPlanStatus; createdBy: string; deltas: PlanDelta[] }): Promise<{ planId: string }> {
     return this.tx(async (q) => {
       const { rows } = await q(
         'INSERT INTO planning.plans (title, description, status, created_by) VALUES ($1, $2, $3, $4) RETURNING id',
-        [input.title, input.description, input.status, input.createdBy ?? null],
+        [input.title, input.description, input.status, input.createdBy],
       );
       const planId = rows[0].id as string;
       if (input.deltas.length > 0) {

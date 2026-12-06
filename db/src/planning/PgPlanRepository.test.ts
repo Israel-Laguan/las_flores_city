@@ -25,7 +25,7 @@ describe('PgPlanRepository', () => {
   test('createPlan with no deltas inserts only the plan', async () => {
     const calls: string[] = [];
     const q = async (text: string) => { calls.push(text); return { rows: [{ id: 'p1' }], rowCount: 1 }; };
-    await new PgPlanRepository((fn) => fn(q as never), q as never).createPlan({ title: 't', description: 'd', status: 'draft', deltas: [] });
+    await new PgPlanRepository((fn) => fn(q as never), q as never).createPlan({ title: 't', description: 'd', status: 'draft', createdBy: 'u', deltas: [] });
     expect(calls).toHaveLength(1);
   });
 
