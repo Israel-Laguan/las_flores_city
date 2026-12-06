@@ -25,7 +25,7 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
     // revision token so two concurrent saves that observed the same status
     // cannot silently clobber each other's `plan_json`.
     const currentPlanRow = await queryOLTP<{ status: string; updated_at: string }>(
-      'SELECT status, updated_at::text AS updated_at FROM content_plans WHERE id = $1',
+      'SELECT status, updated_at::text AS updated_at FROM planning.plans WHERE id = $1',
       [id],
     );
 
@@ -113,7 +113,7 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
     // is a no-op and returns 0 rows, surfacing a 409 so the caller can
     // re-fetch.
     const result = await queryOLTP(
-      `UPDATE content_plans
+      `UPDATE planning.plans
        SET plan_json = $1, description = $2, status = $3, updated_at = NOW()
        WHERE id = $4
          AND status = $5

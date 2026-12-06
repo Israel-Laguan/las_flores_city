@@ -179,19 +179,19 @@ adminStoryBuilderGraphIntakeRouter.get('/plans/:id/graph-deltas', async (req: Au
     // Persisted provenance: a graph-authored plan that was rejected has its
     // deltas pruned by rejectPlan, so `deltas.length > 0` would regress to
     // false and the client would treat it as a legacy plan. Check durable
-    // provenance that survives delta pruning (admin_events source or intake
+    // provenance that survives delta pruning (planning.admin_events source or intake
     // annotations) so the flag never flips after lifecycle actions.
     let isProvenanceGraph = false;
     try {
       const prov = await queryOLTP<{ one: number }>(
         `SELECT 1 AS one
-         FROM admin_events
+         FROM planning.admin_events
          WHERE plan_id = $1
            AND event_type IN ('plan_created', 'plan_intake')
            AND (event_type = 'plan_intake' OR event_data->>'source' = 'graph-intake')
          UNION ALL
          SELECT 1 AS one
-         FROM critique_annotations
+         FROM planning.critique_annotations
          WHERE plan_id = $1 AND scope = 'intake'
          LIMIT 1`,
         [id],

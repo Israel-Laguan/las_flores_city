@@ -99,7 +99,7 @@ async function insertPlan(
   createdBy: string,
 ): Promise<void> {
   await queryOLTP(
-    `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+    `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
      VALUES ($1, $2, '{}'::jsonb, $3, $4)
      ON CONFLICT (id) DO UPDATE
        SET status = EXCLUDED.status,
@@ -115,7 +115,7 @@ async function insertAnnotation(
   status: 'open' | 'addressed' | 'dismissed' = 'open',
 ): Promise<void> {
   await queryOLTP(
-    `INSERT INTO critique_annotations
+    `INSERT INTO planning.critique_annotations
        (id, type, severity, description, evidence, related_entities,
         scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker)
      VALUES ($1, 'suggestion', 'info', 'fixture intake note', '[]'::jsonb, '[]'::jsonb,
@@ -134,23 +134,19 @@ async function cleanupPlanArtifacts(planId: string): Promise<void> {
       /* ignore */
     }
   }
-  await queryOLTP('DELETE FROM critique_annotations WHERE plan_id = $1', [planId]).catch(
+  await queryOLTP('DELETE FROM planning.critique_annotations WHERE plan_id = $1', [planId]).catch(
     () => {},
   );
-  await queryOLTP('DELETE FROM content_plans WHERE id = $1', [planId]).catch(() => {});
+  await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [planId]).catch(() => {});
 }
 
 beforeAll(async () => {
-  // 001: users table.
-  // 047: content_plans + status CHECK (initial set, no 'rejected' yet).
-  // 070: critique_annotations table (with initial scope CHECK).
-  // 084: widen critique_annotations.scope CHECK to include 'intake'.
-  // 086: widen content_plans.status CHECK to include 'rejected'.
+  // 001: users table (FK target for the test user below).
+  // 110: planning.plans + planning.critique_annotations (and the other story-builder tables) in their current
+  //      shape: status CHECK incl. 'rejected', scope CHECK incl. 'intake'. It supersedes the legacy 047/070/084/086
+  //      chain, which only touches the old public.content_plans / public.critique_annotations tables.
   await applyMigration('001_initial_schema.sql');
-  await applyMigration('047_content_plans.sql');
-  await applyMigration('070_critique_annotations.sql');
-  await applyMigration('084_critique_scope_intake.sql');
-  await applyMigration('086_content_plans_rejected.sql');
+  await applyMigration('110_planning_story_builder.sql');
 
   // Test user — created in beforeAll, removed in afterAll. The `role` column
   // is added by 043_user_roles.sql; if the test DB has not yet applied it, the
@@ -188,7 +184,7 @@ afterAll(async () => {
     ]) {
       await cleanupPlanArtifacts(id);
     }
-    await queryOLTP('DELETE FROM critique_annotations WHERE id IN ($1, $2, $3, $4, $5, $6)', [
+    await queryOLTP('DELETE FROM planning.critique_annotations WHERE id IN ($1, $2, $3, $4, $5, $6)', [
       ANNOTATION_REJECT_A,
       ANNOTATION_REJECT_B,
       ANNOTATION_DELETE,
@@ -196,7 +192,7 @@ afterAll(async () => {
       ANNOTATION_GET_2,
       ANNOTATION_GET_ENTITY,
     ]).catch(() => {});
-    await queryOLTP('DELETE FROM content_plans WHERE id::text LIKE $1', [
+    await queryOLTP('DELETE FROM planning.plans WHERE id::text LIKE $1', [
       PLAN_DIFF_PREFIX,
     ]).catch(() => {});
     await queryOLTP('DELETE FROM users WHERE id = $1', [USER_ID]).catch(() => {});
@@ -236,14 +232,14 @@ describe('M50 plan:reject CLI — integration', () => {
     // Postgres: status flipped to 'rejected' (acceptance criterion: the
     // `rejected` value is in the 086-widened CHECK).
     const row = await queryOLTP<{ status: string }>(
-      'SELECT status FROM content_plans WHERE id = $1',
+      'SELECT status FROM planning.plans WHERE id = $1',
       [PLAN_REJECT],
     );
     expect(row.rows[0]?.status).toBe('rejected');
 
     // Postgres: both open intake annotations are now 'addressed'.
     const annRows = await queryOLTP<{ status: string }>(
-      `SELECT status FROM critique_annotations
+      `SELECT status FROM planning.critique_annotations
        WHERE plan_id = $1 AND scope = 'intake'`,
       [PLAN_REJECT],
     );
@@ -326,14 +322,14 @@ describe('M50 plan:delete CLI — integration', () => {
 
     // Postgres: the row is gone.
     const row = await queryOLTP<{ id: string }>(
-      'SELECT id FROM content_plans WHERE id = $1',
+      'SELECT id FROM planning.plans WHERE id = $1',
       [PLAN_DELETE],
     );
     expect(row.rows).toHaveLength(0);
 
     // Postgres: the scope='intake' annotation is gone.
     const annRows = await queryOLTP<{ id: string }>(
-      `SELECT id FROM critique_annotations WHERE plan_id = $1`,
+      `SELECT id FROM planning.critique_annotations WHERE plan_id = $1`,
       [PLAN_DELETE],
     );
     expect(annRows.rows).toHaveLength(0);
@@ -364,7 +360,7 @@ describe('M50 plan:delete CLI — integration', () => {
 
     // The approved row MUST still be present — the refusal is non-destructive.
     const row = await queryOLTP<{ id: string }>(
-      'SELECT id FROM content_plans WHERE id = $1',
+      'SELECT id FROM planning.plans WHERE id = $1',
       [PLAN_IMMUTABLE],
     );
     expect(row.rows).toHaveLength(1);
@@ -398,7 +394,7 @@ describe('M50 plan:get CLI — integration', () => {
     // A non-intake annotation (scope='entity') must NOT show up in the open
     // list — the CLI surfaces only intake-scoped notes an author can reply to.
     await queryOLTP(
-      `INSERT INTO critique_annotations
+      `INSERT INTO planning.critique_annotations
          (id, type, severity, description, evidence, related_entities,
           scope, ai_model, input_hash, status, plan_id, item_ids, created_at, is_marker)
        VALUES ($1, 'conflict', 'info', 'entity-scope note', '[]'::jsonb, '[]'::jsonb,

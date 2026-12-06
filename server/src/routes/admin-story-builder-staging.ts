@@ -1,5 +1,4 @@
 import { queryOLTP } from '@las-flores/infra';
-import { contentPlanService } from '../services/ContentPlanService.js';
 import { stagePlan } from '../services/StoryBuilderOrchestrator.js';
 import {
   generateLocalDrafts,
@@ -9,7 +8,6 @@ import {
   autoSelectDefaultDrafts,
 } from '../services/LocalDraftService.js';
 import { markDrafted, markChosen } from '../services/AssetNeedsService.js';
-import { createLLMProvider } from '../services/LLMService.js';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
 import { resolveContentDir } from '../services/StoryBuilderLore.js';
 import { graphIntakeService } from '../services/GraphIntakeService.js';
@@ -29,7 +27,7 @@ export async function loadPlanForStaging(
   allowedStatuses: string[],
 ): Promise<{ plan: ContentPlan; error?: { status: number; message: string } }> {
   const result = await queryOLTP<{ plan_json: any; status: string }>(
-    `UPDATE content_plans
+    `UPDATE planning.plans
      SET status = 'staging', updated_at = NOW()
      WHERE id = $1 AND status = ANY($2::text[])
      RETURNING plan_json, status`,
@@ -38,7 +36,7 @@ export async function loadPlanForStaging(
 
   if (result.rows.length === 0) {
     const current = await queryOLTP<{ status: string }>(
-      'SELECT status FROM content_plans WHERE id = $1',
+      'SELECT status FROM planning.plans WHERE id = $1',
       [id],
     );
     const currentStatus = current.rows[0]?.status;
@@ -75,18 +73,16 @@ export async function loadPlanForStaging(
   }
 }
 
-// Runs LLM staging and the non-fatal local auto-draft generation, persisting
+// Runs staging and the non-fatal local auto-draft generation, persisting
 // results back to the database.
 export async function runStagingPipeline(plan: ContentPlan, id: string): Promise<StagingOutcome> {
-  const provider = createLLMProvider();
-  const context = await contentPlanService.gatherContext();
-  const stagingResult = await stagePlan(plan, { provider, context, planId: id });
+  const stagingResult = await stagePlan(plan);
 
   if (!stagingResult.success) {
     return { plan, success: false, error: stagingResult.error };
   }
 
-  await queryOLTP('UPDATE content_plans SET plan_json = $1, updated_at = NOW() WHERE id = $2', [plan, id]);
+  await queryOLTP('UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2', [plan, id]);
 
   const contentDir = resolveContentDir();
   try {
@@ -114,7 +110,7 @@ export async function runStagingPipeline(plan: ContentPlan, id: string): Promise
     }
     await autoSelectDefaultDrafts(plan, contentDir);
 
-    await queryOLTP('UPDATE content_plans SET plan_json = $1, updated_at = NOW() WHERE id = $2', [plan, id]);
+    await queryOLTP('UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2', [plan, id]);
   } catch (err: any) {
     console.warn(`[story-builder] Auto-draft generation failed (non-fatal): ${err.message}`);
   }

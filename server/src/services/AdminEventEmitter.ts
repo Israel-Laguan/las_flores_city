@@ -24,10 +24,14 @@ export function emitAdminEvent(
   createdBy?: string,
 ): Promise<void> {
   return queryOLTP(
-    `INSERT INTO admin_events (event_type, event_data, plan_id, created_by)
+    `INSERT INTO planning.admin_events (event_type, event_data, plan_id, created_by)
      VALUES ($1, $2::jsonb, $3, $4)`,
     [eventType, JSON.stringify(eventData), planId || null, createdBy || null],
   )
     .then(() => {})
-    .catch(() => {});
+    // Fire-and-forget by design (an audit write must not fail the request), but never silently: a missing table or
+    // grant would otherwise drop events with no trace.
+    .catch((err: unknown) => {
+      console.warn(`[admin-events] failed to record ${eventType}: ${err instanceof Error ? err.message : String(err)}`);
+    });
 }

@@ -21,7 +21,7 @@ adminStoryBuilderLoreRouter.post('/plans/:id/items/:itemId/lore', async (req: Au
 
     // Load plan from DB
     const result = await queryOLTP<{ plan_json: any; status: string }>(
-      'SELECT plan_json, status FROM content_plans WHERE id = $1',
+      'SELECT plan_json, status FROM planning.plans WHERE id = $1',
       [planId]
     );
 

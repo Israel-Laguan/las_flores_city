@@ -6,7 +6,7 @@ import { fetchAnalyticsQueries, fetchAdminAnalytics, fetchMissionClaimStats } fr
  * Admin Analytics Router
  *
  * Provides content authoring analytics by querying the OLAP player_events table
- * and admin_events table. All routes require admin/developer role.
+ * and planning.admin_events table. All routes require admin/developer role.
  */
 export const adminAnalyticsRouter = express.Router();
 
@@ -43,7 +43,7 @@ adminAnalyticsRouter.get('/summary', async (_req, res) => {
 /**
  * GET /admin/analytics/story-builder
  *
- * Returns Story Builder analytics from the admin_events OLAP table:
+ * Returns Story Builder analytics from the planning.admin_events OLTP table:
  * - Plans created (24h / 7d)
  * - Event breakdown by type
  * - Average items per plan

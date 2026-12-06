@@ -50,9 +50,9 @@ export function registerGameRoutes(app: express.Express, opts?: { skipShared?: b
     app.use('/auth', authRouter);
   }
 
-  // Off by default: authMiddleware yields a legacy users.id, but runtime.games.player_id is an identity.players id
-  // (see docs/architecture/spikes/RUNTIME_PLAYER_IDENTITY_BRIDGE.md). Enable only where those ids line up.
-  if (process.env.RUNTIME_HTTP_ENABLED === 'true') app.use('/runtime', createRuntimeRouter());
+  // On by default (SC-E9 P0a): PgPlayerIdentityBridge maps the legacy users.id to an identity.players id
+  // (docs/architecture/spikes/RUNTIME_PLAYER_IDENTITY_BRIDGE.md). Set RUNTIME_HTTP_ENABLED=false to unmount.
+  if (process.env.RUNTIME_HTTP_ENABLED !== 'false') app.use('/runtime', createRuntimeRouter());
   app.use('/player', playerRouter);
   app.use('/location', locationRouter);
   app.use('/dialogue', dialogueRouter);

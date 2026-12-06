@@ -204,7 +204,7 @@ export function deleteUsage(): string {
   return [
     'Usage: npm run plan:delete --workspace=server -- <planId> --yes [options]',
     '',
-    'Hard-delete a plan: removes the content_plans row, its planId-scoped',
+    'Hard-delete a plan: removes the planning.plans row, its planId-scoped',
     'ContentDelta nodes/edges from Neo4j, and its scope=intake annotations.',
     'Destructive and irreversible — requires --yes. Refuses approved/staged/',
     'migrated/verified/solidified plans; only proposed/rejected are deletable.',

@@ -65,7 +65,7 @@ adminStoryBuilderActionsRouter.post('/plans/:id/stage', async (req: AuthRequest,
     const outcome = await runStagingPipeline(loaded.plan, id);
 
     const newStatus = outcome.success ? 'staged' : 'failed';
-    await queryOLTP('UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
+    await queryOLTP('UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
 
     emitAdminEvent(
       outcome.success ? 'plan_staged' : 'plan_failed',
@@ -181,7 +181,7 @@ adminStoryBuilderActionsRouter.get('/plans/:id/status', async (req: AuthRequest,
     if (!jobStatus) {
       // No job in progress — fall back to DB status
       const result = await queryOLTP<{ status: string }>(
-        'SELECT status FROM content_plans WHERE id = $1',
+        'SELECT status FROM planning.plans WHERE id = $1',
         [id],
       );
       if (result.rows.length === 0) {
@@ -223,12 +223,12 @@ adminStoryBuilderActionsRouter.post('/plans/:id/retry', async (req: AuthRequest,
     const newStatus = outcome.success ? 'staged' : 'failed';
     if (outcome.success) {
       await queryOLTP(
-        'UPDATE content_plans SET plan_json = $1, status = $2, updated_at = NOW() WHERE id = $3',
+        'UPDATE planning.plans SET plan_json = $1, status = $2, updated_at = NOW() WHERE id = $3',
         [loaded.plan, newStatus, id],
       );
     } else {
       await queryOLTP(
-        'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
         [newStatus, id],
       );
     }
@@ -260,7 +260,7 @@ adminStoryBuilderActionsRouter.post('/plans/:id/verify', async (req: AuthRequest
 
     // Persist the report to DB — verify the row was actually updated.
     const updateResult = await queryOLTP(
-      'UPDATE content_plans SET verification_report = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE planning.plans SET verification_report = $1, updated_at = NOW() WHERE id = $2',
       [JSON.stringify(report), id],
     );
 

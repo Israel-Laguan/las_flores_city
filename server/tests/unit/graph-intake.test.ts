@@ -188,7 +188,7 @@ describe('GraphIntakeService — unit tests (Neo4j mocked)', () => {
       // gatherContext() issues several read-only OLTP queries (one per entity
       // type) plus the single plan INSERT; assert the INSERT is among them.
       const insertCall = mockQueryOLTP.mock.calls.find(([sql]) =>
-        typeof sql === 'string' && sql.includes('INSERT INTO content_plans'),
+        typeof sql === 'string' && sql.includes('INSERT INTO planning.plans'),
       );
       expect(insertCall).toBeDefined();
       const [, params] = insertCall!;
@@ -219,7 +219,7 @@ describe('GraphIntakeService — unit tests (Neo4j mocked)', () => {
       );
 
       const insertCall = mockQueryOLTP.mock.calls.find(([sql]) =>
-        typeof sql === 'string' && sql.includes('INSERT INTO content_plans'),
+        typeof sql === 'string' && sql.includes('INSERT INTO planning.plans'),
       );
       expect(insertCall?.[1]?.[3]).toBe('f0000000-e29b-41d4-a716-4466554400f2');
     });
@@ -493,7 +493,7 @@ describe('GraphIntakeService — unit tests (Neo4j mocked)', () => {
       await service.discardPlan(TEST_PLAN_ID);
 
       expect(mockClearDeltasForPlan).toHaveBeenCalledWith(TEST_PLAN_ID);
-      expect(mockQueryOLTP).toHaveBeenCalledWith('DELETE FROM content_plans WHERE id = $1', [TEST_PLAN_ID]);
+      expect(mockQueryOLTP).toHaveBeenCalledWith('DELETE FROM planning.plans WHERE id = $1', [TEST_PLAN_ID]);
     });
   });
 

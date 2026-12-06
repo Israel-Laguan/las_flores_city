@@ -62,8 +62,8 @@ async function cleanupPlan(planId: string): Promise<void> {
     /* ignore */
   }
   try {
-    await queryOLTP('DELETE FROM critique_annotations WHERE plan_id = $1 AND scope = $2', [planId, 'intake']);
-    await queryOLTP('DELETE FROM content_plans WHERE id = $1', [planId]);
+    await queryOLTP('DELETE FROM planning.critique_annotations WHERE plan_id = $1 AND scope = $2', [planId, 'intake']);
+    await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [planId]);
   } catch {
     /* ignore */
   }
@@ -75,7 +75,7 @@ beforeAll(async () => {
   await ensureGraphConstraints();
 
   // Start-of-run sweep: a previous run hard-killed mid-test leaves a
-  // content_plans row + Neo4j delta nodes keyed by a server-generated UUID no
+  // planning.plans row + Neo4j delta nodes keyed by a server-generated UUID no
   // later run tracks. These descriptions are unique to this suite, so delete
   // any stale rows (and their deltas) to prevent orphaned graph state from
   // accumulating across crashed/interrupted runs.
@@ -86,7 +86,7 @@ beforeAll(async () => {
   ];
   for (const desc of staleDescriptions) {
     const rows = await queryOLTP<{ id: string }>(
-      'SELECT id FROM content_plans WHERE description = $1',
+      'SELECT id FROM planning.plans WHERE description = $1',
       [desc],
     );
     for (const row of rows.rows) {
@@ -301,7 +301,7 @@ describe('GraphIntakeService — integration tests (Neo4j-gated)', () => {
         expect(deltas).toHaveLength(0);
 
         // Verify plan row is deleted
-        const planResult = await queryOLTP('SELECT id FROM content_plans WHERE id = $1', [result.planId]);
+        const planResult = await queryOLTP('SELECT id FROM planning.plans WHERE id = $1', [result.planId]);
         expect(planResult.rows).toHaveLength(0);
       } finally {
         chatService.chatService.propose = originalPropose;
@@ -393,7 +393,7 @@ describe('M50 graph-intake alias + resolution integration', () => {
 //
 // The regression this guards: preflightDeltas/preflightDeltaEdges used to throw
 // inside persistPlanWithDeltas' Neo4j transaction, whose catch block DELETED the
-// just-created content_plans row. One bad reference destroyed the whole plan with
+// just-created planning.plans row. One bad reference destroyed the whole plan with
 // no surviving artifact. Intake now drops the offending delta/edge and reports it
 // as a note, so submitting a plan always returns a plan.
 // ---------------------------------------------------------------------------
@@ -456,7 +456,7 @@ describe('fail-open graph intake (unresolvable references)', () => {
 
     // The plan row must exist — this is the whole point of failing open.
     const row = await queryOLTP<{ id: string; status: string }>(
-      'SELECT id, status FROM content_plans WHERE id = $1',
+      'SELECT id, status FROM planning.plans WHERE id = $1',
       [result.planId],
     );
     expect(row.rows).toHaveLength(1);
@@ -504,7 +504,7 @@ describe('fail-open graph intake (unresolvable references)', () => {
     );
 
     const row = await queryOLTP<{ id: string }>(
-      'SELECT id FROM content_plans WHERE id = $1',
+      'SELECT id FROM planning.plans WHERE id = $1',
       [result.planId],
     );
     expect(row.rows).toHaveLength(1);
@@ -553,7 +553,7 @@ describe('fail-open graph intake (unresolvable references)', () => {
     expect(noted.annotationId).toBeDefined();
 
     const annotations = await queryOLTP<{ id: string; scope: string; status: string; type: string }>(
-      `SELECT id, scope, status, type FROM critique_annotations
+      `SELECT id, scope, status, type FROM planning.critique_annotations
         WHERE plan_id = $1 AND is_marker = FALSE`,
       [result.planId],
     );

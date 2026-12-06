@@ -4,7 +4,7 @@
  *
  * Verifies that when `migrateContent` partially fails (earlier files already
  * committed to canon tables + migration_log), the failed `migrateStagedPlan`
- * still records an applied patch + per-entity canon_revisions for the files
+ * still records an applied patch + per-entity planning.canon_revisions for the files
  * that DID succeed, so a partial canon change retains audit/rollback coverage.
  *
  * `migrateContent` is stubbed (jest.mock) so we can deterministically inject a
@@ -49,15 +49,15 @@ async function applyMigration(filename: string): Promise<void> {
 
 async function clearState(): Promise<void> {
   await pool.query(
-    `DELETE FROM canon_revisions WHERE plan_id = $1::uuid OR entity_id = ANY($2::uuid[])`,
+    `DELETE FROM planning.canon_revisions WHERE plan_id = $1::uuid OR entity_id = ANY($2::uuid[])`,
     [PLAN_ID, [CHAR_OK, SCENE_OK]],
   );
-  await pool.query(`DELETE FROM patches WHERE plan_id = $1::uuid`, [PLAN_ID]);
+  await pool.query(`DELETE FROM planning.patches WHERE plan_id = $1::uuid`, [PLAN_ID]);
   await pool.query(`DELETE FROM characters WHERE id = $1::uuid`, [CHAR_OK]);
   await pool.query(`DELETE FROM scenes WHERE id = $1::uuid`, [SCENE_OK]);
   await pool.query(`DELETE FROM districts WHERE id = $1::uuid`, [DISTRICT_ID]);
   await pool.query(`DELETE FROM users WHERE id = $1::uuid`, [USER_ID]);
-  await pool.query(`DELETE FROM content_plans WHERE id = $1::uuid`, [PLAN_ID]);
+  await pool.query(`DELETE FROM planning.plans WHERE id = $1::uuid`, [PLAN_ID]);
 }
 
 describe('story-builder-migration — partial failure audit', () => {
@@ -69,27 +69,16 @@ describe('story-builder-migration — partial failure audit', () => {
     });
     await applyMigration('064_patch_versioning.sql');
     await applyMigration('066_claims.sql');
-    // NOTE: do NOT re-apply 067_admin_events_audit.sql / 068_..._validate.sql here.
-    // This suite DOES write to `admin_events`: StoryBuilderMigration calls
-    // recordMigrationCanon(), which ends in emitAdminEvent('patch_applied', ...)
-    // (RevisionService.ts). So it relies on the *widened* event_type CHECK left by
-    // later migrations (071 critique, 087 plan_lifecycle, 090 plan_intake) accepting
-    // 'patch_applied' — 'patch_applied' is one of the M24-era values those later
-    // migrations must not narrow away.
-    //
-    // 067 is an *out-of-order re-widening*: it unconditionally DROP+ADDs the
-    // M24-only event_type set NOT VALID, narrowing the live constraint that later
-    // migrations had widened. 068 then VALIDATEs that narrowed set and aborts with
-    //   check constraint "admin_events_event_type_check" ... is violated by some row
-    // whenever the DB holds a `plan_intake` (or `critique`/`plan_lifecycle`) row —
-    // leaving the live constraint permanently NOT VALID and narrowed for every
-    // later test. Schema migrations are order-dependent: apply each at most once,
-    // in version order.
+    // NOTE: this suite writes to `planning.admin_events`: StoryBuilderMigration calls recordMigrationCanon(), which
+    // ends in emitAdminEvent('patch_applied', ...) (RevisionService.ts). That table and its event_type CHECK come
+    // from 110_planning_story_builder.sql, which already allows 'patch_applied'. The legacy 067/068/071/087/090
+    // migrations only alter the old public.admin_events, so do not re-apply them here: 067 re-narrows the public
+    // constraint out of order and 068 then fails validating it. Apply each legacy migration at most once, in order.
     await clearState();
 
     // Plan row (required FK for plan_id) in a migrated-eligible status.
     await pool.query(
-      `INSERT INTO content_plans (id, description, plan_json, status)
+      `INSERT INTO planning.plans (id, description, plan_json, status)
        VALUES ($1::uuid, 'partial migration fixture', '{"items":[],"links":[]}'::jsonb, 'staged')`,
       [PLAN_ID],
     );
@@ -131,19 +120,19 @@ describe('story-builder-migration — partial failure audit', () => {
   // every case starts cleanly.
   beforeEach(async () => {
     await pool.query(
-      `DELETE FROM canon_revisions WHERE plan_id = $1::uuid OR entity_id = ANY($2::uuid[])`,
+      `DELETE FROM planning.canon_revisions WHERE plan_id = $1::uuid OR entity_id = ANY($2::uuid[])`,
       [PLAN_ID, [CHAR_OK, SCENE_OK]],
     );
-    await pool.query(`DELETE FROM patches WHERE plan_id = $1::uuid`, [PLAN_ID]);
+    await pool.query(`DELETE FROM planning.patches WHERE plan_id = $1::uuid`, [PLAN_ID]);
     await pool.query(
-      `INSERT INTO content_plans (id, description, plan_json, status)
+      `INSERT INTO planning.plans (id, description, plan_json, status)
        VALUES ($1::uuid, 'partial migration fixture', '{"items":[],"links":[]}'::jsonb, 'staged')
        ON CONFLICT (id) DO UPDATE SET status = 'staged', plan_json = EXCLUDED.plan_json, updated_at = NOW()`,
       [PLAN_ID],
     );
   });
 
-  test('records canon_revisions for succeeded entities and marks plan failed on partial migration failure', async () => {
+  test('records planning.canon_revisions for succeeded entities and marks plan failed on partial migration failure', async () => {
     const mockMigrate = migrateContent as jest.MockedFunction<typeof migrateContent>;
     mockMigrate.mockResolvedValueOnce({
       success: false,
@@ -165,23 +154,23 @@ describe('story-builder-migration — partial failure audit', () => {
 
     // Plan status flipped to failed (real DB assertion).
     const statusRes = await pool.query<{ status: string }>(
-      `SELECT status FROM content_plans WHERE id = $1::uuid`,
+      `SELECT status FROM planning.plans WHERE id = $1::uuid`,
       [PLAN_ID],
     );
     expect(statusRes.rows[0].status).toBe('failed');
 
     // A patch row was recorded against the plan (audit trail for partial change).
     const patchRes = await pool.query<{ id: string; status: string }>(
-      `SELECT id, status FROM patches WHERE plan_id = $1::uuid`,
+      `SELECT id, status FROM planning.patches WHERE plan_id = $1::uuid`,
       [PLAN_ID],
     );
     expect(patchRes.rows).toHaveLength(1);
     expect(patchRes.rows[0].status).toBe('applied');
     const patchId = patchRes.rows[0].id;
 
-    // canon_revisions exist for BOTH succeeded entities.
+    // planning.canon_revisions exist for BOTH succeeded entities.
     const revRes = await pool.query<{ entity_type: string; entity_id: string }>(
-      `SELECT entity_type, entity_id FROM canon_revisions WHERE applied_patch_id = $1::uuid`,
+      `SELECT entity_type, entity_id FROM planning.canon_revisions WHERE applied_patch_id = $1::uuid`,
       [patchId],
     );
     const entityIds = revRes.rows.map((r) => r.entity_id);
@@ -206,7 +195,7 @@ describe('story-builder-migration — partial failure audit', () => {
     expect(result.success).toBe(false);
 
     const patchRes = await pool.query<{ id: string }>(
-      `SELECT id FROM patches WHERE plan_id = $1::uuid`,
+      `SELECT id FROM planning.patches WHERE plan_id = $1::uuid`,
       [PLAN_ID],
     );
     // This isolated plan has a clean state (reset in beforeEach): a migration with

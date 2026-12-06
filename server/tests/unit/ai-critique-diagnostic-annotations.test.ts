@@ -91,7 +91,7 @@ describe('AICritiqueService.attachDiagnosticAnnotations', () => {
     expect(annotation.scope).toBe('intake');
     expect(annotation.planId).toBe(PLAN_ID);
 
-    const insert = findCall('INSERT INTO critique_annotations');
+    const insert = findCall('INSERT INTO planning.critique_annotations');
     expect(insert).toBeDefined();
     const params = insert![1];
     expect(params[0]).toBe(annotation.id);
@@ -106,7 +106,7 @@ describe('AICritiqueService.attachDiagnosticAnnotations', () => {
   it('retires only prior OPEN annotations of scope "intake", never "entity"', async () => {
     await service.attachDiagnosticAnnotations(PLAN_ID, [draft()]);
 
-    const del = findCall('DELETE FROM critique_annotations');
+    const del = findCall('DELETE FROM planning.critique_annotations');
     expect(del).toBeDefined();
     // The retire-on-write predicate is (plan_id, scope, status='open'). Scoping to
     // 'intake' is what stops a real critique pass from wiping intake notes — and
@@ -158,7 +158,7 @@ describe('AICritiqueService.attachDiagnosticAnnotations', () => {
     // One transaction covers the retire + all inserts, so a partial note set can
     // never be observed.
     expect(mockWithOLTPTransaction).toHaveBeenCalledTimes(1);
-    const inserts = sqlCalls().filter((s) => s.includes('INSERT INTO critique_annotations'));
+    const inserts = sqlCalls().filter((s) => s.includes('INSERT INTO planning.critique_annotations'));
     expect(inserts).toHaveLength(2);
   });
 
@@ -168,7 +168,7 @@ describe('AICritiqueService.attachDiagnosticAnnotations', () => {
     expect(result[0].itemIds).toEqual([SCENE_ID]);
     expect(result[0].relatedEntities).toEqual([{ entityType: 'Scene', slug: SCENE_ID }]);
 
-    const insert = findCall('INSERT INTO critique_annotations');
+    const insert = findCall('INSERT INTO planning.critique_annotations');
     // item_ids is TEXT[]; the array is passed through so pg escapes it.
     expect(insert![1][11]).toEqual([SCENE_ID]);
   });

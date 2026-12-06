@@ -5,7 +5,7 @@
 // helpers, migrated out of StoryBuilderOrchestrator.ts to keep
 // that file within the eslint max-lines budget. The pipeline is
 // staged (harness → stage → publish → migrate → verify) and is
-// crash-resumable via durable job_runs state (M22).
+// crash-resumable via durable planning.job_runs state (M22).
 // ============================================================
 import { ContentPlanSchema, type ContentPlan, type HarnessReport } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
@@ -13,7 +13,6 @@ import { getCache } from '@las-flores/infra';
 import { setJobStatus, JOB_CACHE_PREFIX } from './StoryBuilderJobStatus.js';
 import { runValidationHarness } from './ValidationHarnessService.js';
 import { publishChosenDrafts, type PublishResult } from './AssetPublishService.js';
-import { createLLMProvider } from './LLMService.js';
 import { contentPlanService } from './ContentPlanService.js';
 import { emitAdminEvent } from './AdminEventEmitter.js';
 import { failWithHarnessReport, failWithVerificationReport } from './StoryBuilderSolidifyFail.js';
@@ -51,7 +50,7 @@ export async function runSolidify(
   try {
     // Load plan
     const load = await queryOLTP<{ plan_json: any; status: string }>(
-      'SELECT plan_json, status FROM content_plans WHERE id = $1',
+      'SELECT plan_json, status FROM planning.plans WHERE id = $1',
       [planId],
     );
     if (load.rows.length === 0) {
@@ -113,7 +112,7 @@ export async function runSolidify(
       // already migrated — resume directly to verify (rewind 'verifying' for verifyPlan)
       if (state.currentStatus === 'verifying') {
         await queryOLTP(
-          'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+          'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
           ['migrated', planId],
         );
       }
@@ -140,7 +139,7 @@ export async function runSolidify(
     if (!preservesPlanStatus) {
       try {
         await queryOLTP(
-          'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+          'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
           ['failed', planId],
         );
       } catch { /* ignore — best-effort persistence */ }
@@ -170,20 +169,20 @@ async function applyResumeRewind(
     const committed = resumingRun.committedStages ?? [];
     if (committed.includes('staging') && committed.includes('publish')) {
       await queryOLTP(
-        'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
         ['staged', planId],
       );
       state.currentStatus = 'staged';
     } else {
       await queryOLTP(
-        'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
         ['staging', planId],
       );
       state.currentStatus = 'staging';
     }
   } else if (state.currentStatus === 'migrating') {
     await queryOLTP(
-      'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+      'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
       ['staged', planId],
     );
     state.currentStatus = 'staged';
@@ -212,21 +211,15 @@ async function runHarnessStagePublish(
   // --- Stage: write YAML + lore + prompt files to disk ---
   await setJobStatus(planId, { status: 'staging' }, runToken);
   await queryOLTP(
-    'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+    'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
     ['staging', planId],
   );
 
-  const provider = createLLMProvider();
-  const stageResult = await stagePlan(plan, { provider, context, planId });
+  const stageResult = await stagePlan(plan);
   if (!stageResult.success) {
     throw new Error(stageResult.error ?? 'Staging failed');
   }
 
-  // Persist LLM-filled fields
-  await queryOLTP(
-    'UPDATE content_plans SET plan_json = $1, updated_at = NOW() WHERE id = $2',
-    [plan, planId],
-  );
   if (jobId) await commitStage(jobId, 'staging');
   if (jobId) {
     await updateJobRun(jobId, { partialResult: { stage: stageResult } });
@@ -266,7 +259,7 @@ async function runHarnessStagePublish(
 
   // --- Stage complete → mark as 'staged' for migrateStagedPlan validation ---
   await queryOLTP(
-    'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2',
+    'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
     ['staged', planId],
   );
   if (jobId) await commitStage(jobId, 'staged');
@@ -300,11 +293,11 @@ async function runMigrationStage(
   // between the DB `migrated` commit and the earlier partialResult write), but the
   // value computed by THIS run is authoritative and must overwrite any stale entry
   // so durable state always matches the migrated run.
-  // Post-commit job_runs bookkeeping is best-effort: a write failure here must not
+  // Post-commit planning.job_runs bookkeeping is best-effort: a write failure here must not
   // propagate into the enclosing compensation handler and invert an already
   // successful, fully-committed migration.
   if (jobId) {
-    // Best-effort job_runs bookkeeping only: a failure here (including a
+    // Best-effort planning.job_runs bookkeeping only: a failure here (including a
     // getJobRunById lookup failure) must NOT propagate out of this stage and
     // into the enclosing compensation handler, which would otherwise invert an
     // already successful, fully-committed migration.
@@ -341,7 +334,7 @@ async function runVerifyAndTerminal(
   runToken: string | undefined,
 ): Promise<boolean> {
   if (jobId) {
-    // Best-effort: if job_runs writes are unavailable, a failure here must NOT
+    // Best-effort: if planning.job_runs writes are unavailable, a failure here must NOT
     // propagate into the enclosing compensation handler (which would mark an
     // already-committed migration/verification as `failed`). Verification is
     // read-only and the DB row already carries the authoritative `migrated`
@@ -379,7 +372,7 @@ async function runVerifyAndTerminal(
   }
 
   await queryOLTP(
-    'UPDATE content_plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
+    'UPDATE planning.plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
     ['verified', JSON.stringify(verificationReport), planId],
   );
   // --- M28: best-effort graph commit ---
@@ -395,7 +388,7 @@ async function runVerifyAndTerminal(
     }
   }
   if (jobId) {
-    // Post-commit job_runs bookkeeping is best-effort: a write failure here must
+    // Post-commit planning.job_runs bookkeeping is best-effort: a write failure here must
     // not propagate into the enclosing compensation handler and invert an already
     // successful, fully-committed verification.
     await commitStage(jobId, 'verified').catch(() => {});

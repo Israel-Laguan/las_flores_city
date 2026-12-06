@@ -8,7 +8,7 @@ import { backoffDelayMs } from '../utils/retryBackoff.js';
  * intake-worker.
  *
  * Each background job (solidify / plan_fill / asset_generation) owns a row in
- * `job_runs` that records its attempt budget, the last persisted stage, and a
+ * `planning.job_runs` that records its attempt budget, the last persisted stage, and a
  * `committedStages` set acting as the idempotency guard for commit primitives.
  * A job that dies mid-stage is left `running`; on restart
  * `markOrphanedResumable()` flips it to `resumable` and the worker's resume
@@ -70,7 +70,7 @@ export interface StartJobRunOptions {
   runToken?: string;
 }
 
-const INSERT_JOB_RUN_SQL = `INSERT INTO job_runs (plan_id, job_type, status, attempt, max_attempts, run_token)
+const INSERT_JOB_RUN_SQL = `INSERT INTO planning.job_runs (plan_id, job_type, status, attempt, max_attempts, run_token)
      VALUES ($1, $2, 'running', 1, $3, $4)
      RETURNING *`;
 
@@ -88,7 +88,7 @@ export async function startJobRun(
   // than the per-call retry curve. Callers may override via `opts.maxAttempts`.
   //
   // When `client` is supplied the INSERT runs inside that caller's existing
-  // transaction (e.g. under a `content_plans` row lock), keeping run creation
+  // transaction (e.g. under a `planning.plans` row lock), keeping run creation
   // serialized with the legacy-resume ownership check in the orchestrator.
   const params: [string, JobType, number, string | null] = [
     planId, jobType, opts?.maxAttempts ?? 3, opts?.runToken ?? null,
@@ -102,7 +102,7 @@ export async function startJobRun(
 /** Load a single job run by id. Returns null when not found. */
 export async function getJobRunById(jobId: string): Promise<JobRun | null> {
   const result = await queryOLTP<JobRunRow>(
-    'SELECT * FROM job_runs WHERE id = $1',
+    'SELECT * FROM planning.job_runs WHERE id = $1',
     [jobId],
   );
   return result.rows[0] ? mapRow(result.rows[0]) : null;
@@ -111,7 +111,7 @@ export async function getJobRunById(jobId: string): Promise<JobRun | null> {
 /** Load the most recent job run for a plan + job type (latest attempt). */
 export async function getJobRun(planId: string, jobType: JobType): Promise<JobRun | null> {
   const result = await queryOLTP<JobRunRow>(
-    `SELECT * FROM job_runs
+    `SELECT * FROM planning.job_runs
      WHERE plan_id = $1 AND job_type = $2
      ORDER BY created_at DESC, id DESC
      LIMIT 1`,
@@ -145,7 +145,7 @@ export async function updateJobRun(jobId: string, patch: JobRunPatch): Promise<J
 
   params.push(jobId);
   const result = await queryOLTP<JobRunRow>(
-    `UPDATE job_runs SET ${sets.join(', ')}, updated_at = NOW()
+    `UPDATE planning.job_runs SET ${sets.join(', ')}, updated_at = NOW()
      WHERE id = $${params.length}
      RETURNING *`,
     params,
@@ -160,7 +160,7 @@ export async function updateJobRun(jobId: string, patch: JobRunPatch): Promise<J
  */
 export async function commitStage(jobId: string, stage: JobRunStage): Promise<JobRun | null> {
   const result = await queryOLTP<JobRunRow>(
-    `UPDATE job_runs
+    `UPDATE planning.job_runs
         SET committed_stages = CASE
               WHEN committed_stages @> to_jsonb($2::text) THEN committed_stages
               ELSE committed_stages || to_jsonb($2::text)
@@ -239,7 +239,7 @@ export async function markOrphanedResumable(
     where += ` AND created_at <= $${params.length}`;
   }
   const result = await queryOLTP<JobRunRow>(
-    `UPDATE job_runs SET status = 'resumable', updated_at = NOW()
+    `UPDATE planning.job_runs SET status = 'resumable', updated_at = NOW()
      WHERE ${where}
      RETURNING plan_id, job_type`,
     params,

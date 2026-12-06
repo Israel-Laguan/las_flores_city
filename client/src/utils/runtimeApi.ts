@@ -9,7 +9,7 @@ export interface DiscoveredEndingDTO {
 
 const RUNTIME_BASE = '/api/runtime';
 
-async function requestRuntime<T>(path: string, init?: RequestInit): Promise<T> {
+export async function requestRuntime<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${RUNTIME_BASE}${path}`, {
     ...init,
     headers: {

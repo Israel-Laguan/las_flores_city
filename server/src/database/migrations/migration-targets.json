@@ -96,7 +96,10 @@
     "106_planning_personality_pools.sql",
     "107_publish_pool_artifact_types.sql",
     "108_runtime_player_state.sql",
-    "109_runtime_scene_pinning.sql"
+    "109_runtime_scene_pinning.sql",
+    "110_planning_story_builder.sql",
+    "111_identity_bridge.sql",
+    "112_identity_bridge_grants.sql"
   ],
   "nontransactional": {
     "075_job_runs_run_token_backfill.sql": "las_flores",

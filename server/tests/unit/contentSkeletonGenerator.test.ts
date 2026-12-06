@@ -169,6 +169,13 @@ describe('ContentSkeletonGenerator', () => {
       expect(result).toContain('TODO:');
     });
 
+    it('omits optional location prose instead of writing TODO placeholders', () => {
+      const item = createItem({ type: 'location', fields: { description: 'd', district: 'x' } });
+      const result = generateYaml(item);
+      expect(result).not.toMatch(/history|daytime|nightlife/);
+      expect(generateYaml(createItem({ type: 'location', fields: { description: 'd', district: 'x', history: 'Old docks.' } }))).toContain('history: Old docks.');
+    });
+
     it('should generate asset_paths for character', () => {
       const item = createItem({
         type: 'character',

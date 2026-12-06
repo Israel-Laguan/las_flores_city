@@ -6,7 +6,7 @@ nodes:
   start:
     id: start
     type: narrator
-    text: 'TODO: Add dialogue text'
+    text: A stranger steps out of the crowd and asks if you have a moment. Everyone else on the street keeps walking.
     choices:
       - id: continue
         text: Continue
@@ -14,5 +14,5 @@ nodes:
   end:
     id: end
     type: narrator
-    text: 'TODO: Add ending text'
+    text: You listen. The stranger nods once, says nothing more, and the crowd swallows them back up.
     is_end: true

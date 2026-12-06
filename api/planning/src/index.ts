@@ -285,3 +285,8 @@ export type { AssetCoverageIssueCode, CoverageInput, CoverageRequest, CoverageSu
 export { ASSET_COVERAGE_ISSUE_CODES, checkAssetCoverage } from './asset/coverage.js';
 export type { RelationshipDeltaIssueCode } from './validate/relationship-delta-checker.js';
 export { RELATIONSHIP_DELTA_ISSUE_CODES, checkRelationshipDeltaTargets } from './validate/relationship-delta-checker.js';
+
+// SC-M4: scene-shaped intake handlers (framework-free; mounted by server/).
+export type { HandlerRequest, HandlerResponse } from './serve/http.js';
+export type { PlanRepository, PlanSummary, StoredPlan, StoredPlanStatus } from './serve/scene-intake.js';
+export { createSceneIntakeHandler, getSceneIntakeHandler, listSceneIntakeHandler, parseProposal } from './serve/scene-intake.js';

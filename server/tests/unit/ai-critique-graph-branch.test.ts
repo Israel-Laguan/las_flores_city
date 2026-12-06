@@ -80,7 +80,7 @@ describe('AICritiqueService graph branch (M27-b)', () => {
     );
     mockQueryOLTP.mockImplementation(async (sql: string) => {
       // Serve the plan-load query; everything else is an empty result.
-      if (String(sql).includes('FROM content_plans')) return planRow();
+      if (String(sql).includes('FROM planning.plans')) return planRow();
       return { rows: [], rowCount: 0 } as any;
     });
     graph = makeGraph();
@@ -131,8 +131,8 @@ describe('AICritiqueService graph branch (M27-b)', () => {
     // cache-marker row, so the combined hit is served without re-running the LLM.
     graph.findCached.mockResolvedValue(cached);
     mockQueryOLTP.mockImplementation(async (sql: string) => {
-      if (String(sql).includes('FROM content_plans')) return planRow();
-      if (String(sql).includes('FROM critique_annotations')) {
+      if (String(sql).includes('FROM planning.plans')) return planRow();
+      if (String(sql).includes('FROM planning.critique_annotations')) {
         return {
           rows: [{ id: 'd0000000-2222-4000-8000-00000000bd02', is_marker: true, ai_model: 'mock', type: 'suggestion', severity: 'info', description: 'clean', evidence: '[]', related_entities: '[]', scope: 'entity', input_hash: HASH, status: 'open', plan_id: PLAN_ID, item_ids: [], created_at: '2026-01-01T00:00:00.000Z' }],
           rowCount: 1,

@@ -47,7 +47,7 @@ export class ContentPlanService {
     const exec = (text: string, params: any[]) =>
       client ? client.query<any>(text, params) : queryOLTP<any>(text, params);
     const result = await exec(
-      'UPDATE content_plans SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING status',
+      'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING status',
       [status, planId]
     );
     if (result.rows.length === 0) {
@@ -63,7 +63,7 @@ export class ContentPlanService {
     const exec = (text: string, params: any[]) =>
       client ? client.query<any>(text, params) : queryOLTP<any>(text, params);
     const result = await exec(
-      'UPDATE content_plans SET plan_json = $1::jsonb, updated_at = NOW() WHERE id = $2',
+      'UPDATE planning.plans SET plan_json = $1::jsonb, updated_at = NOW() WHERE id = $2',
       [planJson, planId]
     );
     if (result.rowCount === 0) {
@@ -139,9 +139,11 @@ function slugify(name: string): string {
 }
 
 const TODO_FIELDS: Record<string, string[]> = {
-  character: ['description', 'metadata.personality', 'title'],
-  scene: ['description', 'mood'],
-  location: ['description', 'history', 'daytime', 'nightlife'],
+  // Required prose only: it stays a TODO and is rejected at approval. Optional fields (character title, scene mood,
+  // location history/daytime/nightlife) are left absent now that nothing fills placeholders in.
+  character: ['description', 'metadata.personality'],
+  scene: ['description'],
+  location: ['description'],
   dialogue: ['description'],
   mission: ['description'],
   overlay: ['description'],
@@ -313,7 +315,6 @@ export function generateFallbackPlanImpl(description: string): ContentPlan {
         fields: {
           name: charName,
           description: 'TODO: Add description',
-          title: 'TODO: Add title',
           metadata: {
             type: 'human',
             role: 'npc',
@@ -335,7 +336,6 @@ export function generateFallbackPlanImpl(description: string): ContentPlan {
           name: `${locationName} Scene`,
           description: 'TODO: Add description',
           district: 'TODO: Add district',
-          mood: 'TODO: Add mood',
         },
         assetNeeds: [],
         dependsOn: [],

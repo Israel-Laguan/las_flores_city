@@ -28,7 +28,7 @@ adminStoryBuilderPlansCrudRouter.post('/plans', async (req: AuthRequest, res) =>
     validatedPlan.status = 'proposed';
 
     const result = await queryOLTP(
-      `INSERT INTO content_plans (id, description, plan_json, status, created_by)
+      `INSERT INTO planning.plans (id, description, plan_json, status, created_by)
        VALUES ($1, $2, $3, 'proposed', $4)
        RETURNING id`,
       [validatedPlan.id, validatedPlan.description, validatedPlan, req.userId || null]
@@ -187,7 +187,7 @@ adminStoryBuilderPlansCrudRouter.get('/plans', async (req, res) => {
     const result = await queryOLTP(
       `SELECT id, description, status, created_by, created_at, updated_at,
               jsonb_array_length(plan_json->'items') as item_count
-       FROM content_plans
+       FROM planning.plans
         ${whereSql}
         ORDER BY ${sortBy} ${order}, id ${order}
         LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -195,7 +195,7 @@ adminStoryBuilderPlansCrudRouter.get('/plans', async (req, res) => {
     );
 
     const countResult = await queryOLTP(
-      `SELECT COUNT(*)::int as total FROM content_plans ${whereSql}`,
+      `SELECT COUNT(*)::int as total FROM planning.plans ${whereSql}`,
       params
     );
 
@@ -234,7 +234,7 @@ adminStoryBuilderPlansCrudRouter.get('/plans/:id', async (req, res) => {
     }
 
     const result = await queryOLTP(
-      'SELECT id, description, plan_json, status, feedback_log, created_at, updated_at FROM content_plans WHERE id = $1',
+      'SELECT id, description, plan_json, status, feedback_log, created_at, updated_at FROM planning.plans WHERE id = $1',
       [id]
     );
 

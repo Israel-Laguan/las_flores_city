@@ -20,8 +20,8 @@ import { JOB_CACHE_PREFIX } from '../../src/services/StoryBuilderJobStatus.js';
 const TEST_PLAN_ID = 'e0000000-e29b-41d4-a716-446655440099';
 
 async function cleanUp() {
-  await queryOLTP('DELETE FROM job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
-  await queryOLTP('DELETE FROM content_plans WHERE id = $1', [TEST_PLAN_ID]);
+  await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
+  await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [TEST_PLAN_ID]);
 }
 
 async function applyMigration(filename: string): Promise<void> {
@@ -46,7 +46,7 @@ beforeAll(async () => {
 
   await cleanUp();
   await queryOLTP(
-    `INSERT INTO content_plans (id, description, plan_json, status)
+    `INSERT INTO planning.plans (id, description, plan_json, status)
      VALUES ($1, 'test plan', '{}'::jsonb, 'staged')
      ON CONFLICT (id) DO NOTHING`,
     [TEST_PLAN_ID],
@@ -59,7 +59,7 @@ afterAll(async () => {
 
 describe('job_runs resume integration', () => {
   beforeEach(async () => {
-    await queryOLTP('DELETE FROM job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
+    await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
   });
 
   it('commitStage guards against double-apply', async () => {
@@ -112,9 +112,9 @@ describe('job_runs resume integration', () => {
     // resume (newer-run protection) AND record the failure via the DB plan status
     // so the polling endpoint stops reporting a nonterminal `staging`/`migrating`
     // state and the user can retry.
-    await queryOLTP('DELETE FROM job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
+    await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
     await queryOLTP(
-      `INSERT INTO content_plans (id, description, plan_json, status)
+      `INSERT INTO planning.plans (id, description, plan_json, status)
        VALUES ($1, 'resume-legacy', '{}'::jsonb, 'staging')
        ON CONFLICT (id) DO UPDATE SET status = 'staging', plan_json = '{}'::jsonb`,
       [TEST_PLAN_ID],
@@ -123,7 +123,7 @@ describe('job_runs resume integration', () => {
     await deleteCache(`${JOB_CACHE_PREFIX}${TEST_PLAN_ID}`);
     // Insert a legacy resumable run with a NULL run_token (pre-074).
     await queryOLTP(
-      `INSERT INTO job_runs (plan_id, job_type, status, attempt, max_attempts, run_token)
+      `INSERT INTO planning.job_runs (plan_id, job_type, status, attempt, max_attempts, run_token)
        VALUES ($1, 'solidify', 'resumable', 1, 3, NULL)`,
       [TEST_PLAN_ID],
     );
@@ -133,7 +133,7 @@ describe('job_runs resume integration', () => {
     const run = await getJobRun(TEST_PLAN_ID, 'solidify');
     expect(run!.status).toBe('failed');
     const plan = await queryOLTP<{ status: string }>(
-      'SELECT status FROM content_plans WHERE id = $1', [TEST_PLAN_ID],
+      'SELECT status FROM planning.plans WHERE id = $1', [TEST_PLAN_ID],
     );
     expect(plan.rows[0].status).toBe('failed');
   });
@@ -141,23 +141,23 @@ describe('job_runs resume integration', () => {
   it.each(['staged', 'migrated'])(
     'legacy no-token resume preserves a manually %s plan (does not clobber to failed)',
     async (midStatus) => {
-      await queryOLTP('DELETE FROM job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
+      await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
       await queryOLTP(
-        `INSERT INTO content_plans (id, description, plan_json, status)
+        `INSERT INTO planning.plans (id, description, plan_json, status)
          VALUES ($1, 'resume-legacy', '{}'::jsonb, $2)
          ON CONFLICT (id) DO UPDATE SET status = $2, plan_json = '{}'::jsonb`,
         [TEST_PLAN_ID, midStatus],
       );
       await deleteCache(`${JOB_CACHE_PREFIX}${TEST_PLAN_ID}`);
       await queryOLTP(
-        `INSERT INTO job_runs (plan_id, job_type, status, attempt, max_attempts, run_token, committed_stages)
+        `INSERT INTO planning.job_runs (plan_id, job_type, status, attempt, max_attempts, run_token, committed_stages)
          VALUES ($1, 'solidify', 'resumable', 1, 3, NULL, $2::jsonb)`,
         [TEST_PLAN_ID, '[]'],
       );
       await resumeSolidify(TEST_PLAN_ID);
 
       const plan = await queryOLTP<{ status: string }>(
-        'SELECT status FROM content_plans WHERE id = $1', [TEST_PLAN_ID],
+        'SELECT status FROM planning.plans WHERE id = $1', [TEST_PLAN_ID],
       );
       expect(plan.rows[0].status).toBe(midStatus);
     },
@@ -170,9 +170,9 @@ describe('job_runs resume integration', () => {
       // lifecycle committed the matching stage marker (a crash right after
       // solidify's own commit). The OR-branch must flip these to `failed` so
       // the retry route accepts the plan again.
-      await queryOLTP('DELETE FROM job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
+      await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
       await queryOLTP(
-        `INSERT INTO content_plans (id, description, plan_json, status)
+        `INSERT INTO planning.plans (id, description, plan_json, status)
          VALUES ($1, 'resume-legacy', '{}'::jsonb, $2)
          ON CONFLICT (id) DO UPDATE SET status = $2, plan_json = '{}'::jsonb`,
         [TEST_PLAN_ID, midStatus],
@@ -183,7 +183,7 @@ describe('job_runs resume integration', () => {
           ? '["staging","publish","staged"]'
           : '["staging","publish","staged","migrated"]';
       await queryOLTP(
-        `INSERT INTO job_runs (plan_id, job_type, status, attempt, max_attempts, run_token, committed_stages)
+        `INSERT INTO planning.job_runs (plan_id, job_type, status, attempt, max_attempts, run_token, committed_stages)
          VALUES ($1, 'solidify', 'resumable', 1, 3, NULL, $2::jsonb)`,
         [TEST_PLAN_ID, committedStages],
       );
@@ -192,7 +192,7 @@ describe('job_runs resume integration', () => {
       const run = await getJobRun(TEST_PLAN_ID, 'solidify');
       expect(run!.status).toBe('failed');
       const plan = await queryOLTP<{ status: string }>(
-        'SELECT status FROM content_plans WHERE id = $1', [TEST_PLAN_ID],
+        'SELECT status FROM planning.plans WHERE id = $1', [TEST_PLAN_ID],
       );
       expect(plan.rows[0].status).toBe('failed');
     },
@@ -205,9 +205,9 @@ describe('job_runs resume integration', () => {
     // (and its plan-status write) is never reached, so the newer run's `staging`
     // status is preserved. This exercises the newest-run-wins READ gate; the
     // ownership-guard WRITE path itself is covered by the mid-pipeline flip tests.
-    await queryOLTP('DELETE FROM job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
+    await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [TEST_PLAN_ID]);
     await queryOLTP(
-      `INSERT INTO content_plans (id, description, plan_json, status)
+      `INSERT INTO planning.plans (id, description, plan_json, status)
        VALUES ($1, 'resume-legacy', '{}'::jsonb, 'staging')
        ON CONFLICT (id) DO UPDATE SET status = 'staging', plan_json = '{}'::jsonb`,
       [TEST_PLAN_ID],
@@ -216,7 +216,7 @@ describe('job_runs resume integration', () => {
 
     // Legacy resumable run (no run_token), created FIRST.
     await queryOLTP(
-      `INSERT INTO job_runs (plan_id, job_type, status, attempt, max_attempts, run_token)
+      `INSERT INTO planning.job_runs (plan_id, job_type, status, attempt, max_attempts, run_token)
        VALUES ($1, 'solidify', 'resumable', 1, 3, NULL)`,
       [TEST_PLAN_ID],
     );
@@ -228,12 +228,12 @@ describe('job_runs resume integration', () => {
     // resumeSolidify early-returned on the newer `running` run, so it neither
     // flipped the legacy run to failed nor modified the plan status.
     const runs = await queryOLTP<{ status: string }>(
-      'SELECT status FROM job_runs WHERE plan_id = $1 ORDER BY created_at ASC, id ASC',
+      'SELECT status FROM planning.job_runs WHERE plan_id = $1 ORDER BY created_at ASC, id ASC',
       [TEST_PLAN_ID],
     );
     expect(runs.rows.map((r) => r.status)).toEqual(['resumable', 'running']);
     const plan = await queryOLTP<{ status: string }>(
-      'SELECT status FROM content_plans WHERE id = $1', [TEST_PLAN_ID],
+      'SELECT status FROM planning.plans WHERE id = $1', [TEST_PLAN_ID],
     );
     // The newer run's `staging` status is preserved, not clobbered to `failed`.
     expect(plan.rows[0].status).toBe('staging');
