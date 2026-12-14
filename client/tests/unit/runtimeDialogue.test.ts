@@ -87,4 +87,30 @@ describe('runtimeDialogue', () => {
     expect(ambiguous.success).toBe(false);
     expect(ambiguous.error).toMatch(/ambiguous/);
   });
+
+  const LOC = '33333333-3333-4333-8333-333333333333';
+  const atLocation = (scenes: Record<string, string[]>) => (p: string) =>
+    p === '/sessions' ? { revisionId: 'r' } : p === '/games' ? { gameId: GAME }
+      : p.endsWith(`/locations/${LOC}/scenes`) ? { scenes: Object.keys(scenes) }
+      : p.includes('/scenes/') ? { scene: { dialogue_refs: scenes[decodeURIComponent(p.split('/scenes/')[1])] } }
+      : { currentNode: { id: 'n1', text: 'yo' }, availableChoices: choices };
+
+  it('maps a legacy location UUID to its runtime scenes before picking the dialogue', async () => {
+    responder = atLocation({ cafe_morning: ['dialogue_diego_intro'] });
+    const r = await rd.startDialogueWithCharacter('diego', LOC);
+    expect(r.data.tree.id).toBe('dialogue_diego_intro');
+    expect(calls.map((c) => c.path)).toEqual(expect.arrayContaining([
+      `/games/${GAME}/locations/${LOC}/scenes`, `/games/${GAME}/scenes/cafe_morning`,
+    ]));
+  });
+
+  it('a location with no runtime scene fails cleanly', async () => {
+    responder = atLocation({});
+    expect((await rd.startDialogueWithCharacter('diego', LOC)).success).toBe(false);
+  });
+
+  it('unions dialogue refs across several scenes at one location and picks by character', async () => {
+    responder = atLocation({ s_a: ['dialogue_sofia_intro'], s_b: ['dialogue_diego_intro'] });
+    expect((await rd.startDialogueWithCharacter('diego', LOC)).data.tree.id).toBe('dialogue_diego_intro');
+  });
 });

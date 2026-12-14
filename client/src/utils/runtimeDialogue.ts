@@ -2,8 +2,7 @@
 // (session pin -> game -> scene/dialogue/choose) and answers in the legacy *tree* shape DialogueUI already
 // renders, so the UI is unchanged. Enabled by VITE_RUNTIME_DIALOGUE=true (see DialogueUI).
 // Known gaps vs legacy: no `speakers` map (portraits), no vault/mystery/alignment side effects,
-// no chunk prefetch, "resume" only works within the page session, and character+scene starts cannot yet map a
-// legacy location id to a runtime scene slug (see startDialogueWithCharacter).
+// no chunk prefetch, and "resume" only works within the page session.
 import { requestRuntime } from './runtimeApi';
 
 const GAME_KEY = 'lf_runtime_game_id';
@@ -77,15 +76,22 @@ export async function startDialogue(slug: string): Promise<any> {
   } };
 }
 
-// Legacy starts by (character, scene); the runtime serves dialogues by slug. The scene's dialogue_refs carry no
-// speaker tag yet, so: one ref -> use it; several -> take the one whose slug names the character, else refuse
-// rather than open the wrong conversation.
-// Known gap: `sceneId` is the legacy location UUID but the runtime looks scenes up by slug, so this 404s until a
-// location -> scene-slug resolver exists (the flag is off by default for that reason).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type SceneRes = { scene?: { dialogue_refs?: string[] }; dialogue_refs?: string[] };
+
+// Legacy starts by (character, scene); the runtime serves dialogues by slug. `sceneId` is normally the legacy
+// location UUID, which the runtime maps to the scenes authored at that location; a non-UUID is taken as a scene
+// slug. The scenes' dialogue_refs carry no speaker tag yet, so: one ref -> use it; several -> take the one whose
+// slug names the character, else refuse rather than open the wrong conversation.
 export async function startDialogueWithCharacter(characterId: string, sceneId: string): Promise<any> {
-  const res = await inGame((id) => pinned<{ scene?: { dialogue_refs?: string[] }; dialogue_refs?: string[] }>(
-    `/games/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}`));
-  const refs = res.scene?.dialogue_refs ?? res.dialogue_refs ?? [];
+  const refs = await inGame(async (id) => {
+    const g = `/games/${encodeURIComponent(id)}`;
+    const slugs = UUID.test(sceneId)
+      ? (await pinned<{ scenes: string[] }>(`${g}/locations/${encodeURIComponent(sceneId)}/scenes`)).scenes
+      : [sceneId];
+    const scenes = await Promise.all(slugs.map((s) => pinned<SceneRes>(`${g}/scenes/${encodeURIComponent(s)}`)));
+    return [...new Set(scenes.flatMap((r) => r.scene?.dialogue_refs ?? r.dialogue_refs ?? []))];
+  });
   if (refs.length === 0) return { success: false, error: 'scene has no dialogue' };
   const slug = refs.length === 1 ? refs[0] : refs.find((r) => r.toLowerCase().includes(characterId.toLowerCase()));
   if (!slug) return { success: false, error: 'ambiguous dialogue: scene has several and none names the character' };
