@@ -3,7 +3,7 @@ FROM node:20-alpine
 WORKDIR /app
 
 # Copy package files from project root
-COPY package.json ./package.json
+COPY package.json package-lock.json ./
 COPY server/package.json ./server/package.json
 COPY shared/package.json ./shared/package.json
 COPY infra/package.json ./infra/package.json
@@ -17,8 +17,9 @@ COPY db/package.json ./db/package.json
 COPY client/package.json ./client/package.json
 COPY admin/package.json ./admin/package.json
 
-# Install dependencies FIRST to create package-lock.json
-RUN npm install --no-save
+# Install from the lockfile: a lockfile-less `npm install` crashes npm 10.8.2's
+# arborist ("reading 'edgesOut'") resolving vitest 5's optional peer chain.
+RUN npm ci
 
 # Copy source files
 COPY .eslintrc.json ./.eslintrc.json

@@ -99,7 +99,8 @@
     "109_runtime_scene_pinning.sql",
     "110_planning_story_builder.sql",
     "111_identity_bridge.sql",
-    "112_identity_bridge_grants.sql"
+    "112_identity_bridge_grants.sql",
+    "113_runtime_simulation_state.sql"
   ],
   "nontransactional": {
     "075_job_runs_run_token_backfill.sql": "las_flores",
