@@ -97,4 +97,11 @@ GRANT SELECT, INSERT, UPDATE ON runtime.relationships, runtime.story_threads, ru
   TO runtime;
 GRANT UPDATE (current_day, time_blocks) ON runtime.games TO runtime;
 
+-- 095 also default-grants ALL on sequences: strip setval/nextval-tampering on the inbox_events identity sequence.
+REVOKE ALL ON SEQUENCE runtime.inbox_events_event_id_seq FROM PUBLIC;
+REVOKE ALL ON SEQUENCE runtime.inbox_events_event_id_seq FROM las_flores;
+REVOKE ALL ON SEQUENCE runtime.inbox_events_event_id_seq FROM planning;
+REVOKE ALL ON SEQUENCE runtime.inbox_events_event_id_seq FROM runtime;
+GRANT USAGE ON SEQUENCE runtime.inbox_events_event_id_seq TO runtime;
+
 COMMIT;
