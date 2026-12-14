@@ -3,7 +3,7 @@
 import express, { type Response } from 'express';
 import {
   RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createEndingsHandler,
-  createGameHandler, createHangoutOutcomeHandler, createSceneHandler, createSessionHandler,
+  createGameHandler, createHangoutOutcomeHandler, createLocationScenesHandler, createSceneHandler, createSessionHandler,
   type HandlerRequest, type HandlerResponse,
 } from '@las-flores/api-runtime';
 import {
@@ -25,6 +25,7 @@ export function createRuntimeRouter(): express.Router {
     session: createSessionHandler({ revisions }),
     game: createGameHandler({ games }),
     scene: createSceneHandler({ games, flags, threads: new PgStoryThreadRepository(), lookup, resolutions }),
+    locationScenes: createLocationScenesHandler({ games, lookup }),
     dialogue: createDialogueHandler({ games, flags, progress, lookup }),
     dialogueChoice: createDialogueChoiceHandler({
       games,
@@ -71,6 +72,7 @@ export function createRuntimeRouter(): express.Router {
   router.post('/sessions', mount(handlers.session));
   router.post('/games', mount(handlers.game));
   router.get('/games/:gameId/scenes/:slug', mount(handlers.scene));
+  router.get('/games/:gameId/locations/:locationId/scenes', mount(handlers.locationScenes));
   router.get('/games/:gameId/dialogues/:slug', mount(handlers.dialogue));
   router.post('/games/:gameId/dialogues/:slug/choose', mount(handlers.dialogueChoice));
   router.post('/games/:gameId/hangout', mount(handlers.hangout));

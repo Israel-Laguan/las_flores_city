@@ -22,7 +22,7 @@ import { InMemoryTelemetrySink } from '../telemetry/metrics.js';
 import { inMemoryWorld } from '../effects/in-memory.js';
 import { createDialogueChoiceHandler, createDialogueHandler } from './dialogues.js';
 import { createGameHandler } from './games.js';
-import { createSceneHandler } from './scenes.js';
+import { createLocationScenesHandler, createSceneHandler } from './scenes.js';
 import { createSessionHandler } from './sessions.js';
 
 describe('POST /runtime/sessions', () => {
@@ -155,6 +155,55 @@ describe('GET /runtime/games/:gameId/scenes/:slug', () => {
     expect((second.body as { data: { scene: { role_slots: { cast: string }[] }; pinnedCast: Record<string, string> } }).data.pinnedCast).toEqual({ lead: 'camila' });
     expect((second.body as { data: { scene: { role_slots: { cast: string }[] } } }).data.scene.role_slots[0].cast).toBe('camila');
     expect(telemetry.countByType('scene_resolved')).toBe(2);
+  });
+});
+
+describe('GET /runtime/games/:gameId/locations/:locationId/scenes (SC-E9 P0a)', () => {
+  const LOC = 'a1b2c3d4-e5f6-7890-abcd-ef1234567001';
+  const OTHER = 'a1b2c3d4-e5f6-7890-abcd-ef1234567002';
+  const sceneArt = (slug: string, id: string, location: string) => stored('scene', slug, JSON.stringify(sceneArtifactPayloadToJSON({
+    scene: { scene_slug: slug, base: toComposedScene(createSceneDef({ id, slug, title: 'T', description: 'D', location })), layers: [], flags: [], issues: [] },
+    district_weather: 'clear',
+  })));
+  const setup = async () => {
+    const games = new InMemoryGameRepository();
+    const artifacts = new InMemoryArtifactReader();
+    const revisions = new InMemoryRevisionManifestReader();
+    const arts = [
+      sceneArt('s_b', 'c3000000-0000-4000-8000-000000000011', LOC),
+      sceneArt('s_a', 'c3000000-0000-4000-8000-000000000012', LOC),
+      sceneArt('s_other', 'c3000000-0000-4000-8000-000000000013', OTHER),
+    ];
+    arts.forEach((a) => artifacts.add(a));
+    revisions.add('r1', arts);
+    const handler = createLocationScenesHandler({ games, lookup: new RevisionScopedLookup({ revisions, artifacts }) });
+    const { gameId } = await games.startGame('p');
+    return { handler, gameId };
+  };
+  const req = (gameId: string, locationId = LOC, rev: string | undefined = 'r1') =>
+    ({ playerId: 'p', params: { gameId, locationId }, headers: rev ? { 'x-revision-id': rev } : {} });
+  const scenesOf = (res: { body: unknown }) => (res.body as { data: { scenes: string[] } }).data.scenes;
+
+  test('lists every scene at the location, sorted; other locations excluded', async () => {
+    const { handler, gameId } = await setup();
+    expect(scenesOf(await handler(req(gameId)))).toEqual(['s_a', 's_b']);
+    expect(scenesOf(await handler(req(gameId, OTHER)))).toEqual(['s_other']);
+  });
+
+  test('a location with no runtime scene is an empty list, not an error', async () => {
+    const { handler, gameId } = await setup();
+    const res = await handler(req(gameId, 'a1b2c3d4-e5f6-7890-abcd-ef12345670ff'));
+    expect(res.status).toBe(200);
+    expect(scenesOf(res)).toEqual([]);
+  });
+
+  test('error mapping: bad ids 400, no pin 400, other player 404, unknown revision 409', async () => {
+    const { handler, gameId } = await setup();
+    expect((await handler(req('nope'))).status).toBe(400);
+    expect((await handler(req(gameId, 'not-a-uuid'))).status).toBe(400);
+    expect((await handler(req(gameId, LOC, ''))).status).toBe(400);
+    expect((await handler({ ...req(gameId), playerId: 'other' })).status).toBe(404);
+    expect((await handler(req(gameId, LOC, 'r9'))).status).toBe(409);
   });
 });
 

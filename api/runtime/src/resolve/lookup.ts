@@ -104,6 +104,14 @@ export class RevisionScopedLookup {
     return { artifactId: rec.artifact.artifact_id, payload };
   }
 
+  /** Every scene the revision's manifest names, parsed through `getScene` (same hash/corruption checks). */
+  async listScenes(revisionId: RevisionId): Promise<SceneArtifactPayload[]> {
+    const revision = await this.sources.revisions.getRevision(revisionId);
+    if (revision === undefined) throw new ArtifactLookupError('revision_missing', revisionId, `no revision ${revisionId}`, 'scene');
+    const names = revision.manifest.entries.filter((e) => e.artifact_type === 'scene').map((e) => e.name);
+    return Promise.all(names.map((name) => this.getScene(revisionId, name)));
+  }
+
   async getDialogue(revisionId: RevisionId, slug: string): Promise<DialogueArtifactPayload> {
     const rec = await this.get(revisionId, 'dialogue', slug);
     return this.parse(revisionId, 'dialogue', slug, () => dialogueArtifactFromBytes(rec.payload), InvalidDialogueArtifactError);

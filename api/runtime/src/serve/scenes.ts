@@ -102,3 +102,50 @@ export const createSceneHandler = (deps: {
       throw err;
     }
   };
+
+// SC-E9 P0a: GET /runtime/games/:gameId/locations/:locationId/scenes. The legacy client knows a location's
+// UUID (`public.scenes.id`); runtime scenes are addressed by slug and point back via `SceneDef.location`.
+// Returns the slugs (sorted) of the pinned revision's scenes at that location; an empty list is not an error.
+export const createLocationScenesHandler = (deps: {
+  games: Pick<GameRepository, 'getGame'>;
+  lookup: Pick<RevisionScopedLookup, 'listScenes'>;
+  telemetry?: RuntimeTelemetry;
+}) => {
+  // Revisions are immutable, so the location index never goes stale.
+  // shortcut: unbounded per-process cache, fine for the handful of published revisions; add LRU if revisions get frequent
+  const byRevision = new Map<string, Promise<Map<string, string[]>>>();
+  const indexFor = (revisionId: string): Promise<Map<string, string[]>> => {
+    let index = byRevision.get(revisionId);
+    if (!index) {
+      index = deps.lookup.listScenes(revisionId).then((scenes) => {
+        const m = new Map<string, string[]>();
+        for (const { scene } of scenes) m.set(scene.base.location, [...(m.get(scene.base.location) ?? []), scene.scene_slug]);
+        for (const slugs of m.values()) slugs.sort();
+        return m;
+      });
+      index.catch(() => byRevision.delete(revisionId)); // never cache a failure
+      byRevision.set(revisionId, index);
+    }
+    return index;
+  };
+
+  return async (req: HandlerRequest): Promise<HandlerResponse> => {
+    const { gameId, locationId } = req.params ?? {};
+    const revisionId = extractRevisionPin(req.headers);
+    if (!gameId || !isUuid(gameId)) return fail(400, 'invalid gameId');
+    if (!locationId || !isUuid(locationId)) return fail(400, 'invalid locationId');
+    if (!revisionId) return fail(400, 'missing X-Revision-Id header');
+    if ((await deps.games.getGame(req.playerId, gameId)) === undefined) return fail(404, 'game not found');
+    try {
+      return ok({ scenes: (await indexFor(revisionId)).get(locationId) ?? [] });
+    } catch (err) {
+      if (err instanceof ArtifactLookupError) {
+        (deps.telemetry ?? noopTelemetry).record({
+          type: 'lookup_error', code: err.code, revisionId, artifactType: err.artifactType, artifactName: err.artifactName,
+        });
+        return fail(LOOKUP_STATUS[err.code], err.code);
+      }
+      throw err;
+    }
+  };
+};
