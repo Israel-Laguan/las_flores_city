@@ -5,6 +5,8 @@
 -- No `OWNER TO owner`: that role exists only in the baseline DB. Keep in sync with db/ until the legacy runner is retired.
 -- Transactional DDL (`oltp` array). Idempotent. Forward-only. Depends on 108 and 111 (identity.players).
 
+BEGIN;
+
 CREATE OR REPLACE FUNCTION runtime._set_updated_at() RETURNS TRIGGER AS $$
 BEGIN
   NEW.updated_at = NOW();
@@ -80,9 +82,19 @@ ALTER TABLE runtime.games ADD COLUMN IF NOT EXISTS current_day INT NOT NULL DEFA
 ALTER TABLE runtime.games ADD COLUMN IF NOT EXISTS time_blocks INT NOT NULL DEFAULT 0 CHECK (time_blocks BETWEEN 0 AND 47);
 ALTER TABLE runtime.relationships ADD COLUMN IF NOT EXISTS last_decay_day INT;
 
+-- Default privileges (095) hand `runtime` ALL on new tables, so REVOKE every grantee before the
+-- restricted GRANTs below (same as 108/109); otherwise runtime keeps DELETE/TRUNCATE.
 REVOKE ALL ON TABLE runtime.relationships, runtime.story_threads, runtime.commitments, runtime.inbox_events,
   runtime.discovered_endings FROM PUBLIC;
+REVOKE ALL ON TABLE runtime.relationships, runtime.story_threads, runtime.commitments, runtime.inbox_events,
+  runtime.discovered_endings FROM las_flores;
+REVOKE ALL ON TABLE runtime.relationships, runtime.story_threads, runtime.commitments, runtime.inbox_events,
+  runtime.discovered_endings FROM planning;
+REVOKE ALL ON TABLE runtime.relationships, runtime.story_threads, runtime.commitments, runtime.inbox_events,
+  runtime.discovered_endings FROM runtime;
 GRANT SELECT, INSERT ON runtime.discovered_endings TO runtime;
 GRANT SELECT, INSERT, UPDATE ON runtime.relationships, runtime.story_threads, runtime.commitments, runtime.inbox_events
   TO runtime;
 GRANT UPDATE (current_day, time_blocks) ON runtime.games TO runtime;
+
+COMMIT;
