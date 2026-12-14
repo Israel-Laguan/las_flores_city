@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { queryOLTP, closeConnections, closeRedis } from '@las-flores/infra';
-import { filterChoices } from '../../src/routes/dialogue-helpers';
+import { filterChoices } from '../../src/services/dialogueSupport.js';
 import { ensureCharacterStubs, removeCharacterStubs } from '../helpers/characterStubs';
 import fs from 'fs';
 import path from 'path';

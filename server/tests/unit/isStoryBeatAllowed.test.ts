@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { isStoryBeatAllowed } from '../../src/routes/dialogue-helpers.js';
+import { isStoryBeatAllowed } from '../../src/services/dialogueSupport.js';
 
 // ============================================================
 // isStoryBeatAllowed — pure-function tests

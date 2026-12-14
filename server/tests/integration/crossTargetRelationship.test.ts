@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { queryOLTP, withOLTPTransaction, closeConnections, closeRedis } from '@las-flores/infra';
 import { ensureCharacterStubs, removeCharacterStubs } from '../helpers/characterStubs';
-import { applyRelationshipEffect } from '../../src/routes/dialogue-helpers.js';
+import { applyRelationshipEffect } from '../../src/services/dialogueSupport.js';
 
 // ============================================================
 // M48 Phase 6 — cross-target relationship_effect integration.

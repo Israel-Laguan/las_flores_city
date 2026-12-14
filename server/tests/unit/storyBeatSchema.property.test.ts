@@ -676,7 +676,7 @@ describe('Scene beat slug cross-reference', () => {
 // (string or string[]), the slug(s) must exist in the registry.
 // This mirrors the scene block above so that the same authoring
 // rules apply to both surfaces — the runtime gate in
-// `server/src/routes/dialogue-helpers.ts` (`isStoryBeatAllowed`)
+// `server/src/services/dialogueSupport.ts` (`isStoryBeatAllowed`)
 // and the content validator in `server/src/content/validate.ts`
 // (`validateDialogueTreeBeatSlugs`) must agree.
 //
