@@ -130,17 +130,19 @@ export function validateDialogueChoice(
 
 /** Rewards owned by the player's account rather than by one game. */
 export interface PlayerRewards {
-  /** Undefined when the item does not exist. Unlocking twice is a no-op. */
-  unlockVaultItem(playerId: string, itemId: string): Promise<{ id: string; title: string } | undefined>;
+  /** Undefined when the item does not exist. Unlocking twice is a no-op, reported as `isNew: false`. */
+  unlockVaultItem(playerId: string, itemId: string): Promise<{ id: string; title: string; isNew: boolean } | undefined>;
   /** Pays at most once per (player, claimKey); false when already paid. */
   grantCredits(playerId: string, claimKey: string, grant: NonNullable<DialogueEffects['grant_credits']>): Promise<boolean>;
   setAlignment(playerId: string, alignment: NonNullable<DialogueEffects['alignment_change']>): Promise<void>;
 }
 
+/** One choice can pay several times: the opening node, the choice and the destination node each carry effects. */
 export interface DialogueRewardResult {
-  unlockedVaultItem?: { id: string; title: string };
+  /** Only items the player did not own yet. */
+  unlockedVaultItems?: Array<{ id: string; title: string }>;
   alignmentChange?: NonNullable<DialogueEffects['alignment_change']>;
-  grantedCredits?: NonNullable<DialogueEffects['grant_credits']>;
+  grantedCredits?: Array<NonNullable<DialogueEffects['grant_credits']>>;
 }
 
 export interface DialogueEffectPorts {
@@ -179,6 +181,9 @@ export interface ApplyDialogueChoiceResult extends DialogueRewardResult {
 
 interface EffectSource { claim: string; effects: DialogueEffects | undefined }
 
+/** JSON, not a joined string: node and choice ids may contain any separator. */
+const claimKey = (...parts: string[]): string => JSON.stringify(parts);
+
 function collectEffects(list: EffectSource[]) {
   const flagsToSet = new Set<string>();
   const stateSet: Record<string, string> = {};
@@ -214,11 +219,14 @@ async function applyRewards(rewards: PlayerRewards, playerId: string, sources: E
   const result: DialogueRewardResult = {};
   for (const { claim, effects } of sources) {
     if (effects?.vault_unlock) {
-      result.unlockedVaultItem = await rewards.unlockVaultItem(playerId, effects.vault_unlock);
+      const item = await rewards.unlockVaultItem(playerId, effects.vault_unlock);
       // Thrown inside the caller's transaction, so nothing already applied is kept.
-      if (!result.unlockedVaultItem) throw new DialogueChoiceError('vault_item_missing', `vault item '${effects.vault_unlock}' does not exist`);
+      if (!item) throw new DialogueChoiceError('vault_item_missing', `vault item '${effects.vault_unlock}' does not exist`);
+      if (item.isNew) (result.unlockedVaultItems ??= []).push({ id: item.id, title: item.title });
     }
-    if (effects?.grant_credits && (await rewards.grantCredits(playerId, claim, effects.grant_credits))) result.grantedCredits = effects.grant_credits;
+    if (effects?.grant_credits && (await rewards.grantCredits(playerId, claim, effects.grant_credits))) {
+      (result.grantedCredits ??= []).push(effects.grant_credits);
+    }
     if (effects?.alignment_change) {
       await rewards.setAlignment(playerId, effects.alignment_change);
       result.alignmentChange = effects.alignment_change;
@@ -270,9 +278,9 @@ export async function applyDialogueChoice(
   const { choice, nextNode } = validateDialogueChoice(dialogue, previousNodeId, choiceId, trueFlags, before);
   const { flagsToSet, stateSet, statSet, storyBeat, relDelta, relSet, rewards } = collectEffects([
     // Serving a dialogue is read-only, so the opening node's effects land with the first choice.
-    ...(resumeAt !== undefined ? [] : [{ claim: `${dialogue.slug}:node:${previousNodeId}`, effects: dialogue.nodes[previousNodeId].effects }]),
-    { claim: `${dialogue.slug}:choice:${previousNodeId}:${choice.id}`, effects: choice.effects },
-    { claim: `${dialogue.slug}:node:${nextNode.id}`, effects: nextNode.effects },
+    ...(resumeAt !== undefined ? [] : [{ claim: claimKey(dialogue.slug, 'node', previousNodeId), effects: dialogue.nodes[previousNodeId].effects }]),
+    { claim: claimKey(dialogue.slug, 'choice', previousNodeId, choice.id), effects: choice.effects },
+    { claim: claimKey(dialogue.slug, 'node', nextNode.id), effects: nextNode.effects },
   ]);
   const postChoiceFlags = new Set(trueFlags);
   for (const f of flagsToSet) postChoiceFlags.add(f);

@@ -122,7 +122,7 @@ export async function makeDialogueChoice(_treeId: string, choiceIndex: number | 
   if (!choice) return { success: false, error: 'unknown choice' };
   const r = await inGame((id) => pinned<{
     nextNode: RtNode; availableChoices: RtChoice[]; tickResult?: { clock: { timeBlocks: number } };
-    unlockedVaultItem?: { id: string; title: string }; alignmentChange?: 'loyalist' | 'fugitive';
+    unlockedVaultItems?: Array<{ id: string; title: string }>; alignmentChange?: 'loyalist' | 'fugitive';
   }>(`/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}/choose`, {
     method: 'POST', body: JSON.stringify({ choiceId: choice.id, currentNodeId: nodeId, ...(restart ? { restart } : {}) }),
   }));
@@ -132,7 +132,8 @@ export async function makeDialogueChoice(_treeId: string, choiceIndex: number | 
     next_node: legacyNode(r.nextNode, r.availableChoices),
     available_choices: r.availableChoices.map(toLegacyChoice),
     is_end: end,
-    ...(r.unlockedVaultItem ? { unlocked_vault_item: r.unlockedVaultItem } : {}),
+    // The legacy shape has room for one; the UI only uses it as a "vault changed" signal and reloads the list.
+    ...(r.unlockedVaultItems?.[0] ? { unlocked_vault_item: r.unlockedVaultItems[0] } : {}),
     ...(r.alignmentChange ? { alignment_change: r.alignmentChange } : {}),
     ...(r.tickResult ? { time_blocks_remaining: BLOCKS_PER_DAY - r.tickResult.clock.timeBlocks } : {}),
   } };

@@ -51,6 +51,16 @@ describe('endings & discovered_endings', () => {
     expect(unlocked.map((e) => e.id)).toEqual(['hana_beyond_repair']);
   });
 
+  test('reads relationship meters where they are stored (flags.meters)', () => {
+    const gated: Ending[] = [
+      { ...endings[1], id: 'cold', gate: { meters: { romance: { max: 0 } } }, season: undefined },
+      { ...endings[1], id: 'lovers', gate: { meters: { romance: { min: 5 } } }, season: undefined },
+    ];
+    const close = { ...rel, flags: { meters: { romance: 5 } } };
+    expect(evaluateEndings(gated, close, new Set(), 30).map((e) => e.id)).toEqual(['lovers']);
+    expect(evaluateEndings(gated, rel, new Set(), 30).map((e) => e.id)).toEqual(['cold']);
+  });
+
   test('discoverEndings is idempotent and persists across replays for the player', async () => {
     const repo = new InMemoryDiscoveredEndingRepository();
     const first = await discoverEndings(

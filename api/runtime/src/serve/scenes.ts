@@ -119,7 +119,10 @@ export const createLocationScenesHandler = (deps: {
     if (!index) {
       index = deps.lookup.listScenes(revisionId).then((scenes) => {
         const m = new Map<string, string[]>();
-        for (const { scene } of scenes) m.set(scene.base.location, [...(m.get(scene.base.location) ?? []), scene.scene_slug]);
+        for (const { scene } of scenes) {
+          const location = scene.base.location.toLowerCase(); // UUIDs keep the case they were authored in
+          m.set(location, [...(m.get(location) ?? []), scene.scene_slug]);
+        }
         for (const slugs of m.values()) slugs.sort();
         return m;
       });
@@ -137,7 +140,7 @@ export const createLocationScenesHandler = (deps: {
     if (!revisionId) return fail(400, 'missing X-Revision-Id header');
     if ((await deps.games.getGame(req.playerId, gameId)) === undefined) return fail(404, 'game not found');
     try {
-      return ok({ scenes: (await indexFor(revisionId)).get(locationId) ?? [] });
+      return ok({ scenes: (await indexFor(revisionId)).get(locationId.toLowerCase()) ?? [] });
     } catch (err) {
       if (err instanceof ArtifactLookupError) {
         (deps.telemetry ?? noopTelemetry).record({

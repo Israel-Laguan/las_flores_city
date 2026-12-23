@@ -61,6 +61,20 @@ describe('legacyDialogueToDef', () => {
     expect(isOpen(def, new Set(['intro', 'done']), EMPTY_GATE_CONTEXT)).toBe(false);
   });
 
+  it('compares fractional stats exactly', () => {
+    const open = (choice: object, score: number) =>
+      isOpen(convert(choice).nodes.a.choices![0], new Set(), { ...EMPTY_GATE_CONTEXT, stats: { score } });
+    const at = (choice: object) => [-0.5, 0, 0.5, 1].map((score) => open(choice, score));
+    expect(at({ required_stats: { score: 'gt:0' } })).toEqual([false, false, true, true]);
+    expect(at({ required_stats: { score: 'lt:1' } })).toEqual([true, true, true, false]);
+    expect(at({ required_stats: { score: 'gte:1' } })).toEqual([false, false, false, true]);
+    expect(at({ hidden_if_stats: { score: 'gt:0' } })).toEqual([true, true, false, false]);
+    expect(at({ hidden_if_stats: { score: 'lt:1' } })).toEqual([false, false, false, true]);
+    // Any matching stat hides, every required stat must match.
+    expect(open({ hidden_if_stats: { score: 'gt:0', other: 'lte:0' } }, 0)).toBe(false);
+    expect(open({ required_stats: { score: 'gt:0', other: 'gt:0' } }, 1)).toBe(false);
+  });
+
   it('applies relationship effects on narrator lines to the dialogue character, but not those of an unknown speaker', () => {
     const effect = { relationship_effect: { romance: 5 } };
     const withEnd = (end: object) => {

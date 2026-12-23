@@ -66,6 +66,8 @@ export const createDialogueHandler = (deps: {
       const cursor = dialogueCursor(dialogue, progress, revisionId);
       const currentNodeId = (cursor.finished ? undefined : cursor.nodeId) ?? dialogue.start_node_id;
       const currentNode = dialogue.nodes[currentNodeId];
+      // Same rule as choosing: root gates decide starts and restarts, never whether a run in progress can go on.
+      const inProgress = cursor.nodeId !== undefined && !cursor.finished;
       if (!currentNode) return fail(500, 'current_node_missing');
       const availableChoices = getAvailableChoices(dialogue, currentNodeId, trueFlags, ctx);
       // Every speaker in the dialogue, so the client needs no lookup per choice.
@@ -78,7 +80,7 @@ export const createDialogueHandler = (deps: {
         revisionId,
         durationMs: performance.now() - start,
       });
-      return ok({ dialogueSlug: slug, revisionId, available: isOpen(dialogue, trueFlags, ctx), restart: cursor.finished, currentNode, availableChoices, ...(speakers ? { speakers } : {}) });
+      return ok({ dialogueSlug: slug, revisionId, available: inProgress || isOpen(dialogue, trueFlags, ctx), restart: cursor.finished, currentNode, availableChoices, ...(speakers ? { speakers } : {}) });
     } catch (err) {
       if (err instanceof ArtifactLookupError) {
         (deps.telemetry ?? noopTelemetry).record({

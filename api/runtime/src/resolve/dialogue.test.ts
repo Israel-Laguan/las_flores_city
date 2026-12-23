@@ -251,11 +251,12 @@ describe('SC-901 gates and effects', () => {
   const setup = async (items: string[] = [ITEM]) => {
     const games = new InMemoryGameRepository();
     const paid = new Set<string>();
+    const owned = new Set<string>();
     const alignment: string[] = [];
     const ports = {
       flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games), world: inMemoryWorld(),
       rewards: {
-        unlockVaultItem: async (_p: string, id: string) => (items.includes(id) ? { id, title: 'Item' } : undefined),
+        unlockVaultItem: async (_p: string, id: string) => (items.includes(id) ? { id, title: 'Item', isNew: !owned.has(id) && Boolean(owned.add(id)) } : undefined),
         grantCredits: async (_p: string, key: string) => !paid.has(key) && Boolean(paid.add(key)),
         setAlignment: async (_p: string, a: string) => void alignment.push(a),
       },
@@ -273,7 +274,7 @@ describe('SC-901 gates and effects', () => {
     const res = await choose(gated, 'pay');
     expect(res.appliedFlags).toContain('opened'); // opening node's effects
     expect(res.stateSet.last_at).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(res.grantedCredits).toEqual({ amount: 5, currency: 'credits' });
+    expect(res.grantedCredits).toEqual([{ amount: 5, currency: 'credits' }]);
     expect(res.availableChoices.map((c) => c.id)).toEqual(['kiss']); // sees the romance this very choice added
     expect((await ports.progress.getGameVars('p1', gameId)).state).toMatchObject({ act: 'open' });
   });
@@ -283,14 +284,45 @@ describe('SC-901 gates and effects', () => {
     await expect(choose(opener({}), 'go').then(() => choose(gated, 'vault'))).rejects.toMatchObject({ code: 'choice_condition_unmet' });
     const second = await setup();
     await second.choose(opener({ dig: 1 }), 'go');
-    expect(await second.choose(gated, 'vault')).toMatchObject({ unlockedVaultItem: { id: ITEM, title: 'Item' }, alignmentChange: 'fugitive' });
+    expect(await second.choose(gated, 'vault')).toMatchObject({ unlockedVaultItems: [{ id: ITEM, title: 'Item' }], alignmentChange: 'fugitive' });
     expect(second.alignment).toEqual(['fugitive']);
     expect(alignment).toEqual([]);
 
     const third = await setup();
     await third.choose(opener({}), 'go');
-    third.paid.add('gated:choice:a:pay');
+    third.paid.add(JSON.stringify(['gated', 'choice', 'a', 'pay']));
     expect((await third.choose(gated, 'pay')).grantedCredits).toBeUndefined();
+  });
+
+  test('reports every reward of a transition, and a vault item only when it is new', async () => {
+    const { choose } = await setup();
+    const pay = (amount: number, currency: 'credits' | 'gold_credits') => ({ grant_credits: { amount, currency }, vault_unlock: ITEM });
+    const rich: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'rich', title: 'R', start_node_id: 'a',
+      nodes: {
+        a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'go', text: 'g', next_node_id: 'b', effects: pay(5, 'credits') }] },
+        b: { id: 'b', type: 'narrator', text: 'e', is_end: true, effects: pay(7, 'gold_credits') },
+      },
+    };
+    const res = await choose(rich, 'go');
+    expect(res.grantedCredits).toEqual([{ amount: 5, currency: 'credits' }, { amount: 7, currency: 'gold_credits' }]);
+    expect(res.unlockedVaultItems).toEqual([{ id: ITEM, title: 'Item' }]);
+    expect((await choose(rich, 'go', {}, { restart: true })).unlockedVaultItems).toBeUndefined();
+  });
+
+  test('ids containing the separator do not share a claim', async () => {
+    const { choose } = await setup();
+    const grant = (amount: number) => ({ grant_credits: { amount, currency: 'credits' as const } });
+    const tricky: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'tricky', title: 'T', start_node_id: 'a:b',
+      nodes: {
+        'a:b': { id: 'a:b', type: 'narrator', text: 't', choices: [{ id: 'c', text: 'g', next_node_id: 'a', effects: grant(1) }] },
+        a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'b:c', text: 'g', next_node_id: 'end', effects: grant(2) }] },
+        end: { id: 'end', type: 'narrator', text: 'e', is_end: true },
+      },
+    };
+    expect((await choose(tricky, 'c')).grantedCredits).toHaveLength(1);
+    expect((await choose(tricky, 'b:c')).grantedCredits).toHaveLength(1);
   });
 
   test('a finished dialogue starts over if its root gates still allow it; a new revision also starts over', async () => {

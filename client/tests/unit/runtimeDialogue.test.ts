@@ -155,7 +155,7 @@ describe('runtimeDialogue', () => {
   it('reports vault and alignment changes the way the legacy UI expects', async () => {
     const base = responder;
     responder = (p) => p.endsWith('/choose')
-      ? { nextNode: { id: 'n2', text: 'bye', is_end: true }, availableChoices: [], unlockedVaultItem: { id: 'v', title: 'V' }, alignmentChange: 'fugitive' }
+      ? { nextNode: { id: 'n2', text: 'bye', is_end: true }, availableChoices: [], unlockedVaultItems: [{ id: 'v', title: 'V' }], alignmentChange: 'fugitive' }
       : base(p);
     await rd.startDialogue('d1');
     expect((await rd.makeDialogueChoice('d1', 0)).data).toMatchObject({ unlocked_vault_item: { id: 'v', title: 'V' }, alignment_change: 'fugitive' });

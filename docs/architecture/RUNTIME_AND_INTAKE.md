@@ -77,7 +77,11 @@ publication.
 3. compiles these with every scene, overlay and personality pool authored through intake, and publishes one revision
    (`publishRuntime.ts`).
 
-Any error publishes nothing and leaves the live revision in place. Unchanged content does not create a revision. A
+Deploy the server and client first, then publish: servers from before this command existed reject the new dialogue fields
+as corrupt, and clients keep the revision they pinned. For the same reason, flip back to the previous revision before
+rolling the server back.
+
+Content that does not compile publishes nothing, writes no scenes and leaves the live revision in place. Unchanged content does not create a revision. A
 new revision restarts conversations that were in progress; flags, state and relationships are kept.
 
 ## Intake Safety

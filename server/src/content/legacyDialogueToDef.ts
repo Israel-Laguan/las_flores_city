@@ -24,7 +24,7 @@ function onlyKeys(raw: Raw, allowed: string[], at: string): void {
 
 function bound(comparison: string, at: string): AxisBound {
   const c = parseNumericComparison(comparison);
-  // Every compared value is an integer, so strict comparisons become inclusive bounds.
+  // Relationship axes and meters are integers, so strict comparisons become inclusive bounds. Stats are not: see statGate.
   switch (c?.op) {
     case 'gt': return { min: c.n + 1 };
     case 'gte': return { min: c.n };
@@ -38,8 +38,13 @@ function bound(comparison: string, at: string): AxisBound {
 const bounds = (raw: Raw, at: string): Record<string, AxisBound> =>
   Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, bound(v, `${at}.${k}`)]));
 
-const splitAny = <T>(map: Record<string, T>, toGate: (one: Record<string, T>) => DialogueGate): DialogueGate[] =>
-  Object.entries(map).map(([k, v]) => toGate({ [k]: v }));
+/** Stats can be fractional, so `> n` is written as "not `<= n`": a bound for the opposite list. */
+function statGate(key: string, comparison: string, at: string): { gate: DialogueGate; negated: boolean } {
+  const c = parseNumericComparison(comparison);
+  if (c?.op === 'gt') return { gate: { stats: { [key]: { max: c.n } } }, negated: true };
+  if (c?.op === 'lt') return { gate: { stats: { [key]: { min: c.n } } }, negated: true };
+  return { gate: { stats: { [key]: bound(comparison, `${at}.${key}`) } }, negated: false };
+}
 
 export interface LegacyDialogueConversion {
   def: DialogueDef;
@@ -86,9 +91,13 @@ export function legacyDialogueToDef(tree: Raw, slug: string, slugOf: (characterI
     if (raw.required_flags) conditions.push(...trueFlags(raw.required_flags, 'required_flags'));
     if (raw.hidden_if) conditions.push(not(or(trueFlags(raw.hidden_if, 'hidden_if'))));
     if (raw.required_state) requires.push({ state: raw.required_state });
-    if (raw.required_stats) requires.push({ stats: bounds(raw.required_stats, at) });
-    if (raw.hidden_if_state) hidden.push(...splitAny<string>(raw.hidden_if_state, (state) => ({ state })));
-    if (raw.hidden_if_stats) hidden.push(...splitAny(bounds(raw.hidden_if_stats, at), (stats) => ({ stats })));
+    if (raw.hidden_if_state) hidden.push(...Object.entries(raw.hidden_if_state as Record<string, string>).map(([k, v]) => ({ state: { [k]: v } })));
+    for (const [key, list, opposite] of [['required_stats', requires, hidden], ['hidden_if_stats', hidden, requires]] as const) {
+      for (const [stat, comparison] of Object.entries((raw[key] ?? {}) as Record<string, string>)) {
+        const { gate, negated } = statGate(stat, comparison, at);
+        (negated ? opposite : list).push(gate);
+      }
+    }
     if (raw.required_relationship) {
       const gate = relationshipGate(raw.required_relationship, target, at);
       if (gate) requires.push(gate);
