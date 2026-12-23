@@ -14,8 +14,6 @@ export interface Callbacks {
   setPlan: SetState<ContentPlan | null>;
   setStep: SetState<Step>;
   setPlanId: SetState<string | null>;
-  setRefineFeedback: SetState<string>;
-  setShowRefine: SetState<boolean>;
   setSolidifyResult: SetState<SolidifyResultLite | null>;
   setGenStatus: SetState<GenerationStatus | null>;
   setConflicts: SetState<IntakeConflictPreview[]>;
@@ -38,20 +36,6 @@ async function withLoading<T>(
   } finally {
     setLoading(false);
   }
-}
-
-async function persistGenerate(
-  setPlan: SetState<ContentPlan | null>,
-  setStep: SetState<Step>,
-  setPlanId: SetState<string | null>,
-  description: string,
-  plan: ContentPlan,
-) {
-  setPlan(plan);
-  setStep(2);
-  api.savePlan(description, plan)
-    .then(r => { if (r.success && r.data) setPlanId(r.data.planId); })
-    .catch(e => console.error('Auto-save failed:', e));
 }
 
 function makeGeneratePlan(cb: HandlersDeps) {
@@ -142,55 +126,6 @@ function makeGenerateFullPlan(cb: HandlersDeps) {
   }, [plan, setLoading, setError, setPlan, setStep, setPlanId, setGenStatus]);
 }
 
-function makeRefine(cb: HandlersDeps) {
-  const { setLoading, setError, setPlan, setPlanId, setRefineFeedback, setShowRefine, setConflicts, setFileConflicts, plan } = cb;
-  return useCallback(async (planId: string | null, refineFeedback: string) => {
-    // Phase-1 previews have no persisted content_plans row; only adopt a new
-    // plan id when refinement started from a persisted plan (it versions a row).
-    const startedWithPersistedPlan = Boolean(planId);
-    const data = await withLoading(setLoading, setError, async () => {
-      // Pre-scaffold (phase-1 outline, no planId yet): refine in-memory and re-scan
-      // conflicts. No persistence, no DB write.
-      if (!planId && plan) {
-        return api.refinePlanPreview(plan, refineFeedback);
-      }
-      // Persist author edits first so refine runs against the edited plan (server
-      // reloads the stored plan_json; without this, edits would be discarded).
-      // Graph-authored plans must not send forbidden PUT plan_json — reuse the
-      // single ownership helper and fail closed on lookup errors.
-      if (planId && plan) {
-        const isGraph = await api.isGraphAuthoredPlan(planId);
-        if (!isGraph) {
-          const saveRes = await api.updatePlan(planId, plan);
-          if (!saveRes.success) {
-            throw new Error(saveRes.error || 'Failed to save plan edits before refining');
-          }
-        }
-      }
-      if (!planId) return null;
-      return api.refinePlan(planId, refineFeedback);
-    });
-    if (!data) return;
-    if (data.success && data.data) {
-      setPlan(data.data.plan);
-      // refinePlan versions the plan into a new row; adopt the new id when
-      // present — but only when we started from a persisted plan.
-      if (startedWithPersistedPlan && data.data.plan.id) setPlanId(data.data.plan.id);
-      if ('conflicts' in data.data && Array.isArray(data.data.conflicts)) {
-        setConflicts(data.data.conflicts as IntakeConflictPreview[]);
-      }
-      // Refresh file conflicts returned by the server (refine-preview path).
-      if ('fileConflicts' in data.data && Array.isArray(data.data.fileConflicts)) {
-        setFileConflicts(data.data.fileConflicts);
-      }
-      setRefineFeedback('');
-      setShowRefine(false);
-    } else {
-      setError(data.error || 'Failed to refine plan');
-    }
-  }, [setLoading, setError, setPlan, setRefineFeedback, setShowRefine, setPlanId, setConflicts, setFileConflicts, plan]);
-}
-
 function makeApproveAndSolidify(cb: HandlersDeps) {
   const { setLoading, setError, setStep, setPlan, setSolidifyResult, plan } = cb;
   return useCallback(async (planId: string) => {
@@ -223,50 +158,6 @@ function makeApproveAndSolidify(cb: HandlersDeps) {
   }, [setLoading, setError, setStep, setPlan, setSolidifyResult, plan]);
 }
 
-function makeSelectTemplate(cb: HandlersDeps) {
-  const { setLoading, setError, setPlan, setStep, setPlanId, description } = cb;
-  return useCallback(async (templateId: string) => {
-    const seed = description || templateId;
-    const data = await withLoading(setLoading, setError, () => api.selectTemplate(templateId, seed));
-    if (data?.success && data.data) {
-      await persistGenerate(setPlan, setStep, setPlanId, seed, data.data.plan);
-    } else if (data) {
-      setError(data.error || 'Failed to build template plan');
-    }
-  }, [description, setLoading, setError, setPlan, setStep, setPlanId]);
-}
-
-function makeClone(cb: HandlersDeps) {
-  const { setLoading, setError, setPlan, setStep, setPlanId, plan } = cb;
-  return useCallback(async (sourcePath: string, newName: string) => {
-    await withLoading(setLoading, setError, async () => {
-      const res = await api.cloneEntity(sourcePath, newName);
-      if (!res.success) return null;
-      const newItem = res.data!.item;
-      if (plan) {
-        const updatedPlan = { ...plan, items: [...plan.items, newItem] };
-        setPlan(updatedPlan);
-        setStep(2);
-        const saveRes = await api.savePlan(plan.description || `Cloned: ${newName}`, updatedPlan);
-        if (saveRes.success && saveRes.data) setPlanId(saveRes.data.planId);
-        return null;
-      }
-      const newPlan: ContentPlan = {
-        id: crypto.randomUUID(),
-        description: `Cloned: ${newName}`,
-        items: [newItem],
-        links: [],
-        status: 'draft',
-      };
-      setPlan(newPlan);
-      setStep(2);
-      const saveRes = await api.savePlan(`Cloned: ${newName}`, newPlan);
-      if (saveRes.success && saveRes.data) setPlanId(saveRes.data.planId);
-      return null;
-    });
-  }, [plan, setLoading, setError, setPlan, setStep, setPlanId]);
-}
-
 function makeRegenerateLore(cb: HandlersDeps) {
   const { setLoading, setError, setPlan } = cb;
   return useCallback(async (planId: string, itemId: string) => {
@@ -287,16 +178,13 @@ export function createStoryPlanHandlers(cb: Callbacks) {
 
   const handleGeneratePlan = makeGeneratePlan(cb);
   const handleGenerateFullPlan = makeGenerateFullPlan(cb);
-  const handleRefine = makeRefine(cb);
   const handleApproveAndSolidify = makeApproveAndSolidify(cb);
-  const handleSelectTemplate = makeSelectTemplate(cb);
-  const handleClone = makeClone(cb);
   const handleRegenerateLore = makeRegenerateLore(cb);
 
   const { handleGenerateDrafts, handleChooseDraft } = createDraftPlanHandlers({ setLoading, setError, setPlan });
 
   return {
-    handleGeneratePlan, handleGenerateFullPlan, handleRefine, handleSelectTemplate, handleClone,
+    handleGeneratePlan, handleGenerateFullPlan,
     handleRegenerateLore, handleGenerateDrafts, handleChooseDraft,
     handleApproveAndSolidify,
   };

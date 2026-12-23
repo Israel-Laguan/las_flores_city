@@ -91,13 +91,13 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
         });
       }
     }
-  } else if (d.entity_type === 'dialogue' && isObj(p.nodes)) {
-    for (const [nid, node] of Object.entries(p.nodes)) {
+  } else if (d.entity_type === 'dialogue') {
+    for (const [nid, node] of Object.entries(isObj(p.nodes) ? p.nodes : {})) {
       if (isObj(node) && typeof node.speaker_id === 'string' && node.speaker_id.length > 0) {
         add('character', node.speaker_id, `${prefix}.payload.nodes.${nid}.speaker_id`);
       }
     }
-    for (const ref of extractDialogueFlagRefs(p.nodes)) {
+    for (const ref of extractDialogueFlagRefs(p)) {
       add('flag', ref.flag, `${prefix}.payload.${ref.path}`);
     }
   } else if (d.entity_type === 'fact' && typeof p.owner_character_id === 'string') {

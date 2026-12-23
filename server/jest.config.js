@@ -99,6 +99,8 @@ const SCHEMA_SUITES = [
   'paypal-webhook.test.ts',
   'plan-cli-lifecycle.integration.test.ts',
   'planning-scene-defs.test.ts',
+  // Compiles every active scene in the DB, so it must not see other suites' rows.
+  'publish-runtime.test.ts',
   'revision-rollback.test.ts',
   'shop.test.ts',
   'story-beat-pipeline.integration.test.ts',

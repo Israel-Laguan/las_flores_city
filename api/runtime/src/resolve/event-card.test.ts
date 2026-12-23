@@ -95,6 +95,13 @@ describe('pickEventCard', () => {
     ).toBeUndefined();
   });
 
+  test('reads relationship meters where they are stored (flags.meters)', () => {
+    const card: EventCard = { ...cardB, gate: { meters: { bond: { min: 10 } } } };
+    const ctx = { gameId: 'g1', day: 10, timeOfDay: 'day' as const, flags: new Set<string>() };
+    expect(pickEventCard([card], { ...ctx, relationship: rel })).toBeUndefined();
+    expect(pickEventCard([card], { ...ctx, relationship: { ...rel, flags: { meters: { bond: 10 } } } })?.slug).toBe('card_b');
+  });
+
   test('rejects characterId/relationship mismatch and non-positive total weight', () => {
     expect(() =>
       pickEventCard([cardA], {

@@ -105,6 +105,17 @@ describe('RevisionScopedLookup', () => {
     expect(await lookup.getCharacterPools(R2, 'ana')).toBeUndefined();
   });
 
+  test('listScenes reads the manifest once and still rejects corrupt artifacts', async () => {
+    const { artifacts, manifests } = world();
+    const bad = stored('scene', 'broken', '{}');
+    artifacts.add(bad);
+    manifests.add('33333333-3333-4333-8333-333333333333', [bad, stored('scene', 'broken2', '{ }')]);
+    let reads = 0;
+    const lookup = new RevisionScopedLookup({ artifacts, revisions: { getRevision: (id) => { reads++; return manifests.getRevision(id); } } });
+    expect(await code(lookup.listScenes('33333333-3333-4333-8333-333333333333'))).toMatch(/^artifact_(corrupt|missing)$/);
+    expect(reads).toBe(1);
+  });
+
   test('getDialogue parses dialogue artifacts strictly and rejects corrupt payloads', async () => {
     const { artifacts, manifests, lookup } = world();
     const valid = stored(

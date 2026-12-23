@@ -92,13 +92,13 @@ A wizard-driven path for creating or updating multiple related content items fro
 ### Flow
 
 ```text
-Describe  →  AI Proposal  →  Review/Refine  →  Approve  →  Stage  →  Migrate  →  Assets
+Describe  →  AI Proposal  →  Review  →  Approve  →  Stage  →  Migrate  →  Assets
 ```
 
 | Step | Admin page | Server action |
 |---|---|---|
 | Describe | `/story-builder` step 1 | `POST /admin/story-builder/plan` |
-| Review | `/story-builder` step 2 | Load plan, edit items, refine with `POST /plans/:id/refine` |
+| Review | `/story-builder` step 2 | Load plan, edit items; revise with the chat panel (`POST /plans/:id/chat`) |
 | Approve | `/story-builder` step 2 | `PUT /plans/:id` with `status: approved` |
 | Stage | `/story-builder` step 3 | `POST /plans/:id/stage` writes YAML + lore stubs + prompt files, validates |
 | Migrate | `/story-builder` step 4 | `POST /plans/:id/migrate` upserts to DB |

@@ -32,7 +32,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { queryOLTP, closeConnections, deleteCache, invalidatePattern } from '@las-flores/infra';
 import { dialogueRouter } from '../../src/routes/dialogue.js';
-import { resolveChunkSpeakers } from '../../src/routes/dialogue-speakers.js';
+import { resolveChunkSpeakers } from '../../src/services/dialogueSpeakers.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { compileDialogueTree } from '../../src/content/compiler.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';

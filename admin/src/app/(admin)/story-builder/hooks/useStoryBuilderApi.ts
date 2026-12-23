@@ -139,19 +139,6 @@ export async function scaffoldPlan(plan: ContentPlan) {
   return { success: true, data: { planId, plan, status: 'proposed' } };
 }
 
-/**
- * In-memory refine of a phase-1 outline ("Refine Instead").
- * M32 retired the legacy `/plan/refine-preview` route in favor of the
- * graph-intake / conversational propose flow. Returns a clear structured error
- * so the stale control degrades gracefully instead of hitting a 404.
- */
-export async function refinePlanPreview(_plan: ContentPlan, _feedback: string) {
-  return {
-    success: false,
-    error: 'In-memory plan refinement was retired in M32 — use the graph-intake / chat propose flow to revise a plan.',
-  } as { success: boolean; data?: { plan: ContentPlan; conflicts: IntakeConflictPreview[]; fileConflicts?: string[] }; error?: string };
-}
-
 export async function getGenerationStatus(planId: string) {
   // M32 graph-intake creates the plan synchronously (no background fill job),
   // so there is no `/plans/:id/generation-status` to poll. Report terminal
@@ -166,22 +153,6 @@ export async function getGenerationStatus(planId: string) {
       updatedAt: new Date().toISOString(),
     } as GenerationStatus,
   };
-}
-
-export async function savePlan(description: string, plan: ContentPlan) {
-  return postJSON<{ success: boolean; data?: { planId: string } }>(
-    '/admin/story-builder/plans',
-    { description, plan },
-  );
-}
-
-export async function refinePlan(_planId: string, _feedback: string, _itemIds?: string[]) {
-  // M32 retired the single-turn `/plans/:id/refine` route; refinement now lives
-  // in the chat/propose flow. Fail closed with a clear message rather than 404.
-  return {
-    success: false,
-    error: 'Plan refinement has moved to the graph-intake / chat propose flow (M32); the legacy /plans/:id/refine endpoint is retired.',
-  } as { success: boolean; data?: { plan: ContentPlan }; error?: string };
 }
 
 export async function previewPlan(planId: string) {
@@ -212,15 +183,6 @@ export async function retryPlan(planId: string) {
   );
 }
 
-export async function selectTemplate(_templateId: string, _description: string) {
-  // M32 retired the templates/clone meta routes alongside the draft router.
-  // The template picker is superseded by graph-intake description authoring.
-  return {
-    success: false,
-    error: 'Plan templates were retired in M32 — author from a description via graph-intake instead.',
-  } as { success: boolean; data?: { plan: ContentPlan }; error?: string };
-}
-
 export interface PlanTemplateParams {
   name: string;
   slug: string;
@@ -247,27 +209,6 @@ export async function createPlanFromTemplate(
   }
 }
 
-export async function fetchTemplates() {
-  // M32 retired GET /admin/story-builder/templates; template authoring moved to
-  // graph-intake description authoring. Return an empty catalog so the picker
-  // degrades gracefully rather than 404ing.
-  return { success: true, data: { templates: [] } as { templates: Array<{ id: string; label: string; description: string; icon: string }> } };
-}
-
-export async function cloneEntity(_sourcePath: string, _newName: string) {
-  // M32 retired the clone route with the meta router.
-  return {
-    success: false,
-    error: 'Entity cloning was retired in M32 — author new content via graph-intake.',
-  } as { success: boolean; data?: { item: any }; error?: string };
-}
-
-export async function fetchContentTree() {
-  return adminFetch<{ success: boolean; data?: { tree: Array<{ path: string; name: string; type: string; size: number; modifiedAt: string }> } }>(
-    '/admin/content/tree',
-  );
-}
-
 export async function approvePlan(planId: string, plan: ContentPlan) {
   return adminFetch<{ success: boolean; data?: { planId: string; status: string }; error?: string }>(
     `/admin/story-builder/plans/${planId}`,
@@ -281,7 +222,7 @@ export async function approvePlan(planId: string, plan: ContentPlan) {
 /**
  * Persist author edits to an in-flight (draft/proposed) plan without changing
  * its lifecycle status. Used to flush ReviewStep edits to the DB before
- * refine/ship so those operations run against the edited plan, not a stale copy.
+ * shipping so it runs against the edited plan, not a stale copy.
  */
 export async function updatePlan(planId: string, plan: ContentPlan, status?: string) {
   return adminFetch<{ success: boolean; data?: { planId: string; plan: ContentPlan; status: string }; error?: string }>(

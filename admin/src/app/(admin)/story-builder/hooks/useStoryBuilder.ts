@@ -4,33 +4,21 @@ import { useState, useEffect, useCallback } from 'react';
 import type { ContentPlan } from '@las-flores/shared';
 import type { IntakeConflictPreview } from '@las-flores/shared';
 import type { Step, GenerationStatus } from '../types';
-import { loadPlanFromDb, fetchTemplates, fetchContentTree, refinePlan } from './useStoryBuilderApi';
+import { loadPlanFromDb } from './useStoryBuilderApi';
 import { useStoryPlanApi } from './useStoryPlanApi';
 import * as mutations from './useStoryBuilderMutations';
 import type { SolidifyResultLite } from '../components/ResultsStep';
 
-interface Template {
-  id: string;
-  label: string;
-  description: string;
-  icon: string;
-}
-
 function buildHandlers(
   planId: string | null,
-  refineFeedback: string,
   apiCallbacks: any,
   applyMutation: (fn: (plan: ContentPlan) => ContentPlan) => void,
-  handleRefineItem: (itemId: string) => void,
   setStep: (fn: (s: Step) => Step) => void
 ) {
   return {
     handleGeneratePlan: apiCallbacks.handleGeneratePlan,
     handleGenerateFullPlan: apiCallbacks.handleGenerateFullPlan,
-    handleRefine: () => apiCallbacks.handleRefine(planId, refineFeedback),
     handleApproveAndSolidify: () => { if (planId) apiCallbacks.handleApproveAndSolidify(planId); },
-    handleSelectTemplate: apiCallbacks.handleSelectTemplate,
-    handleClone: apiCallbacks.handleClone,
     handleRegenerateLore: (itemId: string) => { if (planId) apiCallbacks.handleRegenerateLore(planId, itemId); },
     handleGenerateDrafts: async (count?: number) => { if (planId) await apiCallbacks.handleGenerateDrafts(planId, count); },
     handleChooseDraft: async (itemId: string, promptType: string, filename: string) => {
@@ -48,12 +36,10 @@ function buildHandlers(
     addItem: () => applyMutation(mutations.addItem),
     addItemFromRoster: (entity: { name: string; type: string; description?: string }) =>
       applyMutation(p => mutations.addItemFromRoster(p, entity)),
-    handleRefineItem,
     goBack: useCallback(() => { setStep(s => (s === 2 ? 1 : s) as Step); }, [setStep]),
   };
 }
 
-// eslint-disable-next-line max-lines-per-function -- story builder state + handlers cohesively grouped
 export function useStoryBuilder(initialPlanId: string | null) {
   const [step, setStep] = useState<Step>(1);
   const [description, setDescription] = useState('');
@@ -61,18 +47,14 @@ export function useStoryBuilder(initialPlanId: string | null) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
-  const [refineFeedback, setRefineFeedback] = useState('');
-  const [showRefine, setShowRefine] = useState(false);
   const [solidifyResult, setSolidifyResult] = useState<SolidifyResultLite | null>(null);
   const [genStatus, setGenStatus] = useState<GenerationStatus | null>(null);
   const [conflicts, setConflicts] = useState<IntakeConflictPreview[]>([]);
   const [fileConflicts, setFileConflicts] = useState<string[]>([]);
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [contentTree, setContentTree] = useState<Array<{ path: string; name: string; type: string }>>([]);
 
   const apiCallbacks = useStoryPlanApi({
     setLoading, setError, setPlan, setStep, setPlanId,
-    setRefineFeedback, setShowRefine, setSolidifyResult, setGenStatus,
+    setSolidifyResult, setGenStatus,
     setConflicts, setFileConflicts,
     description, plan,
   });
@@ -92,20 +74,6 @@ export function useStoryBuilder(initialPlanId: string | null) {
       }).catch((err: any) => setError(err.message)).finally(() => setLoading(false));
     }
   }, [initialPlanId]);
-
-  useEffect(() => {
-    fetchTemplates()
-      .then(data => { if (data.success) setTemplates(data.data?.templates ?? []); })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    fetchContentTree()
-      .then(data => { if (data.success) setContentTree(data.data?.tree ?? []); })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Failed to load content tree');
-      });
-  }, []);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -131,34 +99,6 @@ export function useStoryBuilder(initialPlanId: string | null) {
     }
   }
 
-  const handleRefineItem = useCallback(async (itemId: string) => {
-    if (!planId || !plan || loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      // Graph-authored plans must not send forbidden plan_json writes — reuse
-      // the single ownership helper (fail-closed on lookup error).
-      const { isGraphAuthoredPlan } = await import('./useStoryBuilderApi');
-      const isGraph = await isGraphAuthoredPlan(planId);
-      if (!isGraph) {
-        const { updatePlan } = await import('./useStoryBuilderApi');
-        const saveRes = await updatePlan(planId, plan);
-        if (!saveRes.success) throw new Error(saveRes.error || 'Failed to save plan edits');
-      }
-      const res = await refinePlan(planId, `Refine the ${plan.items.find(i => i.id === itemId)?.name || 'selected'} item`, [itemId]);
-      if (res.success && res.data) {
-        setPlan(res.data.plan);
-        setPlanId(res.data.plan.id);
-      } else {
-        setError(res.error || 'Failed to refine item');
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to refine item');
-    } finally {
-      setLoading(false);
-    }
-  }, [planId, plan, loading, setLoading, setError, setPlan, setPlanId]);
-
   // M52: refresh review data from current graph revision after chat/apply-delta.
   // ChatPanel dispatches `lf:plan-refreshed` with the merged ContentPlan.
   useEffect(() => {
@@ -171,12 +111,11 @@ export function useStoryBuilder(initialPlanId: string | null) {
     return () => window.removeEventListener('lf:plan-refreshed', onPlanRefreshed as EventListener);
   }, [planId]);
 
-  const handlers = buildHandlers(planId, refineFeedback, apiCallbacks, applyMutation, handleRefineItem, setStep);
+  const handlers = buildHandlers(planId, apiCallbacks, applyMutation, setStep);
 
   return {
     step, description, setDescription, plan, loading, error, planId,
-    refineFeedback, setRefineFeedback, showRefine, setShowRefine,
-    solidifyResult, genStatus, templates, contentTree,
+    solidifyResult, genStatus,
     conflicts, fileConflicts,
     ...handlers,
   };

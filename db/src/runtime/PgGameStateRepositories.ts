@@ -18,6 +18,7 @@ import {
   type GameRepository,
   type GameResolution,
   type GameResolutionInput,
+  type GameVars,
   type ResolutionRepository,
   type SetFlagResult,
 } from '@las-flores/api-runtime';
@@ -204,19 +205,31 @@ export class PgDialogueProgressRepository implements DialogueProgressRepository 
         };
   }
 
+  async getGameVars(playerId: string, gameId: string): Promise<GameVars> {
+    if (!hasValidKey(playerId, gameId)) return { state: {}, stats: {}, storyBeat: null };
+    const { rows } = await this.query(
+      `SELECT state, stats, story_beat FROM runtime.game_dialogue_progress
+        WHERE player_id = $1 AND game_id = $2 ORDER BY updated_at DESC LIMIT 1`,
+      [playerId, gameId],
+    );
+    return { state: rows[0]?.state ?? {}, stats: rows[0]?.stats ?? {}, storyBeat: rows[0]?.story_beat ?? null };
+  }
+
   async upsert(input: DialogueProgressInput): Promise<void> {
     if (!hasValidKey(input.playerId, input.gameId)) throw new GameNotFoundError(input.playerId, input.gameId);
+    // clock_timestamp(), not NOW(): getGameVars orders by it, and a transaction that waited on the game lock
+    // started before the one it waited for.
     try {
       await this.query(
-        `INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())
          ON CONFLICT (player_id, game_id, dialogue_slug) DO UPDATE
            SET current_node_id = EXCLUDED.current_node_id,
                revision_id = EXCLUDED.revision_id,
                state = EXCLUDED.state,
                stats = EXCLUDED.stats,
                story_beat = EXCLUDED.story_beat,
-               updated_at = NOW()`,
+               updated_at = EXCLUDED.updated_at`,
         [
           input.playerId,
           input.gameId,

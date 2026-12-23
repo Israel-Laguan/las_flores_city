@@ -86,6 +86,14 @@ describe('checkTier2PlanRefs (SC-604)', () => {
     ]);
   });
 
+  it('checks the root flags of a dialogue patch that has no nodes', async () => {
+    const res = await checkTier2PlanRefs(
+      [{ entity_type: 'dialogue', entity_slug: 'canon_dlg', op: 'MODIFY', payload: { condition: flag('missing_flag', true) }, position: 0 }],
+      makeLookup({ flags: [] }),
+    );
+    expect(res.issues.map((i) => i.code)).toEqual([TIER2_ISSUE_CODES.TIER2_FLAG_MISSING]);
+  });
+
   it('checks dialogue speakers/flags, overlay ops, fact owners, and MODIFY $add patches', async () => {
     const deltas: PlanDelta[] = [
       {

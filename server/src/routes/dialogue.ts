@@ -6,7 +6,7 @@ import { PlayerStateRepository } from '../database/repositories/PlayerStateRepos
 import { withOLTPTransaction, queryContent, queryOLTP } from '@las-flores/infra';
 import { DialogueResolver } from '../services/DialogueResolver.js';
 import { buildDialogueResponse, stripGuardedTargetChunks, type ChunkPayload } from './dialogue-response-helpers.js';
-import { resolveChunkSpeakers } from './dialogue-speakers.js';
+import { resolveChunkSpeakers } from '../services/dialogueSpeakers.js';
 import { filterChoices } from './dialogue-helpers.js';
 
 export const dialogueRouter = express.Router();

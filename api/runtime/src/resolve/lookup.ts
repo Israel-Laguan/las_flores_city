@@ -28,6 +28,7 @@ import {
   type ArtifactType,
   type CharacterPoolsArtifactPayload,
   type DialogueArtifactPayload,
+  type ManifestEntry,
   type PersonalityPool,
   type RevisionReader,
   type RevisionId,
@@ -78,14 +79,17 @@ export class RevisionScopedLookup {
     const revision = await this.sources.revisions.getRevision(revisionId);
     if (revision === undefined) throw new ArtifactLookupError('revision_missing', revisionId, `no revision ${revisionId}`, type, name);
     const entry = revision.manifest.entries.find((e) => e.artifact_type === type && e.name === name);
-    if (entry === undefined) return undefined;
+    return entry && this.load(revisionId, entry);
+  }
 
-    const record = await this.sources.artifacts.get(entry.artifact_id);
+  /** The stored artifact a manifest entry names, verified against its content id and type. */
+  private async load(revisionId: RevisionId, { artifact_type: type, name, artifact_id }: ManifestEntry): Promise<StoredArtifact> {
+    const record = await this.sources.artifacts.get(artifact_id);
     if (record === undefined) {
-      throw new ArtifactLookupError('artifact_missing', revisionId, `${type} '${name}' names artifact ${entry.artifact_id}, which is not stored`, type, name);
+      throw new ArtifactLookupError('artifact_missing', revisionId, `${type} '${name}' names artifact ${artifact_id}, which is not stored`, type, name);
     }
-    if (record.artifact.artifact_id !== entry.artifact_id || sha256Hex(record.payload) !== entry.artifact_id) {
-      throw new ArtifactLookupError('artifact_corrupt', revisionId, `${type} '${name}': stored bytes do not hash to ${entry.artifact_id}`, type, name);
+    if (record.artifact.artifact_id !== artifact_id || sha256Hex(record.payload) !== artifact_id) {
+      throw new ArtifactLookupError('artifact_corrupt', revisionId, `${type} '${name}': stored bytes do not hash to ${artifact_id}`, type, name);
     }
     if (record.artifact.artifact_type !== type) {
       throw new ArtifactLookupError('artifact_corrupt', revisionId, `${type} '${name}' resolves to a stored ${record.artifact.artifact_type}`, type, name);
@@ -94,14 +98,20 @@ export class RevisionScopedLookup {
   }
 
   async getScene(revisionId: RevisionId, slug: string): Promise<SceneArtifactPayload> {
-    const rec = await this.get(revisionId, 'scene', slug);
-    return this.parse(revisionId, 'scene', slug, () => sceneArtifactPayloadFromJSON(JSON.parse(rec.payload)), InvalidSceneArtifactError);
+    return this.parseScene(revisionId, slug, await this.get(revisionId, 'scene', slug));
   }
 
   async getSceneWithId(revisionId: RevisionId, slug: string): Promise<{ artifactId: string; payload: SceneArtifactPayload }> {
     const rec = await this.get(revisionId, 'scene', slug);
-    const payload = this.parse(revisionId, 'scene', slug, () => sceneArtifactPayloadFromJSON(JSON.parse(rec.payload)), InvalidSceneArtifactError);
-    return { artifactId: rec.artifact.artifact_id, payload };
+    return { artifactId: rec.artifact.artifact_id, payload: this.parseScene(revisionId, slug, rec) };
+  }
+
+  /** Every scene the revision's manifest names, with the same hash/corruption checks as `getScene`. */
+  async listScenes(revisionId: RevisionId): Promise<SceneArtifactPayload[]> {
+    const revision = await this.sources.revisions.getRevision(revisionId);
+    if (revision === undefined) throw new ArtifactLookupError('revision_missing', revisionId, `no revision ${revisionId}`, 'scene');
+    const entries = revision.manifest.entries.filter((e) => e.artifact_type === 'scene');
+    return Promise.all(entries.map(async (e) => this.parseScene(revisionId, e.name, await this.load(revisionId, e))));
   }
 
   async getDialogue(revisionId: RevisionId, slug: string): Promise<DialogueArtifactPayload> {
@@ -119,6 +129,10 @@ export class RevisionScopedLookup {
     const rec = await this.tryGet(revisionId, 'character_pools', characterSlug);
     if (rec === undefined) return undefined;
     return this.parse(revisionId, 'character_pools', characterSlug, () => characterPoolsArtifactFromBytes(rec.payload), InvalidPoolArtifactError);
+  }
+
+  private parseScene(revisionId: RevisionId, slug: string, rec: StoredArtifact): SceneArtifactPayload {
+    return this.parse(revisionId, 'scene', slug, () => sceneArtifactPayloadFromJSON(JSON.parse(rec.payload)), InvalidSceneArtifactError);
   }
 
   private parse<T>(revisionId: RevisionId, type: ArtifactType, name: string, fn: () => T, invalid: new (...args: never[]) => Error): T {

@@ -62,11 +62,13 @@ export type {
   ApplyDialogueChoiceResult,
   DialogueChoiceErrorCode,
   DialogueEffectPorts,
+  PlayerRewards,
 } from './resolve/dialogue.js';
 export {
   DialogueChoiceError,
   applyDialogueChoice,
   getAvailableChoices,
+  loadGateContext,
   isNodeReachable,
   validateDialogueChoice,
 } from './resolve/dialogue.js';
@@ -89,6 +91,7 @@ export type {
   GameRepository,
   GameResolution,
   GameResolutionInput,
+  GameVars,
   ResolutionRepository,
   SetFlagResult,
 } from './state/ports.js';
@@ -118,7 +121,7 @@ export { inMemoryWorld } from './effects/in-memory.js';
 export type { HandlerRequest, HandlerResponse } from './serve/http.js';
 export { createSessionHandler } from './serve/sessions.js';
 export { createGameHandler } from './serve/games.js';
-export { createSceneHandler } from './serve/scenes.js';
+export { createLocationScenesHandler, createSceneHandler } from './serve/scenes.js';
 export { createDialogueChoiceHandler, createDialogueHandler } from './serve/dialogues.js';
 export type { HangoutHandlerDeps, HangoutRelationshipStore, HangoutTxPorts } from './serve/hangout.js';
 export { createHangoutOutcomeHandler } from './serve/hangout.js';

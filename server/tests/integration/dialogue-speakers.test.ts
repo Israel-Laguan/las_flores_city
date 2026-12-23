@@ -185,7 +185,7 @@ describe('Dialogue speakers enrichment', () => {
   });
 
   it('collectSpeakerIds extracts distinct ids and ignores nodes without speaker_id', async () => {
-    const { collectSpeakerIds } = await import('../../src/routes/dialogue-speakers.js');
+    const { collectSpeakerIds } = await import('../../src/services/dialogueSpeakers.js');
 
     expect(
       collectSpeakerIds({
@@ -202,8 +202,18 @@ describe('Dialogue speakers enrichment', () => {
     ).toEqual([]);
   });
 
+  it('resolveSpeakersBySlug keys by slug and carries the character id', async () => {
+    const { resolveSpeakersBySlug } = await import('../../src/services/dialogueSpeakers.js');
+    const { queryOLTP } = await import('@las-flores/infra');
+    await queryOLTP('UPDATE characters SET slug = $2 WHERE id = $1', [TEST_CHARACTER_ID, 'speaker_test_d1000102']);
+    expect(await resolveSpeakersBySlug(['speaker_test_d1000102', 'no_such_character'])).toEqual({
+      speaker_test_d1000102: expect.objectContaining({ id: TEST_CHARACTER_ID }),
+    });
+    expect(await resolveSpeakersBySlug([])).toEqual({});
+  });
+
   it('resolveChunkSpeakers returns an empty map for nodes with no speaker', async () => {
-    const { resolveChunkSpeakers } = await import('../../src/routes/dialogue-speakers.js');
+    const { resolveChunkSpeakers } = await import('../../src/services/dialogueSpeakers.js');
     const speakers = await resolveChunkSpeakers({});
     expect(speakers).toEqual({});
   });

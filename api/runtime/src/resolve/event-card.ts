@@ -9,6 +9,7 @@ import {
   type GateTimeOfDay,
 } from '@las-flores/api-contracts';
 import type { Relationship } from '../effects/ports.js';
+import { relationshipSnapshot } from '../effects/relationship-delta.js';
 
 export interface PickEventCardContext {
   gameId: string;
@@ -45,7 +46,7 @@ export function pickEventCard(
       if (card.character !== undefined && card.character !== charId) return false;
       const lastDay = ctx.lastPlayedDayByCard?.get(card.slug);
       if (lastDay !== undefined && ctx.day - lastDay < card.cooldown_days) return false;
-      return evaluateRelationshipGate(card.gate, ctx.relationship, ctx.timeOfDay, ctx.flags);
+      return evaluateRelationshipGate(card.gate, relationshipSnapshot(ctx.relationship), ctx.timeOfDay, ctx.flags);
     })
     .sort((a, b) => cmp(a.slug, b.slug));
 

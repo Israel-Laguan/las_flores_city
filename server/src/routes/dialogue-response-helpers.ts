@@ -1,7 +1,7 @@
 import type { DialogueNode, DialogueChoice, Leaf } from '@las-flores/shared';
 // Type-only import: erased at compile time, so this module stays pure
 // (no runtime DB dependency — its property tests rely on that).
-import type { DialogueSpeakers } from './dialogue-speakers.js';
+import type { DialogueSpeakers } from '../services/dialogueSpeakers.js';
 
 // ============================================================
 // stripGuardedTargetChunks — Payload Stripping (Requirement 9)

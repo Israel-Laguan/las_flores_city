@@ -10,7 +10,6 @@ interface ConflictPreviewProps {
   hasPlanId: boolean;
   loading: boolean;
   onGenerateFullPlan: () => void;
-  onRefineInstead: () => void;
 }
 
 const SEVERITY_LABEL: Record<string, string> = {
@@ -47,7 +46,6 @@ export default function ConflictPreview({
   hasPlanId,
   loading,
   onGenerateFullPlan,
-  onRefineInstead,
 }: ConflictPreviewProps) {
   const total = conflicts.length + fileConflicts.length;
 
@@ -76,7 +74,7 @@ export default function ConflictPreview({
     );
   }
 
-  // Pre-scaffold: this is the phase-1 preview. Allow commit or refine.
+  // Pre-scaffold: this is the phase-1 preview. The author must commit.
   return (
     <div className={styles.section}>
       <h3 className={styles.heading}>
@@ -87,7 +85,7 @@ export default function ConflictPreview({
       {total > 0 && (
         <p className={styles.hint}>
           The outline is a preview only — nothing has been written to disk or the database yet.
-          Review these flags, then commit with &ldquo;Generate Full Plan&rdquo; or refine first.
+          Review these flags, then commit with &ldquo;Generate Full Plan&rdquo;.
         </p>
       )}
       {conflicts.length > 0 && (
@@ -110,13 +108,6 @@ export default function ConflictPreview({
           disabled={loading}
         >
           {loading ? 'Committing…' : 'Generate Full Plan ↑'}
-        </button>
-        <button
-          className={cn(styles.button, styles.secondaryButton, loading && styles.disabledButton)}
-          onClick={onRefineInstead}
-          disabled={loading}
-        >
-          Refine Instead
         </button>
       </div>
     </div>

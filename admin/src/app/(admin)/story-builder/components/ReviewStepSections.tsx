@@ -3,6 +3,7 @@
 import type { ContentPlan } from '@las-flores/shared';
 import * as api from '../hooks/useStoryBuilderApi';
 import { cn } from '@las-flores/ui';
+import { useChatPanel } from '@/components/ChatPanelContext';
 import ContentCard from './ContentCard';
 import CritiqueOverlay from './CritiqueOverlay';
 import styles from './ReviewStep.module.css';
@@ -46,7 +47,7 @@ function FallbackBanner({ outlineSource }: { outlineSource?: string }) {
     <div className={styles.fallbackBanner}>
       <strong>Notice:</strong> The outline was auto-generated because the AI outline step
       failed or returned no items. The plan structure may be incomplete — review carefully
-      and consider using &ldquo;Refine&rdquo; to improve it.
+      and edit the items below, or use &ldquo;Open Chat&rdquo; to improve it.
     </div>
   );
 }
@@ -161,7 +162,7 @@ function ShipFooter({
 }
 
 function PlanItems({
-  plan, planId, loading, onRegenerateLore, onRefineItem, onUpdateItem, onRemoveItem,
+  plan, planId, loading, onRegenerateLore, onUpdateItem, onRemoveItem,
   onAssetPathRemove, onDependsOnChange, onGenerateDrafts, onChooseDraft,
   draftAssetsByItem, draftLoading, genStatusByItem,
 }: {
@@ -169,7 +170,6 @@ function PlanItems({
   planId: string | null;
   loading: boolean;
   onRegenerateLore: (itemId: string) => void;
-  onRefineItem?: (itemId: string) => void;
   onUpdateItem: (index: number, field: string, value: string) => void;
   onRemoveItem: (index: number) => void;
   onAssetPathRemove: (index: number, key: string) => void;
@@ -191,7 +191,6 @@ function PlanItems({
           planId={planId}
           disabled={loading}
           onRegenerateLore={onRegenerateLore}
-          onRefineItem={onRefineItem}
           onFieldChange={onUpdateItem}
           onRemove={onRemoveItem}
           onAssetPathRemove={onAssetPathRemove}
@@ -222,6 +221,7 @@ function CritiqueSection({
   onDismissAnnotation?: (id: string) => void;
   loading?: boolean;
 }) {
+  const { openForPlan } = useChatPanel();
   if (!planId) return null;
   return (
     <section className={styles.critiqueSection}>
@@ -242,6 +242,13 @@ function CritiqueSection({
           title="Cross-entity narrative/timeline critique (deep model)"
         >
           {loading ? 'Analyzing…' : 'Deep Analyze'}
+        </button>
+        <button
+          className={cn(styles.button, styles.secondaryButton)}
+          onClick={() => openForPlan(planId)}
+          title="Ask about this plan or propose changes to it"
+        >
+          Open Chat
         </button>
         {annotations.length > 0 && (
           <span className={styles.critiqueCount}>

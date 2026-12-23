@@ -9,6 +9,7 @@ import {
   type Season,
 } from '@las-flores/api-contracts';
 import type { Relationship } from '../effects/ports.js';
+import { relationshipSnapshot } from '../effects/relationship-delta.js';
 import type { DiscoveredEndingRepository } from '../state/ports.js';
 
 /** Pure evaluation of which Endings are unlocked for a relationship on `day`. */
@@ -24,7 +25,7 @@ export function evaluateEndings(
   return endings.filter((ending) => {
     if (ending.character !== rel.characterId) return false;
     if (ending.season !== undefined && ending.season !== season?.slug) return false;
-    return evaluateRelationshipGate(ending.gate, rel, timeOfDay, flags);
+    return evaluateRelationshipGate(ending.gate, relationshipSnapshot(rel), timeOfDay, flags);
   });
 }
 

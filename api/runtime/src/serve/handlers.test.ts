@@ -3,6 +3,7 @@ import {
   DIALOGUE_SCHEMA_VERSION,
   createSceneDef,
   flag,
+  not,
   sceneArtifactPayloadToJSON,
   stringifyDialogueArtifact,
   toComposedScene,
@@ -22,7 +23,7 @@ import { InMemoryTelemetrySink } from '../telemetry/metrics.js';
 import { inMemoryWorld } from '../effects/in-memory.js';
 import { createDialogueChoiceHandler, createDialogueHandler } from './dialogues.js';
 import { createGameHandler } from './games.js';
-import { createSceneHandler } from './scenes.js';
+import { createLocationScenesHandler, createSceneHandler } from './scenes.js';
 import { createSessionHandler } from './sessions.js';
 
 describe('POST /runtime/sessions', () => {
@@ -158,7 +159,86 @@ describe('GET /runtime/games/:gameId/scenes/:slug', () => {
   });
 });
 
+describe('GET /runtime/games/:gameId/locations/:locationId/scenes (SC-E9 P0a)', () => {
+  const LOC = 'a1b2c3d4-e5f6-7890-abcd-ef1234567001';
+  const OTHER = 'a1b2c3d4-e5f6-7890-abcd-ef1234567002';
+  const sceneArt = (slug: string, id: string, location: string) => stored('scene', slug, JSON.stringify(sceneArtifactPayloadToJSON({
+    scene: { scene_slug: slug, base: toComposedScene(createSceneDef({ id, slug, title: 'T', description: 'D', location })), layers: [], flags: [], issues: [] },
+    district_weather: 'clear',
+  })));
+  const setup = async () => {
+    const games = new InMemoryGameRepository();
+    const artifacts = new InMemoryArtifactReader();
+    const revisions = new InMemoryRevisionManifestReader();
+    const arts = [
+      sceneArt('s_b', 'c3000000-0000-4000-8000-000000000011', LOC),
+      sceneArt('s_a', 'c3000000-0000-4000-8000-000000000012', LOC),
+      sceneArt('s_other', 'c3000000-0000-4000-8000-000000000013', OTHER),
+    ];
+    arts.forEach((a) => artifacts.add(a));
+    revisions.add('r1', arts);
+    const handler = createLocationScenesHandler({ games, lookup: new RevisionScopedLookup({ revisions, artifacts }) });
+    const { gameId } = await games.startGame('p');
+    return { handler, gameId };
+  };
+  const req = (gameId: string, locationId = LOC, rev: string | undefined = 'r1') =>
+    ({ playerId: 'p', params: { gameId, locationId }, headers: rev ? { 'x-revision-id': rev } : {} });
+  const scenesOf = (res: { body: unknown }) => (res.body as { data: { scenes: string[] } }).data.scenes;
+
+  test('lists every scene at the location, sorted; other locations excluded', async () => {
+    const { handler, gameId } = await setup();
+    expect(scenesOf(await handler(req(gameId)))).toEqual(['s_a', 's_b']);
+    expect(scenesOf(await handler(req(gameId, OTHER)))).toEqual(['s_other']);
+    expect(scenesOf(await handler(req(gameId, OTHER.toUpperCase())))).toEqual(['s_other']);
+  });
+
+  test('a location with no runtime scene is an empty list, not an error', async () => {
+    const { handler, gameId } = await setup();
+    const res = await handler(req(gameId, 'a1b2c3d4-e5f6-7890-abcd-ef12345670ff'));
+    expect(res.status).toBe(200);
+    expect(scenesOf(res)).toEqual([]);
+  });
+
+  test('error mapping: bad ids 400, no pin 400, other player 404, unknown revision 409', async () => {
+    const { handler, gameId } = await setup();
+    expect((await handler(req('nope'))).status).toBe(400);
+    expect((await handler(req(gameId, 'not-a-uuid'))).status).toBe(400);
+    expect((await handler(req(gameId, LOC, ''))).status).toBe(400);
+    expect((await handler({ ...req(gameId), playerId: 'other' })).status).toBe(404);
+    expect((await handler(req(gameId, LOC, 'r9'))).status).toBe(409);
+  });
+});
+
 describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
+  test('root gates that close part-way do not end a run in progress, but do block a restart', async () => {
+    const once: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'once', title: 'O', start_node_id: 'n1', condition: not(flag('met', true)),
+      nodes: {
+        n1: { id: 'n1', type: 'narrator', text: '1', choices: [{ id: 'c1', text: 'a', next_node_id: 'n2', effects: { flag_set: { met: true } } }] },
+        n2: { id: 'n2', type: 'narrator', text: '2', choices: [{ id: 'c2', text: 'b', next_node_id: 'n3' }] },
+        n3: { id: 'n3', type: 'narrator', text: '3', is_end: true },
+      },
+    };
+    const art = stored('dialogue', 'once', stringifyDialogueArtifact({ dialogue: once, flags: ['met'] }));
+    const games = new InMemoryGameRepository();
+    const ports = { flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games) };
+    const artifacts = new InMemoryArtifactReader();
+    artifacts.add(art);
+    const revisions = new InMemoryRevisionManifestReader();
+    revisions.add('r1', [art]);
+    const lookup = new RevisionScopedLookup({ revisions, artifacts });
+    const { gameId } = await games.startGame('p');
+    const req = { playerId: 'p', params: { gameId, slug: 'once' }, headers: { 'x-revision-id': 'r1' } };
+    const get = async () => ((await createDialogueHandler({ games, ...ports, lookup })(req)).body as { data: { available: boolean; currentNode: { id: string } } }).data;
+    const choose = (choiceId: string) => createDialogueChoiceHandler({ games, lookup, ports })({ ...req, body: { choiceId } });
+
+    expect((await get()).available).toBe(true);
+    await choose('c1');
+    expect(await get()).toMatchObject({ available: true, currentNode: { id: 'n2' } });
+    await choose('c2');
+    expect((await get()).available).toBe(false);
+  });
+
   const dlg: DialogueDef = {
     schema_version: DIALOGUE_SCHEMA_VERSION,
     slug: 'd1',
@@ -192,7 +272,8 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     const lookup = new RevisionScopedLookup({ revisions, artifacts });
     const telemetry = new InMemoryTelemetrySink();
 
-    const getHandler = createDialogueHandler({ games, flags, progress, lookup, telemetry });
+    const speakers = async (slugs: readonly string[]) => Object.fromEntries(slugs.map((s) => [s, { name: s }]));
+    const getHandler = createDialogueHandler({ games, flags, progress, lookup, speakers, telemetry });
     const chooseHandler = createDialogueChoiceHandler({ games, lookup, ports: { flags, progress, world }, telemetry });
     const { gameId } = await games.startGame('p');
 
@@ -202,6 +283,7 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     const initial = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' } });
     expect(initial.status).toBe(200);
     expect((initial.body as { data: { availableChoices: { id: string }[] } }).data.availableChoices.map((c) => c.id)).toEqual(['c1']);
+    expect((initial.body as { data: { speakers: unknown } }).data.speakers).toEqual({ camila: { name: 'camila' } });
 
     const locked = await chooseHandler({
       playerId: 'p',
@@ -223,5 +305,12 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     expect(await world.clock.get(gameId)).toEqual({ day: 1, timeBlocks: 2 });
     expect(telemetry.countByType('dialogue_resolved')).toBe(1);
     expect(telemetry.countByType('dialogue_choice_applied')).toBe(1);
+
+    // Finished: served from the start again, marked as a restart, and only restarted when the client says so.
+    const again = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' } });
+    expect((again.body as { data: object }).data).toMatchObject({ restart: true, currentNode: { id: 'n1' } });
+    const choose = (body: object) => chooseHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' }, body: { choiceId: 'c1', currentNodeId: 'n1', ...body } });
+    expect((await choose({})).status).toBe(409);
+    expect((await choose({ restart: true })).status).toBe(200);
   });
 });

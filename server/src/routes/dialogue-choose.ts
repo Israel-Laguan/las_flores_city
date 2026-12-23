@@ -6,7 +6,7 @@ import {
   type ProcessChoiceResult,
 } from './dialogue-helpers.js';
 import { buildChooseResponse, buildChoiceTelemetryEventData, type ChunkPayload } from './dialogue-response-helpers.js';
-import { resolveChunkSpeakers } from './dialogue-speakers.js';
+import { resolveChunkSpeakers } from '../services/dialogueSpeakers.js';
 import { DialogueResolver } from '../services/DialogueResolver.js';
 import { IronGateValidator } from '../services/IronGateValidator.js';
 import { appendTBReceipt } from '../services/ReceiptRenderer.js';

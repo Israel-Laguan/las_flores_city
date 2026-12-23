@@ -5,7 +5,7 @@ import { closeRedis } from '@las-flores/infra';
 import {
   derivePosture,
 } from '@las-flores/shared';
-import { filterChoices } from '../../src/routes/dialogue-helpers';
+import { filterChoices } from '../../src/services/dialogueSupport.js';
 import { ensureCharacterStubs, removeCharacterStubs } from '../helpers/characterStubs';
 import fs from 'fs';
 import path from 'path';

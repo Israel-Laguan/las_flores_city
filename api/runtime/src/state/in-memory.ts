@@ -17,6 +17,7 @@ import {
   type GameRepository,
   type GameResolution,
   type GameResolutionInput,
+  type GameVars,
   type ResolutionRepository,
   type SetFlagResult,
 } from './ports.js';
@@ -114,10 +115,17 @@ export class InMemoryDialogueProgressRepository implements DialogueProgressRepos
       : { ...row, state: { ...row.state }, stats: { ...row.stats } };
   }
 
+  async getGameVars(playerId: string, gameId: string): Promise<GameVars> {
+    // Map keeps insertion order and upsert re-inserts, so the last match is the latest write.
+    const row = [...this.rows.values()].filter((r) => r.playerId === playerId && r.gameId === gameId).at(-1);
+    return { state: { ...row?.state }, stats: { ...row?.stats }, storyBeat: row?.storyBeat ?? null };
+  }
+
   async upsert(input: DialogueProgressInput): Promise<void> {
     if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
       throw new GameNotFoundError(input.playerId, input.gameId);
     }
+    this.rows.delete(this.dKey(input.playerId, input.gameId, input.dialogueSlug));
     this.rows.set(this.dKey(input.playerId, input.gameId, input.dialogueSlug), {
       playerId: input.playerId,
       gameId: input.gameId,

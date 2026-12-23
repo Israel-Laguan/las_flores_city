@@ -1,7 +1,7 @@
 // ============================================================
 // This module mirrors types defined in the shared schema package
 // (`DialogueNodeVisualSchema` in shared/src/schemas/dialogue.ts)
-// and in the server route (server/src/routes/dialogue-speakers.ts:
+// and in the server route (server/src/services/dialogueSpeakers.ts:
 // `DialogueSpeakerInfo` / `DialogueSpeakers`). The client has no
 // dependency on the @las-flores/shared package, so these are
 // intentionally mirrored copies that must be kept in sync with

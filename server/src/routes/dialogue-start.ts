@@ -11,7 +11,7 @@ import {
   validateRelationshipVersions,
 } from './dialogue-helpers.js';
 import { buildDialogueResponse, type ChunkPayload } from './dialogue-response-helpers.js';
-import { resolveChunkSpeakers } from './dialogue-speakers.js';
+import { resolveChunkSpeakers } from '../services/dialogueSpeakers.js';
 import { DialogueResolver } from '../services/DialogueResolver.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { mapDialogueWriteError, isDialogueStartChunkRace, isDialogueStartContextRace, isDialogueStartRelationshipRace } from './dialogue-errors.js';

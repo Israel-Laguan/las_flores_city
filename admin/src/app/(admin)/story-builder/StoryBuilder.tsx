@@ -18,14 +18,12 @@ interface StoryBuilderProps {
 export default function StoryBuilder({ initialPlanId }: StoryBuilderProps) {
   const {
     step, description, setDescription, plan, loading, error,
-    refineFeedback, setRefineFeedback, showRefine, setShowRefine,
-    templates,
-    handleGeneratePlan, handleGenerateFullPlan, handleRefine,
-    handleApproveAndSolidify, handleSelectTemplate, handleClone, contentTree,
+    handleGeneratePlan, handleGenerateFullPlan,
+    handleApproveAndSolidify,
     handleRegenerateLore,
     handleGenerateDrafts, handleChooseDraft,
     updateItemField, updateItemDependsOn,
-    addLink, updateLink, removeLink, removeItem, removeAssetPath, addItem, addItemFromRoster, handleRefineItem,
+    addLink, updateLink, removeLink, removeItem, removeAssetPath, addItem, addItemFromRoster,
     resolveItemIdentity,
     goBack, planId, solidifyResult, genStatus, conflicts, fileConflicts,
   } = useStoryBuilder(initialPlanId);
@@ -64,10 +62,6 @@ export default function StoryBuilder({ initialPlanId }: StoryBuilderProps) {
           setDescription={setDescription}
           onGenerate={handleGeneratePlan}
           loading={loading}
-          templates={templates}
-          onSelectTemplate={handleSelectTemplate}
-          contentTree={contentTree}
-          onClone={handleClone}
         />
       )}
 
@@ -77,16 +71,10 @@ export default function StoryBuilder({ initialPlanId }: StoryBuilderProps) {
           planId={planId}
           loading={loading}
           onRegenerateLore={handleRegenerateLore}
-          refineFeedback={refineFeedback}
-          setRefineFeedback={setRefineFeedback}
-          showRefine={showRefine}
-          setShowRefine={setShowRefine}
-          onRefine={handleRefine}
           onUpdateItem={updateItemField}
           onRemoveItem={removeItem}
           onAddItem={addItem}
           onAddFromRoster={addItemFromRoster}
-          onRefineItem={handleRefineItem}
           onAssetPathRemove={removeAssetPath}
           onDependsOnChange={updateItemDependsOn}
           onUpdateLink={updateLink}
@@ -102,7 +90,6 @@ export default function StoryBuilder({ initialPlanId }: StoryBuilderProps) {
           conflicts={conflicts}
           fileConflicts={fileConflicts}
           onGenerateFullPlan={handleGenerateFullPlan}
-          onRefineInstead={() => setShowRefine(true)}
           onResolveIdentity={resolveItemIdentity}
           critiqueAnnotations={critiqueAnnotations}
           onRunCritique={(scope) => runCritique(scope, plan)}

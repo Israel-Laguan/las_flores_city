@@ -3,16 +3,12 @@ import { renderHook, act } from '@testing-library/react';
 
 vi.mock('../hooks/useStoryBuilderApi', () => {
   const updatePlan = vi.fn(async () => ({ success: true, data: {} }));
-  const refinePlan = vi.fn(async () => ({ success: true, data: { plan: { id: 'new-plan', items: [] } } }));
-  const refinePlanPreview = vi.fn(async () => ({ success: true, data: { plan: { id: 'preview-plan', items: [] }, conflicts: [] } }));
   const scaffoldPlan = vi.fn(async () => ({ success: true, data: { planId: 'scaffold-plan', status: 'done' } }));
   const approveAndSolidify = vi.fn(async () => ({ success: true, data: { status: 'verified' } }));
   const generatePlan = vi.fn(async () => ({ success: true, data: { plan: { id: 'preview', items: [] }, conflicts: [], fileConflicts: [], status: 'preview' } }));
-  const savePlan = vi.fn();
-  const selectTemplate = vi.fn();
   const loadPlanFromDb = vi.fn(async () => ({ success: true, data: { plan_json: { id: 'scaffold-plan', items: [] }, description: '' } }));
   const isGraphAuthoredPlan = vi.fn(async () => false);
-  return { updatePlan, refinePlan, refinePlanPreview, scaffoldPlan, approveAndSolidify, generatePlan, savePlan, selectTemplate, loadPlanFromDb, isGraphAuthoredPlan, __esModule: true };
+  return { updatePlan, scaffoldPlan, approveAndSolidify, generatePlan, loadPlanFromDb, isGraphAuthoredPlan, __esModule: true };
 });
 
 vi.mock('@/lib/client-api', () => ({
@@ -41,8 +37,6 @@ function makeCallbacks(extras: Record<string, unknown> = {}) {
     setPlan: vi.fn(),
     setStep: vi.fn(),
     setPlanId: vi.fn(),
-    setRefineFeedback: vi.fn(),
-    setShowRefine: vi.fn(),
     setSolidifyResult: vi.fn(),
     setConflicts: vi.fn(),
     setFileConflicts: vi.fn(),
@@ -55,20 +49,6 @@ function makeCallbacks(extras: Record<string, unknown> = {}) {
 
 describe('useStoryPlanApiHandlers edit fidelity (M13)', () => {
   beforeEach(() => vi.clearAllMocks());
-
-  it('persists edited plan before refine', async () => {
-    const plan = makePlan();
-    const handlers = renderHook(() =>
-      createStoryPlanHandlers(makeCallbacks({ plan }) as any),
-    ).result.current;
-
-    await act(async () => {
-      await handlers.handleRefine('plan-1', 'make it better');
-    });
-
-    expect(api.updatePlan).toHaveBeenCalledWith('plan-1', plan);
-    expect(api.refinePlan).toHaveBeenCalledWith('plan-1', 'make it better');
-  });
 
   it('persists edited plan before approve-and-solidify (legacy plan, no deltas)', async () => {
     const plan = makePlan();
@@ -148,24 +128,5 @@ describe('two-phase intake (M20)', () => {
     expect(api.scaffoldPlan).toHaveBeenCalledWith(plan);
     expect(setPlanId).toHaveBeenCalledWith('scaffold-plan');
     expect(setStep).toHaveBeenCalledWith(2);
-  });
-
-  it('refine of a pre-scaffold outline uses refinePlanPreview (no DB write)', async () => {
-    const plan = makePlan();
-    const setPlan = vi.fn();
-    const setConflicts = vi.fn();
-    const handlers = renderHook(() =>
-      createStoryPlanHandlers(makeCallbacks({ plan, setPlan, setConflicts }) as any),
-    ).result.current;
-
-    await act(async () => {
-      await handlers.handleRefine(null, 'make it darker');
-    });
-
-    expect(api.updatePlan).not.toHaveBeenCalled();
-    expect(api.refinePlan).not.toHaveBeenCalled();
-    expect(api.refinePlanPreview).toHaveBeenCalledWith(plan, 'make it darker');
-    expect(setPlan).toHaveBeenCalled();
-    expect(setConflicts).toHaveBeenCalledWith([]);
   });
 });

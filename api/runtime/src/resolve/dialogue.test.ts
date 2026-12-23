@@ -161,6 +161,7 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
       await stagedWorld.clock.set(gameId, prevClock);
       const failingProgress = {
         get: progress.get.bind(progress),
+        getGameVars: progress.getGameVars.bind(progress),
         upsert: async () => {
           throw new Error('simulated progress write failure');
         },
@@ -209,14 +210,145 @@ describe('applyDialogueChoice relationship_delta (SC-811)', () => {
     expect(byId.get('thug')?.trust).toBe(7); // mob row exists but is untouched: dropped by tier, not by missing row
   });
 
-  test('refuses (before any write) when world ports or tierOf are missing', async () => {
+  test('without a tier resolver every authored target is trusted; without world ports it refuses before any write', async () => {
     const games = new InMemoryGameRepository();
     const flags = new InMemoryGameFlagRepository(games);
     const progress = new InMemoryDialogueProgressRepository(games);
     const { gameId } = await games.startGame('p1');
-    await expect(applyDialogueChoice({ flags, progress, world: inMemoryWorld() }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' })).rejects.toMatchObject({ code: 'world_ports_required' });
-    await expect(applyDialogueChoice({ flags, progress }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf })).rejects.toMatchObject({ code: 'world_ports_required' });
+    await expect(applyDialogueChoice({ flags, progress }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' })).rejects.toMatchObject({ code: 'world_ports_required' });
     expect(await progress.get('p1', gameId, 'rel')).toBeUndefined();
+    const res = await applyDialogueChoice({ flags, progress, world: inMemoryWorld() }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' });
+    expect(res.relationshipDelta).toEqual({ applied: ['camila', 'thug'], dropped: [] });
+  });
+});
+
+describe('SC-901 gates and effects', () => {
+  const ITEM = 'c9000000-0000-4000-8000-000000000009';
+  const gated: DialogueDef = {
+    schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'gated', title: 'G', start_node_id: 'a',
+    requires: [{ state: { act: 'open' } }],
+    nodes: {
+      a: {
+        id: 'a', type: 'narrator', text: 't', effects: { flag_set: { opened: true }, state_set: { last_at: 'NOW' } },
+        choices: [
+          { id: 'pay', text: 'p', next_node_id: 'b', effects: { grant_credits: { amount: 5, currency: 'credits' }, relationship_delta: { camila: { romance: 5 } } } },
+          { id: 'vault', text: 'v', next_node_id: 'b', requires: [{ stats: { dig: { min: 1 } } }], effects: { vault_unlock: ITEM, alignment_change: 'fugitive' } },
+        ],
+      },
+      b: {
+        id: 'b', type: 'narrator', text: 'e',
+        choices: [{ id: 'kiss', text: 'k', next_node_id: 'a', requires: [{ relationship: { character: 'camila', gate: { meters: { romance: { min: 5 } } } } }] }],
+      },
+    },
+  };
+  const opener = (stats: Record<string, number>): DialogueDef => ({
+    schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'opener', title: 'O', start_node_id: 'a',
+    nodes: {
+      a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'go', text: 'g', next_node_id: 'b' }] },
+      b: { id: 'b', type: 'narrator', text: 'e', is_end: true, effects: { state_set: { act: 'open' }, stat_set: stats } },
+    },
+  });
+  const setup = async (items: string[] = [ITEM]) => {
+    const games = new InMemoryGameRepository();
+    const paid = new Set<string>();
+    const owned = new Set<string>();
+    const alignment: string[] = [];
+    const ports = {
+      flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games), world: inMemoryWorld(),
+      rewards: {
+        unlockVaultItem: async (_p: string, id: string) => (items.includes(id) ? { id, title: 'Item', isNew: !owned.has(id) && Boolean(owned.add(id)) } : undefined),
+        grantCredits: async (_p: string, key: string) => !paid.has(key) && Boolean(paid.add(key)),
+        setAlignment: async (_p: string, a: string) => void alignment.push(a),
+      },
+    };
+    const { gameId } = await games.startGame('p1');
+    const choose = (dialogue: DialogueDef, choiceId: string, over: object = {}, input: object = {}) =>
+      applyDialogueChoice({ ...ports, ...over }, { dialogue, playerId: 'p1', gameId, revisionId: 'r', choiceId, ...input });
+    return { ports, gameId, choose, alignment, paid };
+  };
+
+  test('root gates block the first choice until another dialogue sets the game-wide state', async () => {
+    const { choose, ports, gameId } = await setup();
+    await expect(choose(gated, 'pay')).rejects.toMatchObject({ code: 'dialogue_unavailable' });
+    await choose(opener({}), 'go');
+    const res = await choose(gated, 'pay');
+    expect(res.appliedFlags).toContain('opened'); // opening node's effects
+    expect(res.stateSet.last_at).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(res.grantedCredits).toEqual([{ amount: 5, currency: 'credits' }]);
+    expect(res.availableChoices.map((c) => c.id)).toEqual(['kiss']); // sees the romance this very choice added
+    expect((await ports.progress.getGameVars('p1', gameId)).state).toMatchObject({ act: 'open' });
+  });
+
+  test('stat gate opens the vault choice; a claimed grant is not paid or reported twice', async () => {
+    const { choose, alignment } = await setup();
+    await expect(choose(opener({}), 'go').then(() => choose(gated, 'vault'))).rejects.toMatchObject({ code: 'choice_condition_unmet' });
+    const second = await setup();
+    await second.choose(opener({ dig: 1 }), 'go');
+    expect(await second.choose(gated, 'vault')).toMatchObject({ unlockedVaultItems: [{ id: ITEM, title: 'Item' }], alignmentChange: 'fugitive' });
+    expect(second.alignment).toEqual(['fugitive']);
+    expect(alignment).toEqual([]);
+
+    const third = await setup();
+    await third.choose(opener({}), 'go');
+    third.paid.add(JSON.stringify(['gated', 'choice', 'a', 'pay']));
+    expect((await third.choose(gated, 'pay')).grantedCredits).toBeUndefined();
+  });
+
+  test('reports every reward of a transition, and a vault item only when it is new', async () => {
+    const { choose } = await setup();
+    const pay = (amount: number, currency: 'credits' | 'gold_credits') => ({ grant_credits: { amount, currency }, vault_unlock: ITEM });
+    const rich: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'rich', title: 'R', start_node_id: 'a',
+      nodes: {
+        a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'go', text: 'g', next_node_id: 'b', effects: pay(5, 'credits') }] },
+        b: { id: 'b', type: 'narrator', text: 'e', is_end: true, effects: pay(7, 'gold_credits') },
+      },
+    };
+    const res = await choose(rich, 'go');
+    expect(res.grantedCredits).toEqual([{ amount: 5, currency: 'credits' }, { amount: 7, currency: 'gold_credits' }]);
+    expect(res.unlockedVaultItems).toEqual([{ id: ITEM, title: 'Item' }]);
+    expect((await choose(rich, 'go', {}, { restart: true })).unlockedVaultItems).toBeUndefined();
+  });
+
+  test('ids containing the separator do not share a claim', async () => {
+    const { choose } = await setup();
+    const grant = (amount: number) => ({ grant_credits: { amount, currency: 'credits' as const } });
+    const tricky: DialogueDef = {
+      schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'tricky', title: 'T', start_node_id: 'a:b',
+      nodes: {
+        'a:b': { id: 'a:b', type: 'narrator', text: 't', choices: [{ id: 'c', text: 'g', next_node_id: 'a', effects: grant(1) }] },
+        a: { id: 'a', type: 'narrator', text: 't', choices: [{ id: 'b:c', text: 'g', next_node_id: 'end', effects: grant(2) }] },
+        end: { id: 'end', type: 'narrator', text: 'e', is_end: true },
+      },
+    };
+    expect((await choose(tricky, 'c')).grantedCredits).toHaveLength(1);
+    expect((await choose(tricky, 'b:c')).grantedCredits).toHaveLength(1);
+  });
+
+  test('a finished dialogue starts over if its root gates still allow it; a new revision also starts over', async () => {
+    const { choose, ports, gameId } = await setup();
+    const repeatable = opener({ dig: 1 });
+    await choose(repeatable, 'go');
+    await expect(choose(repeatable, 'go')).rejects.toMatchObject({ code: 'choice_not_on_node' }); // a double click
+    expect((await choose(repeatable, 'go', {}, { restart: true })).previousNodeId).toBe('a');
+
+    const once: DialogueDef = { ...repeatable, slug: 'once', condition: { type: 'not', expr: flag('done', true) } };
+    await choose(once, 'go');
+    await ports.flags.setFlag('p1', gameId, 'done');
+    await expect(choose(once, 'go', {}, { restart: true })).rejects.toMatchObject({ code: 'dialogue_unavailable' });
+
+    await choose(gated, 'pay'); // part-way: at b
+    const next = { ...ports, dialogue: gated, playerId: 'p1', gameId };
+    await expect(applyDialogueChoice(ports, { ...next, revisionId: 'r', choiceId: 'pay', restart: true })).rejects.toMatchObject({ code: 'choice_not_on_node' });
+    expect((await applyDialogueChoice(ports, { ...next, revisionId: 'r2', choiceId: 'pay' })).previousNodeId).toBe('a');
+  });
+
+  test('refuses a missing vault item and missing reward ports', async () => {
+    const { choose, ports, gameId } = await setup([]);
+    await choose(opener({ dig: 1 }), 'go');
+    await expect(choose(gated, 'vault', { rewards: undefined })).rejects.toMatchObject({ code: 'world_ports_required' });
+    await expect(choose(gated, 'vault')).rejects.toMatchObject({ code: 'vault_item_missing' });
+    expect(await ports.progress.get('p1', gameId, 'gated')).toBeUndefined();
   });
 });
 
@@ -240,6 +372,6 @@ describe('applyDialogueChoice __proto__ slug', () => {
       { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf: () => 'named' },
     );
     expect(({} as Record<string, unknown>).trust).toBeUndefined();
-    expect(res.relationshipDelta).toEqual({ applied: [], dropped: ['__proto__'] });
+    expect(res.relationshipDelta).toEqual({ applied: ['__proto__'], dropped: [] });
   });
 });

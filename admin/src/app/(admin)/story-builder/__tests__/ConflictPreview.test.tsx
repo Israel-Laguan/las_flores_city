@@ -28,7 +28,6 @@ describe('ConflictPreview — pre-scaffold (phase-1 preview)', () => {
         hasPlanId={false}
         loading={false}
         onGenerateFullPlan={vi.fn()}
-        onRefineInstead={vi.fn()}
       />,
     );
     expect(screen.getByText('✓ No potential conflicts detected')).toBeInTheDocument();
@@ -43,7 +42,6 @@ describe('ConflictPreview — pre-scaffold (phase-1 preview)', () => {
         hasPlanId={false}
         loading={false}
         onGenerateFullPlan={vi.fn()}
-        onRefineInstead={vi.fn()}
       />,
     );
     expect(screen.getByText('⚠️ 2 potential conflicts detected')).toBeInTheDocument();
@@ -61,28 +59,12 @@ describe('ConflictPreview — pre-scaffold (phase-1 preview)', () => {
         hasPlanId={false}
         loading={false}
         onGenerateFullPlan={onGenerateFullPlan}
-        onRefineInstead={vi.fn()}
       />,
     );
     fireEvent.click(screen.getByText('Generate Full Plan ↑'));
     expect(onGenerateFullPlan).toHaveBeenCalledTimes(1);
   });
 
-  it('fires Refine Instead', () => {
-    const onRefineInstead = vi.fn();
-    render(
-      <ConflictPreview
-        conflicts={[conflict()]}
-        fileConflicts={[]}
-        hasPlanId={false}
-        loading={false}
-        onGenerateFullPlan={vi.fn()}
-        onRefineInstead={onRefineInstead}
-      />,
-    );
-    fireEvent.click(screen.getByText('Refine Instead'));
-    expect(onRefineInstead).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('ConflictPreview — post-scaffold (hasPlanId)', () => {
@@ -94,7 +76,6 @@ describe('ConflictPreview — post-scaffold (hasPlanId)', () => {
         hasPlanId
         loading={false}
         onGenerateFullPlan={vi.fn()}
-        onRefineInstead={vi.fn()}
       />,
     );
     expect(container.firstChild).toBeNull();
@@ -108,7 +89,6 @@ describe('ConflictPreview — post-scaffold (hasPlanId)', () => {
         hasPlanId
         loading={false}
         onGenerateFullPlan={vi.fn()}
-        onRefineInstead={vi.fn()}
       />,
     );
     expect(screen.getByText('⚠️ 1 potential conflict detected')).toBeInTheDocument();
