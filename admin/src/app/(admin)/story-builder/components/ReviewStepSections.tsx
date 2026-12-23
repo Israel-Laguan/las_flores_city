@@ -46,7 +46,7 @@ function FallbackBanner({ outlineSource }: { outlineSource?: string }) {
     <div className={styles.fallbackBanner}>
       <strong>Notice:</strong> The outline was auto-generated because the AI outline step
       failed or returned no items. The plan structure may be incomplete — review carefully
-      and consider using &ldquo;Refine&rdquo; to improve it.
+      and use the chat panel to improve it.
     </div>
   );
 }
@@ -161,7 +161,7 @@ function ShipFooter({
 }
 
 function PlanItems({
-  plan, planId, loading, onRegenerateLore, onRefineItem, onUpdateItem, onRemoveItem,
+  plan, planId, loading, onRegenerateLore, onUpdateItem, onRemoveItem,
   onAssetPathRemove, onDependsOnChange, onGenerateDrafts, onChooseDraft,
   draftAssetsByItem, draftLoading, genStatusByItem,
 }: {
@@ -169,7 +169,6 @@ function PlanItems({
   planId: string | null;
   loading: boolean;
   onRegenerateLore: (itemId: string) => void;
-  onRefineItem?: (itemId: string) => void;
   onUpdateItem: (index: number, field: string, value: string) => void;
   onRemoveItem: (index: number) => void;
   onAssetPathRemove: (index: number, key: string) => void;
@@ -191,7 +190,6 @@ function PlanItems({
           planId={planId}
           disabled={loading}
           onRegenerateLore={onRegenerateLore}
-          onRefineItem={onRefineItem}
           onFieldChange={onUpdateItem}
           onRemove={onRemoveItem}
           onAssetPathRemove={onAssetPathRemove}

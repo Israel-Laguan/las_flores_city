@@ -178,6 +178,8 @@ export type {
   DialogueChoiceDef,
   DialogueDef,
   DialogueEffects,
+  DialogueVisual,
+  RelationshipSet,
   DialogueIssueCode,
   DialogueNodeDef,
   DialogueNodeType,
@@ -189,10 +191,13 @@ export {
   InvalidDialogueDefError,
   dialogueDefFromJSON,
   dialogueDefToJSON,
+  extractDialogueCharacterRefs,
   extractDialogueFlagRefs,
   extractDialogueFlags,
   validateDialogueDef,
 } from './dialogue/dialogue-def.js';
+export type { DialogueGate, DialogueGateContext, Gated } from './dialogue/dialogue-gate.js';
+export { EMPTY_GATE_CONTEXT, isOpen } from './dialogue/dialogue-gate.js';
 
 // Validation (shared issue format)
 export type { IssueSeverity, ValidationIssue, ValidationResult } from './validation/index.js';
@@ -295,6 +300,7 @@ export type {
   GateValidationResult,
   RelationshipAxis,
   RelationshipGate,
+  RelationshipMeter,
   RelationshipSnapshot,
 } from './gate/relationship-gate.js';
 export {
@@ -304,12 +310,15 @@ export {
   InvalidRelationshipGateError,
   RELATIONSHIP_AXES,
   RELATIONSHIP_AXIS_RANGES,
+  RELATIONSHIP_METERS,
+  RELATIONSHIP_METER_RANGES,
   checkRelationshipGate,
   evaluateRelationshipGate,
   relationshipGateFromJSON,
   relationshipGateToJSON,
   validateRelationshipGate,
 } from './gate/relationship-gate.js';
+export { derivePosture } from './gate/posture.js';
 export type {
   EventCard,
   EventCardCategory,

@@ -9,30 +9,24 @@ import {
   toJSON as conditionToJSON,
   type ConditionExpr,
 } from '../condition/expression.js';
-import { FLAG_SLUG_PATTERN } from '../flags/flag-definition.js';
 import { isValidSlug } from '../scene/slug.js';
-import { RELATIONSHIP_AXES, RELATIONSHIP_AXIS_RANGES, type RelationshipAxis } from '../gate/relationship-gate.js';
 import { createValidationResult, type ValidationIssue, type ValidationResult } from '../validation/issue.js';
+import { isValidFlagSlug, validateEffects, validateVisual, type DialogueEffects, type DialogueVisual } from './dialogue-effects.js';
+import { checkDialogueGates, type Gated } from './dialogue-gate.js';
+import { DIALOGUE_ISSUE_CODES, checkUnknownKeys, isPlainObject, issue } from './dialogue-issue.js';
+
+export { DIALOGUE_ISSUE_CODES, type DialogueIssueCode } from './dialogue-issue.js';
+export type { DialogueEffects, DialogueVisual, RelationshipSet } from './dialogue-effects.js';
 
 export const DIALOGUE_SCHEMA_VERSION = 1 as const;
 
 export const DIALOGUE_NODE_TYPES = ['narrator', 'character', 'choice', 'system', 'monologue'] as const;
 export type DialogueNodeType = (typeof DIALOGUE_NODE_TYPES)[number];
 
-export interface DialogueEffects {
-  flag_set?: Record<string, boolean>;
-  state_set?: Record<string, string>;
-  stat_set?: Record<string, number>;
-  story_beat?: string;
-  /** SC-811: per-character relationship axis deltas (character slug -> axis -> delta). */
-  relationship_delta?: Record<string, Partial<Record<RelationshipAxis, number>>>;
-}
-
-export interface DialogueChoiceDef {
+export interface DialogueChoiceDef extends Gated {
   id: string;
   text: string;
   next_node_id: string;
-  condition?: ConditionExpr;
   time_block_cost?: number;
   effects?: DialogueEffects;
 }
@@ -47,33 +41,17 @@ export interface DialogueNodeDef {
   condition?: ConditionExpr;
   choices?: DialogueChoiceDef[];
   effects?: DialogueEffects;
+  visual?: DialogueVisual;
 }
 
-export interface DialogueDef {
+/** The root gates decide whether the dialogue can be started; they are not re-checked once it is under way. */
+export interface DialogueDef extends Gated {
   schema_version: typeof DIALOGUE_SCHEMA_VERSION;
   slug: string;
   title: string;
   start_node_id: string;
   nodes: Record<string, DialogueNodeDef>;
 }
-
-export const DIALOGUE_ISSUE_CODES = {
-  DIALOGUE_NOT_OBJECT: 'DIALOGUE_NOT_OBJECT',
-  DIALOGUE_SCHEMA_VERSION_MISMATCH: 'DIALOGUE_SCHEMA_VERSION_MISMATCH',
-  DIALOGUE_SLUG_INVALID: 'DIALOGUE_SLUG_INVALID',
-  DIALOGUE_FIELD_MISSING: 'DIALOGUE_FIELD_MISSING',
-  DIALOGUE_FIELD_TYPE: 'DIALOGUE_FIELD_TYPE',
-  DIALOGUE_FIELD_UNKNOWN: 'DIALOGUE_FIELD_UNKNOWN',
-  DIALOGUE_START_NODE_MISSING: 'DIALOGUE_START_NODE_MISSING',
-  DIALOGUE_NODE_INVALID: 'DIALOGUE_NODE_INVALID',
-  DIALOGUE_NODE_ID_MISMATCH: 'DIALOGUE_NODE_ID_MISMATCH',
-  DIALOGUE_CHOICE_TARGET_MISSING: 'DIALOGUE_CHOICE_TARGET_MISSING',
-  DIALOGUE_CHOICE_DUPLICATE_ID: 'DIALOGUE_CHOICE_DUPLICATE_ID',
-  DIALOGUE_CONDITION_INVALID: 'DIALOGUE_CONDITION_INVALID',
-  DIALOGUE_FLAG_INVALID: 'DIALOGUE_FLAG_INVALID',
-} as const;
-
-export type DialogueIssueCode = (typeof DIALOGUE_ISSUE_CODES)[keyof typeof DIALOGUE_ISSUE_CODES];
 
 export class InvalidDialogueDefError extends Error {
   readonly issues: ValidationIssue[];
@@ -85,91 +63,14 @@ export class InvalidDialogueDefError extends Error {
   }
 }
 
-const isPlainObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-const isValidFlagSlug = (slug: string): boolean => FLAG_SLUG_PATTERN.test(slug);
-
-const issue = (code: DialogueIssueCode, path: string, message: string): ValidationIssue => ({
-  code,
-  path,
-  message,
-  severity: 'error',
-});
-
-const ROOT_KEYS = new Set(['schema_version', 'slug', 'title', 'start_node_id', 'nodes']);
-const NODE_KEYS = new Set(['id', 'type', 'speaker_id', 'text', 'thought', 'is_end', 'condition', 'choices', 'effects']);
-const CHOICE_KEYS = new Set(['id', 'text', 'next_node_id', 'condition', 'time_block_cost', 'effects']);
-const EFFECTS_KEYS = new Set(['flag_set', 'state_set', 'stat_set', 'story_beat', 'relationship_delta']);
-
-function checkUnknownKeys(obj: Record<string, unknown>, allowed: ReadonlySet<string>, at: string, issues: ValidationIssue[]): void {
-  for (const k of Object.keys(obj)) {
-    if (!allowed.has(k)) {
-      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_UNKNOWN, at ? `${at}.${k}` : k, `unknown field '${k}'`));
-    }
-  }
-}
-
-function validateEffects(raw: unknown, at: string, issues: ValidationIssue[]): void {
-  if (!isPlainObject(raw)) {
-    issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, at, 'effects must be an object'));
-    return;
-  }
-  checkUnknownKeys(raw, EFFECTS_KEYS, at, issues);
-  if (raw.flag_set !== undefined) {
-    if (!isPlainObject(raw.flag_set)) {
-      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.flag_set`, 'flag_set must be an object'));
-    } else {
-      for (const [slug, val] of Object.entries(raw.flag_set)) {
-        if (!isValidFlagSlug(slug)) {
-          issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FLAG_INVALID, `${at}.flag_set.${slug}`, `invalid flag slug '${slug}'`));
-        }
-        if (typeof val !== 'boolean') {
-          issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.flag_set.${slug}`, 'flag_set value must be a boolean'));
-        }
-      }
-    }
-  }
-  if (raw.state_set !== undefined) {
-    if (!isPlainObject(raw.state_set) || Object.values(raw.state_set).some((v) => typeof v !== 'string')) {
-      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.state_set`, 'state_set must be a Record<string, string>'));
-    }
-  }
-  if (raw.stat_set !== undefined) {
-    if (!isPlainObject(raw.stat_set) || Object.values(raw.stat_set).some((v) => typeof v !== 'number' || !Number.isFinite(v))) {
-      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.stat_set`, 'stat_set must be a Record<string, finite number>'));
-    }
-  }
-  if (raw.story_beat !== undefined && typeof raw.story_beat !== 'string') {
-    issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.story_beat`, 'story_beat must be a string'));
-  }
-  if (raw.relationship_delta !== undefined) validateRelationshipDelta(raw.relationship_delta, `${at}.relationship_delta`, issues);
-}
-
-/** SC-811: character slug -> known axis -> integer delta no larger than the axis span. */
-function validateRelationshipDelta(raw: unknown, at: string, issues: ValidationIssue[]): void {
-  if (!isPlainObject(raw)) {
-    issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, at, 'relationship_delta must be an object'));
-    return;
-  }
-  for (const [slug, axes] of Object.entries(raw)) {
-    const p = `${at}.${slug}`;
-    if (!isValidSlug(slug)) issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_SLUG_INVALID, p, `invalid character slug '${slug}'`));
-    if (!isPlainObject(axes)) {
-      issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, p, 'must map axis -> number'));
-      continue;
-    }
-    for (const [axis, delta] of Object.entries(axes)) {
-      if (!(RELATIONSHIP_AXES as readonly string[]).includes(axis)) {
-        issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_UNKNOWN, `${p}.${axis}`, `unknown relationship axis '${axis}'`));
-        continue;
-      }
-      const { min, max } = RELATIONSHIP_AXIS_RANGES[axis as RelationshipAxis];
-      if (typeof delta !== 'number' || !Number.isInteger(delta) || Math.abs(delta) > max - min) {
-        issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${p}.${axis}`, `delta must be an integer within +/-${max - min}`));
-      }
-    }
-  }
+const ROOT_KEYS = new Set(['schema_version', 'slug', 'title', 'start_node_id', 'nodes', 'condition', 'requires', 'hidden_if']);
+const NODE_KEYS = new Set(['id', 'type', 'speaker_id', 'text', 'thought', 'is_end', 'condition', 'choices', 'effects', 'visual']);
+const CHOICE_KEYS = new Set(['id', 'text', 'next_node_id', 'condition', 'requires', 'hidden_if', 'time_block_cost', 'effects']);
+function validateGates(raw: Record<string, unknown>, at: string, issues: ValidationIssue[]): void {
+  const p = (k: string) => (at ? `${at}.${k}` : k);
+  if (raw.condition !== undefined) validateCondition(raw.condition, p('condition'), issues);
+  if (raw.requires !== undefined) issues.push(...checkDialogueGates(raw.requires, p('requires')));
+  if (raw.hidden_if !== undefined) issues.push(...checkDialogueGates(raw.hidden_if, p('hidden_if')));
 }
 
 function validateCondition(raw: unknown, at: string, issues: ValidationIssue[]): void {
@@ -191,6 +92,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
     return createValidationResult(issues);
   }
   checkUnknownKeys(value, ROOT_KEYS, '', issues);
+  validateGates(value, '', issues);
 
   if (value.schema_version !== DIALOGUE_SCHEMA_VERSION) {
     issues.push(
@@ -261,6 +163,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
     if (rawNode.effects !== undefined) {
       validateEffects(rawNode.effects, `${at}.effects`, issues);
     }
+    if (rawNode.visual !== undefined) validateVisual(rawNode.visual, `${at}.visual`, issues);
     if (rawNode.choices !== undefined) {
       if (!Array.isArray(rawNode.choices)) {
         issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.choices`, 'choices must be an array'));
@@ -297,9 +200,7 @@ export function validateDialogueDef(value: unknown): ValidationResult {
           if (rawChoice.time_block_cost !== undefined && (typeof rawChoice.time_block_cost !== 'number' || !Number.isInteger(rawChoice.time_block_cost) || rawChoice.time_block_cost < 0)) {
             issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${cat}.time_block_cost`, 'time_block_cost must be a non-negative integer'));
           }
-          if (rawChoice.condition !== undefined) {
-            validateCondition(rawChoice.condition, `${cat}.condition`, issues);
-          }
+          validateGates(rawChoice, cat, issues);
           if (rawChoice.effects !== undefined) {
             validateEffects(rawChoice.effects, `${cat}.effects`, issues);
           }
@@ -311,26 +212,11 @@ export function validateDialogueDef(value: unknown): ValidationResult {
   return createValidationResult(issues);
 }
 
-function canonicalEffects(e: DialogueEffects): Record<string, unknown> {
+function canonicalGates(g: Gated): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (e.flag_set !== undefined) {
-    out.flag_set = Object.fromEntries(Object.keys(e.flag_set).sort().map((k) => [k, e.flag_set![k]]));
-  }
-  if (e.stat_set !== undefined) {
-    out.stat_set = Object.fromEntries(Object.keys(e.stat_set).sort().map((k) => [k, e.stat_set![k]]));
-  }
-  if (e.state_set !== undefined) {
-    out.state_set = Object.fromEntries(Object.keys(e.state_set).sort().map((k) => [k, e.state_set![k]]));
-  }
-  if (e.story_beat !== undefined) out.story_beat = e.story_beat;
-  if (e.relationship_delta !== undefined) {
-    out.relationship_delta = Object.fromEntries(
-      Object.keys(e.relationship_delta).sort().map((slug) => {
-        const axes = e.relationship_delta![slug];
-        return [slug, Object.fromEntries(Object.keys(axes).sort().map((a) => [a, axes[a as RelationshipAxis]]))];
-      }),
-    );
-  }
+  if (g.condition !== undefined) out.condition = conditionToJSON(g.condition);
+  if (g.requires !== undefined) out.requires = g.requires;
+  if (g.hidden_if !== undefined) out.hidden_if = g.hidden_if;
   return out;
 }
 
@@ -339,9 +225,9 @@ function canonicalChoice(c: DialogueChoiceDef): Record<string, unknown> {
     id: c.id,
     next_node_id: c.next_node_id,
     text: c.text,
+    ...canonicalGates(c),
   };
-  if (c.condition !== undefined) out.condition = conditionToJSON(c.condition);
-  if (c.effects !== undefined) out.effects = canonicalEffects(c.effects);
+  if (c.effects !== undefined) out.effects = c.effects;
   if (c.time_block_cost !== undefined) out.time_block_cost = c.time_block_cost;
   return out;
 }
@@ -354,10 +240,11 @@ function canonicalNode(n: DialogueNodeDef): Record<string, unknown> {
   };
   if (n.choices !== undefined) out.choices = n.choices.map(canonicalChoice);
   if (n.condition !== undefined) out.condition = conditionToJSON(n.condition);
-  if (n.effects !== undefined) out.effects = canonicalEffects(n.effects);
+  if (n.effects !== undefined) out.effects = n.effects;
   if (n.is_end !== undefined) out.is_end = n.is_end;
   if (n.speaker_id !== undefined) out.speaker_id = n.speaker_id;
   if (n.thought !== undefined) out.thought = n.thought;
+  if (n.visual !== undefined) out.visual = n.visual;
   return out;
 }
 
@@ -366,6 +253,7 @@ function canonicalValue(v: unknown): unknown {
   if (isPlainObject(v)) {
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(v).sort()) {
+      if (v[k] === undefined) continue;
       Object.defineProperty(out, k, { value: canonicalValue(v[k]), enumerable: true, configurable: true, writable: true });
     }
     return out;
@@ -379,8 +267,12 @@ export function dialogueDefToJSON(def: DialogueDef): Record<string, unknown> {
   for (const k of Object.keys(def.nodes).sort()) {
     Object.defineProperty(sortedNodes, k, { value: canonicalValue(canonicalNode(def.nodes[k])), enumerable: true, configurable: true, writable: true });
   }
+  const { condition, hidden_if, requires } = canonicalValue(canonicalGates(def)) as Record<string, unknown>;
   return {
+    ...(condition !== undefined ? { condition } : {}),
+    ...(hidden_if !== undefined ? { hidden_if } : {}),
     nodes: sortedNodes,
+    ...(requires !== undefined ? { requires } : {}),
     schema_version: DIALOGUE_SCHEMA_VERSION,
     slug: def.slug,
     start_node_id: def.start_node_id,
@@ -408,17 +300,18 @@ export function dialogueDefFromJSON(value: unknown): DialogueDef {
     if (rn.thought !== undefined) node.thought = rn.thought as string;
     if (rn.is_end !== undefined) node.is_end = rn.is_end as boolean;
     if (rn.condition !== undefined) node.condition = conditionFromJSON(rn.condition);
-    if (rn.effects !== undefined) node.effects = cloneEffects(rn.effects as DialogueEffects);
+    if (rn.effects !== undefined) node.effects = structuredClone(rn.effects) as DialogueEffects;
+    if (rn.visual !== undefined) node.visual = structuredClone(rn.visual) as DialogueVisual;
     if (Array.isArray(rn.choices)) {
       node.choices = (rn.choices as Record<string, unknown>[]).map((rc) => {
         const c: DialogueChoiceDef = {
           id: rc.id as string,
           text: rc.text as string,
           next_node_id: rc.next_node_id as string,
+          ...gatesFromJSON(rc),
         };
         if (rc.time_block_cost !== undefined) c.time_block_cost = rc.time_block_cost as number;
-        if (rc.condition !== undefined) c.condition = conditionFromJSON(rc.condition);
-        if (rc.effects !== undefined) c.effects = cloneEffects(rc.effects as DialogueEffects);
+        if (rc.effects !== undefined) c.effects = structuredClone(rc.effects) as DialogueEffects;
         return c;
       });
     }
@@ -429,19 +322,16 @@ export function dialogueDefFromJSON(value: unknown): DialogueDef {
     slug: raw.slug as string,
     title: raw.title as string,
     start_node_id: raw.start_node_id as string,
+    ...gatesFromJSON(raw),
     nodes,
   };
 }
 
-function cloneEffects(e: DialogueEffects): DialogueEffects {
-  const out: DialogueEffects = {};
-  if (e.flag_set !== undefined) out.flag_set = { ...e.flag_set };
-  if (e.state_set !== undefined) out.state_set = { ...e.state_set };
-  if (e.stat_set !== undefined) out.stat_set = { ...e.stat_set };
-  if (e.story_beat !== undefined) out.story_beat = e.story_beat;
-  if (e.relationship_delta !== undefined) {
-    out.relationship_delta = Object.fromEntries(Object.entries(e.relationship_delta).map(([k, v]) => [k, { ...v }]));
-  }
+function gatesFromJSON(raw: Record<string, unknown>): Gated {
+  const out: Gated = {};
+  if (raw.condition !== undefined) out.condition = conditionFromJSON(raw.condition);
+  if (raw.requires !== undefined) out.requires = structuredClone(raw.requires) as Gated['requires'];
+  if (raw.hidden_if !== undefined) out.hidden_if = structuredClone(raw.hidden_if) as Gated['hidden_if'];
   return out;
 }
 
@@ -450,19 +340,22 @@ function collectNodeOrChoiceFlags(
   basePath: string,
   out: Array<{ flag: string; path: string }>,
 ): void {
+  const at = basePath ? `${basePath}.` : '';
   if (isConditionExpr(obj.condition)) {
-    for (const f of extractFlagSlugs(obj.condition)) out.push({ flag: f, path: `${basePath}.condition` });
+    for (const f of extractFlagSlugs(obj.condition)) out.push({ flag: f, path: `${at}condition` });
   }
   if (isPlainObject(obj.effects) && isPlainObject(obj.effects.flag_set)) {
-    for (const k of Object.keys(obj.effects.flag_set)) out.push({ flag: k, path: `${basePath}.effects.flag_set.${k}` });
+    for (const k of Object.keys(obj.effects.flag_set)) out.push({ flag: k, path: `${at}effects.flag_set.${k}` });
   }
 }
 
-/** Path-aware, shape-tolerant extractor for flag slugs in a dialogue `nodes` map (shared by planning). */
-export function extractDialogueFlagRefs(nodes: unknown): Array<{ flag: string; path: string }> {
+/** Path-aware, shape-tolerant extractor for the flag slugs in a dialogue, root gates included (shared by planning). */
+export function extractDialogueFlagRefs(dialogue: unknown): Array<{ flag: string; path: string }> {
   const out: Array<{ flag: string; path: string }> = [];
-  if (!isPlainObject(nodes)) return out;
-  for (const [nid, node] of Object.entries(nodes)) {
+  if (!isPlainObject(dialogue)) return out;
+  collectNodeOrChoiceFlags(dialogue, '', out);
+  if (!isPlainObject(dialogue.nodes)) return out;
+  for (const [nid, node] of Object.entries(dialogue.nodes)) {
     if (!isPlainObject(node)) continue;
     collectNodeOrChoiceFlags(node, `nodes.${nid}`, out);
     if (Array.isArray(node.choices)) {
@@ -474,7 +367,34 @@ export function extractDialogueFlagRefs(nodes: unknown): Array<{ flag: string; p
   return out;
 }
 
-/** Extracts all flag slugs referenced in node/choice conditions or effects.flag_set (sorted, unique). */
+/** Extracts all flag slugs referenced in root/node/choice conditions or effects.flag_set (sorted, unique). */
 export function extractDialogueFlags(def: DialogueDef): string[] {
-  return [...new Set(extractDialogueFlagRefs(def.nodes).map((r) => r.flag))].sort();
+  return [...new Set(extractDialogueFlagRefs(def).map((r) => r.flag))].sort();
+}
+
+/** Every character slug a dialogue names: speakers, relationship targets and relationship gates. */
+export function extractDialogueCharacterRefs(def: DialogueDef): Array<{ slug: string; path: string }> {
+  const out: Array<{ slug: string; path: string }> = [];
+  const gates = (g: Gated, at: string) => {
+    for (const key of ['requires', 'hidden_if'] as const) {
+      g[key]?.forEach((gate, i) => {
+        if (gate.relationship) out.push({ slug: gate.relationship.character, path: `${at}${key}[${i}].relationship.character` });
+      });
+    }
+  };
+  const effects = (e: DialogueEffects | undefined, at: string) => {
+    for (const key of ['relationship_delta', 'relationship_set'] as const) {
+      for (const slug of Object.keys(e?.[key] ?? {})) out.push({ slug, path: `${at}effects.${key}.${slug}` });
+    }
+  };
+  gates(def, '');
+  for (const [nid, node] of Object.entries(def.nodes)) {
+    if (node.speaker_id) out.push({ slug: node.speaker_id, path: `nodes.${nid}.speaker_id` });
+    effects(node.effects, `nodes.${nid}.`);
+    node.choices?.forEach((c, i) => {
+      gates(c, `nodes.${nid}.choices[${i}].`);
+      effects(c.effects, `nodes.${nid}.choices[${i}].`);
+    });
+  }
+  return out;
 }

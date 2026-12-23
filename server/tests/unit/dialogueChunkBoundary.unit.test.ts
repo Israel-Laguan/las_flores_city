@@ -38,7 +38,7 @@ jest.mock('../../src/routes/dialogue-helpers.js', () => ({
   processChoiceInTransaction: jest.fn(),
 }));
 jest.mock('../../src/routes/dialogue-response-helpers.js', () => ({}));
-jest.mock('../../src/routes/dialogue-speakers.js', () => ({ resolveChunkSpeakers: jest.fn() }));
+jest.mock('../../src/services/dialogueSpeakers.js', () => ({ resolveChunkSpeakers: jest.fn() }));
 jest.mock('../../src/services/ReceiptRenderer.js', () => ({ appendTBReceipt: jest.fn() }));
 jest.mock('../../src/routes/dialogue-side-effects.js', () => ({
   handleAlignmentSideEffects: jest.fn(async () => undefined),

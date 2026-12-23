@@ -66,7 +66,7 @@ export interface ResolutionRepository {
   get(playerId: string, gameId: string): Promise<GameResolution | undefined>;
 }
 
-/** Per-dialogue node cursor + durable dialogue state for a (player, game) under a pinned revision (SC-506). */
+/** Per-dialogue node cursor, plus the game-wide vars as of this row's last write, for a (player, game) under a pinned revision (SC-506). */
 export interface DialogueProgress {
   playerId: string;
   gameId: string;
@@ -81,7 +81,12 @@ export interface DialogueProgress {
 
 export type DialogueProgressInput = Omit<DialogueProgress, 'updatedAt'>;
 
+/** Values shared by every dialogue in a game. */
+export type GameVars = Pick<DialogueProgress, 'state' | 'stats' | 'storyBeat'>;
+
 export interface DialogueProgressRepository {
+  /** Each write stores the game's full vars, so the most recently written row holds the current ones. */
+  getGameVars(playerId: string, gameId: string): Promise<GameVars>;
   get(playerId: string, gameId: string, dialogueSlug: string, opts?: { forUpdate?: boolean }): Promise<DialogueProgress | undefined>;
   upsert(input: DialogueProgressInput): Promise<void>;
 }

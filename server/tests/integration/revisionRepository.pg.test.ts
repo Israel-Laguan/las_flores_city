@@ -16,11 +16,21 @@ import { manifestFromRecords } from '@las-flores/api-planning';
 const PREFIX = 'sc404_pg';
 
 let release: () => Promise<void>;
+let lastFlipBefore = 0;
+
+/** The flip log is append-only, so a DB where content was ever published already has rows: hide those. */
+class SuiteRevisionRepository extends PgRevisionRepository {
+  override async listFlips(limit?: number) {
+    return (await super.listFlips(limit)).filter((f) => f.flip_id > lastFlipBefore);
+  }
+}
+
 const reset = () => deletePrefixedPublishRows(PREFIX);
 
 beforeAll(async () => {
   release = await acquirePointerLock();
   await reset();
+  lastFlipBefore = (await new PgRevisionRepository().listFlips(1))[0]?.flip_id ?? 0;
 });
 afterAll(async () => {
   try {
@@ -32,7 +42,7 @@ afterAll(async () => {
 
 revisionRepositoryContract(
   'PgRevisionRepository',
-  () => ({ repo: new PgRevisionRepository(), store: new PgArtifactStore() }),
+  () => ({ repo: new SuiteRevisionRepository(), store: new PgArtifactStore() }),
   { slugPrefix: PREFIX, reset },
 );
 
@@ -68,7 +78,7 @@ describe('PgRevisionRepository (Postgres-only)', () => {
   test('FAULT: a failure after the pointer moved (flip log insert) leaves the PREVIOUS revision active', async () => {
     await reset();
     const store = new PgArtifactStore();
-    const healthy = new PgRevisionRepository();
+    const healthy = new SuiteRevisionRepository();
     const a = fixtureRecord(`${PREFIX}_fault_b1`);
     const b = fixtureRecord(`${PREFIX}_fault_b2`);
     await store.putMany([a, b]);

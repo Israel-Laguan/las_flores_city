@@ -61,7 +61,7 @@ jest.mock('../../src/routes/dialogue-response-helpers.js', () => ({
   buildChoiceTelemetryEventData: jest.fn(() => ({})),
 }));
 
-jest.mock('../../src/routes/dialogue-speakers.js', () => ({
+jest.mock('../../src/services/dialogueSpeakers.js', () => ({
   resolveChunkSpeakers: jest.fn(async () => ({})),
 }));
 jest.mock('../../src/services/ReceiptRenderer.js', () => ({

@@ -126,9 +126,6 @@ nodes:
       - id: pjr5_branch_distant
         text: "[You never really got close]"
         next_node_id: pjr5_distant_start
-        hidden_if_relationship:
-          axes:
-            trust: "gte:50"
         hidden_if:
           pjr_lover_path: true
 

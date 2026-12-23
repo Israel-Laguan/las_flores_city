@@ -1,6 +1,6 @@
 import { queryOLTP } from '@las-flores/infra';
-import { signMinioUrl, isMinioUrl } from '../services/StorageService.js';
-import { resolveStageOrderedPool } from '../services/AssetStageResolver.js';
+import { signMinioUrl, isMinioUrl } from './StorageService.js';
+import { resolveStageOrderedPool } from './AssetStageResolver.js';
 
 // ============================================================
 // Dialogue speaker resolution (VN visual metadata)
@@ -36,6 +36,17 @@ export interface DialogueSpeakerInfo {
 }
 
 export type DialogueSpeakers = Record<string, DialogueSpeakerInfo>;
+
+interface SpeakerRow {
+  id: string;
+  slug: string | null;
+  name: string;
+  title: string | null;
+  avatar_url: string | null;
+  portrait_urls: Array<{ url: string; label?: string; expression?: string }> | null;
+}
+
+const SPEAKER_COLUMNS = 'id, slug, name, title, avatar_url, portrait_urls';
 
 /** Collect the distinct, non-empty speaker_ids referenced by a node record. */
 export function collectSpeakerIds(nodes: Record<string, any>): string[] {
@@ -127,25 +138,39 @@ export async function resolveChunkSpeakers(
 
   const validIds = ids.filter((id) => UUID_RE.test(id));
 
-  const result = await queryOLTP<{
-    id: string;
-    name: string;
-    title: string | null;
-    avatar_url: string | null;
-    portrait_urls: Array<{ url: string; label?: string; expression?: string }> | null;
-  }>(
-    `SELECT id, name, title, avatar_url, portrait_urls
-     FROM characters
-     WHERE id = ANY($1::uuid[])`,
+  const { rows } = await queryOLTP<SpeakerRow>(
+    `SELECT ${SPEAKER_COLUMNS} FROM characters WHERE id = ANY($1::uuid[])`,
     [validIds]
   );
+  return toSpeakers(rows, (row) => row.id);
+}
 
-  const speakers: DialogueSpeakers = {};
+/**
+ * Runtime counterpart of `resolveChunkSpeakers`: runtime dialogues name speakers by character slug, so the
+ * map is keyed by slug. `id` is the character UUID, which is all the client knows an NPC by.
+ */
+export async function resolveSpeakersBySlug(
+  slugs: readonly string[]
+): Promise<Record<string, DialogueSpeakerInfo & { id: string }>> {
+  if (slugs.length === 0) return {};
+  const { rows } = await queryOLTP<SpeakerRow>(
+    `SELECT ${SPEAKER_COLUMNS} FROM characters WHERE slug = ANY($1::text[])`,
+    [slugs]
+  );
+  return toSpeakers(rows, (row) => row.slug as string);
+}
+
+async function toSpeakers(
+  rows: SpeakerRow[],
+  keyOf: (row: SpeakerRow) => string
+): Promise<Record<string, DialogueSpeakerInfo & { id: string }>> {
+  const speakers: Record<string, DialogueSpeakerInfo & { id: string }> = {};
   // Resolve each row in parallel; per-row signing is also parallelized (see
   // signPortraitUrls) so many-node chunks don't serialize DB + signing work.
   await Promise.all(
-    result.rows.map(async (row) => {
-      speakers[row.id] = {
+    rows.map(async (row) => {
+      speakers[keyOf(row)] = {
+        id: row.id,
         name: row.name,
         title: row.title,
         avatar_url: row.avatar_url ? await trySignPortraitUrl(row.avatar_url) : row.avatar_url,

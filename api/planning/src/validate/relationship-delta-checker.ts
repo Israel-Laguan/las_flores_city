@@ -10,7 +10,7 @@ export const RELATIONSHIP_DELTA_ISSUE_CODES = {
 } as const;
 export type RelationshipDeltaIssueCode = (typeof RELATIONSHIP_DELTA_ISSUE_CODES)[keyof typeof RELATIONSHIP_DELTA_ISSUE_CODES];
 
-/** Checks every node/choice `effects.relationship_delta` target against the character tier map. */
+/** Checks every node/choice relationship effect target against the character tier map. */
 export function checkRelationshipDeltaTargets(
   dialogue: Pick<DialogueDef, 'nodes'>,
   tierOf: (characterSlug: string) => ContentTier | undefined,
@@ -27,8 +27,10 @@ export function checkRelationshipDeltaTargets(
     }
   };
   for (const [id, node] of Object.entries(dialogue.nodes)) {
-    check(node.effects?.relationship_delta, `nodes.${id}.effects.relationship_delta`);
-    node.choices?.forEach((c, i) => check(c.effects?.relationship_delta, `nodes.${id}.choices[${i}].effects.relationship_delta`));
+    for (const key of ['relationship_delta', 'relationship_set'] as const) {
+      check(node.effects?.[key], `nodes.${id}.effects.${key}`);
+      node.choices?.forEach((c, i) => check(c.effects?.[key], `nodes.${id}.choices[${i}].effects.${key}`));
+    }
   }
   return createValidationResult(issues);
 }

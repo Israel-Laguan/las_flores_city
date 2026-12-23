@@ -3,19 +3,23 @@
 // DB-free: persistence is injected through ports.
 
 import {
+  EMPTY_GATE_CONTEXT,
   evaluate,
+  isOpen,
   type ContentTier,
   type DialogueChoiceDef,
   type DialogueDef,
   type DialogueEffects,
+  type DialogueGateContext,
   type DialogueNodeDef,
 } from '@las-flores/api-contracts';
-import type { WorldPorts } from '../effects/ports.js';
-import { applyRelationshipDeltas, type RelationshipDeltaResult } from '../effects/relationship-delta.js';
+import type { RelationshipStore, WorldPorts } from '../effects/ports.js';
+import { applyRelationshipDeltas, relationshipSnapshot, type RelationshipDeltaResult } from '../effects/relationship-delta.js';
 import { advanceTime, type TickResult } from '../effects/tick.js';
-import type { DialogueProgressRepository, GameFlagRepository } from '../state/ports.js';
+import type { DialogueProgress, DialogueProgressRepository, GameFlagRepository, GameVars } from '../state/ports.js';
 
 export type DialogueChoiceErrorCode =
+  | 'dialogue_unavailable'
   | 'node_not_found'
   | 'node_condition_unmet'
   | 'choice_not_on_node'
@@ -23,6 +27,7 @@ export type DialogueChoiceErrorCode =
   | 'target_node_not_found'
   | 'target_condition_unmet'
   | 'cursor_mismatch'
+  | 'vault_item_missing'
   | 'world_ports_required';
 
 export class DialogueChoiceError extends Error {
@@ -35,17 +40,29 @@ export class DialogueChoiceError extends Error {
   }
 }
 
-/** Returns all choices on `nodeId` whose `condition` evaluates true under `trueFlags`. */
+/** What dialogue gates read besides flags. Without a relationship store, relationship gates never match. */
+export async function loadGateContext(
+  ports: { progress: Pick<DialogueProgressRepository, 'getGameVars'>; relationships?: Pick<RelationshipStore, 'listForGame'> },
+  playerId: string,
+  gameId: string,
+): Promise<DialogueGateContext & GameVars> {
+  const vars = await ports.progress.getGameVars(playerId, gameId);
+  const rows = (await ports.relationships?.listForGame(gameId)) ?? [];
+  return { ...vars, relationships: new Map(rows.map((r) => [r.characterId, relationshipSnapshot(r)])) };
+}
+
+/** Returns all choices on `nodeId` that are open under `trueFlags` and `ctx`. */
 export function getAvailableChoices(
   dialogue: DialogueDef,
   nodeId: string,
   trueFlags: ReadonlySet<string>,
+  ctx: DialogueGateContext = EMPTY_GATE_CONTEXT,
 ): DialogueChoiceDef[] {
   const node = dialogue.nodes[nodeId];
   if (!node) {
     throw new DialogueChoiceError('node_not_found', `node '${nodeId}' does not exist in dialogue '${dialogue.slug}'`);
   }
-  return (node.choices ?? []).filter((c) => c.condition === undefined || evaluate(c.condition, trueFlags));
+  return (node.choices ?? []).filter((c) => isOpen(c, trueFlags, ctx));
 }
 
 /** BFS reachability check from `fromNodeId` to `targetNodeId` following only condition-satisfied choices. */
@@ -54,6 +71,7 @@ export function isNodeReachable(
   fromNodeId: string,
   targetNodeId: string,
   trueFlags: ReadonlySet<string>,
+  ctx: DialogueGateContext = EMPTY_GATE_CONTEXT,
 ): boolean {
   if (!dialogue.nodes[fromNodeId] || !dialogue.nodes[targetNodeId]) return false;
   const visited = new Set<string>();
@@ -67,7 +85,7 @@ export function isNodeReachable(
     if (node.condition !== undefined && !evaluate(node.condition, trueFlags)) continue;
     if (id === targetNodeId) return true;
     for (const c of node.choices ?? []) {
-      if (c.condition === undefined || evaluate(c.condition, trueFlags)) {
+      if (isOpen(c, trueFlags, ctx)) {
         if (!visited.has(c.next_node_id)) queue.push(c.next_node_id);
       }
     }
@@ -84,6 +102,7 @@ export function validateDialogueChoice(
   currentNodeId: string,
   choiceId: string,
   trueFlags: ReadonlySet<string>,
+  ctx: DialogueGateContext = EMPTY_GATE_CONTEXT,
 ): { choice: DialogueChoiceDef; nextNode: DialogueNodeDef } {
   const current = dialogue.nodes[currentNodeId];
   if (!current) {
@@ -96,7 +115,7 @@ export function validateDialogueChoice(
   if (!choice) {
     throw new DialogueChoiceError('choice_not_on_node', `choice '${choiceId}' is not on node '${currentNodeId}'`);
   }
-  if (choice.condition !== undefined && !evaluate(choice.condition, trueFlags)) {
+  if (!isOpen(choice, trueFlags, ctx)) {
     throw new DialogueChoiceError('choice_condition_unmet', `condition on choice '${choiceId}' is not met`);
   }
   const nextNode = dialogue.nodes[choice.next_node_id];
@@ -109,10 +128,26 @@ export function validateDialogueChoice(
   return { choice, nextNode };
 }
 
+/** Rewards owned by the player's account rather than by one game. */
+export interface PlayerRewards {
+  /** Undefined when the item does not exist. Unlocking twice is a no-op. */
+  unlockVaultItem(playerId: string, itemId: string): Promise<{ id: string; title: string } | undefined>;
+  /** Pays at most once per (player, claimKey); false when already paid. */
+  grantCredits(playerId: string, claimKey: string, grant: NonNullable<DialogueEffects['grant_credits']>): Promise<boolean>;
+  setAlignment(playerId: string, alignment: NonNullable<DialogueEffects['alignment_change']>): Promise<void>;
+}
+
+export interface DialogueRewardResult {
+  unlockedVaultItem?: { id: string; title: string };
+  alignmentChange?: NonNullable<DialogueEffects['alignment_change']>;
+  grantedCredits?: NonNullable<DialogueEffects['grant_credits']>;
+}
+
 export interface DialogueEffectPorts {
   flags: Pick<GameFlagRepository, 'getTrueFlags' | 'setFlag'>;
   progress: DialogueProgressRepository;
   world?: WorldPorts;
+  rewards?: PlayerRewards;
 }
 
 export interface ApplyDialogueChoiceInput {
@@ -121,13 +156,15 @@ export interface ApplyDialogueChoiceInput {
   gameId: string;
   revisionId: string;
   choiceId: string;
+  /** Start a finished dialogue over. Explicit, so a double-submitted last choice is still a cursor mismatch. */
+  restart?: boolean;
   /** Optional explicit node; defaults to persisted progress or `dialogue.start_node_id`. */
   currentNodeId?: string;
-  /** Required (with world ports) when the choice or destination node emits `relationship_delta`. */
+  /** Drops relationship effects on characters that are not `named`; without it every authored target is trusted. */
   tierOf?: (characterSlug: string) => ContentTier | undefined;
 }
 
-export interface ApplyDialogueChoiceResult {
+export interface ApplyDialogueChoiceResult extends DialogueRewardResult {
   previousNodeId: string;
   choice: DialogueChoiceDef;
   nextNode: DialogueNodeDef;
@@ -140,37 +177,63 @@ export interface ApplyDialogueChoiceResult {
   relationshipDelta?: RelationshipDeltaResult;
 }
 
-function collectEffects(
-  list: Array<DialogueEffects | undefined>,
-): { flagsToSet: string[]; stateSet: Record<string, string>; statSet: Record<string, number>; storyBeat?: string; relDelta: NonNullable<DialogueEffects['relationship_delta']> } {
-  const flagsToSet: string[] = [];
+interface EffectSource { claim: string; effects: DialogueEffects | undefined }
+
+function collectEffects(list: EffectSource[]) {
+  const flagsToSet = new Set<string>();
   const stateSet: Record<string, string> = {};
   const statSet: Record<string, number> = {};
   let storyBeat: string | undefined;
   // Null prototype: slugs are content-controlled, so `__proto__` must be an ordinary key.
   const relDelta: NonNullable<DialogueEffects['relationship_delta']> = Object.create(null);
+  const relSet: NonNullable<DialogueEffects['relationship_set']> = Object.create(null);
+  const rewards: EffectSource[] = [];
 
-  for (const eff of list) {
+  for (const source of list) {
+    const eff = source.effects;
     if (!eff) continue;
     for (const [slug, axes] of Object.entries(eff.relationship_delta ?? {})) {
       const acc: Record<string, number> = (relDelta[slug] ??= Object.create(null));
       for (const [axis, v] of Object.entries(axes)) acc[axis] = (acc[axis] ?? 0) + (v ?? 0);
     }
-    if (eff.flag_set) {
-      for (const [k, v] of Object.entries(eff.flag_set)) {
-        if (v === true) flagsToSet.push(k);
-      }
+    for (const [slug, set] of Object.entries(eff.relationship_set ?? {})) {
+      const prev = relSet[slug];
+      relSet[slug] = { ...prev, ...set, flags: { ...prev?.flags, ...set.flags }, memory: { ...prev?.memory, ...set.memory } };
     }
-    if (eff.state_set) Object.assign(stateSet, eff.state_set);
-    if (eff.stat_set) {
-      for (const [k, v] of Object.entries(eff.stat_set)) {
-        statSet[k] = (statSet[k] ?? 0) + v;
-      }
-    }
+    for (const [k, v] of Object.entries(eff.flag_set ?? {})) if (v === true) flagsToSet.add(k);
+    for (const [k, v] of Object.entries(eff.state_set ?? {})) stateSet[k] = v === 'NOW' ? new Date().toISOString() : v;
+    for (const [k, v] of Object.entries(eff.stat_set ?? {})) statSet[k] = (statSet[k] ?? 0) + v;
     if (eff.story_beat !== undefined) storyBeat = eff.story_beat;
+    if (eff.vault_unlock || eff.alignment_change || eff.grant_credits) rewards.push(source);
   }
 
-  return { flagsToSet: [...new Set(flagsToSet)], stateSet, statSet, storyBeat, relDelta };
+  return { flagsToSet: [...flagsToSet], stateSet, statSet, storyBeat, relDelta, relSet, rewards };
+}
+
+async function applyRewards(rewards: PlayerRewards, playerId: string, sources: EffectSource[]): Promise<DialogueRewardResult> {
+  const result: DialogueRewardResult = {};
+  for (const { claim, effects } of sources) {
+    if (effects?.vault_unlock) {
+      result.unlockedVaultItem = await rewards.unlockVaultItem(playerId, effects.vault_unlock);
+      // Thrown inside the caller's transaction, so nothing already applied is kept.
+      if (!result.unlockedVaultItem) throw new DialogueChoiceError('vault_item_missing', `vault item '${effects.vault_unlock}' does not exist`);
+    }
+    if (effects?.grant_credits && (await rewards.grantCredits(playerId, claim, effects.grant_credits))) result.grantedCredits = effects.grant_credits;
+    if (effects?.alignment_change) {
+      await rewards.setAlignment(playerId, effects.alignment_change);
+      result.alignmentChange = effects.alignment_change;
+    }
+  }
+  return result;
+}
+
+/** Where the player stands in this revision. A `finished` dialogue can be started over if its root gates allow it. */
+export function dialogueCursor(
+  dialogue: DialogueDef, progress: DialogueProgress | undefined, revisionId: string,
+): { nodeId?: string; finished: boolean } {
+  if (progress?.revisionId !== revisionId) return { finished: false };
+  const node = dialogue.nodes[progress.currentNodeId];
+  return { nodeId: progress.currentNodeId, finished: node !== undefined && (node.is_end === true || !node.choices?.length) };
 }
 
 /**
@@ -186,8 +249,9 @@ export async function applyDialogueChoice(
   // Acquire the progress lock before reading flags so serialized concurrent choices see committed flags.
   const existingProgress = await ports.progress.get(playerId, gameId, dialogue.slug, { forUpdate: true });
   const trueFlags = await ports.flags.getTrueFlags(playerId, gameId);
-  const sameRevision = existingProgress !== undefined && existingProgress.revisionId === revisionId;
-  const previousNodeId = sameRevision ? existingProgress.currentNodeId : dialogue.start_node_id;
+  const cursor = dialogueCursor(dialogue, existingProgress, revisionId);
+  const resumeAt = cursor.finished && input.restart ? undefined : cursor.nodeId;
+  const previousNodeId = resumeAt ?? dialogue.start_node_id;
 
   if (input.currentNodeId !== undefined && input.currentNodeId !== previousNodeId) {
     throw new DialogueChoiceError(
@@ -196,8 +260,20 @@ export async function applyDialogueChoice(
     );
   }
 
-  const { choice, nextNode } = validateDialogueChoice(dialogue, previousNodeId, choiceId, trueFlags);
-  const { flagsToSet, stateSet, statSet, storyBeat, relDelta } = collectEffects([choice.effects, nextNode.effects]);
+  const gatePorts = { progress: ports.progress, relationships: ports.world?.relationships };
+  const before = await loadGateContext(gatePorts, playerId, gameId);
+  // Only the first choice checks the root gates: most dialogues close themselves with a flag set part-way through.
+  if (resumeAt === undefined && !isOpen(dialogue, trueFlags, before)) {
+    throw new DialogueChoiceError('dialogue_unavailable', `dialogue '${dialogue.slug}' is not open to this player`);
+  }
+
+  const { choice, nextNode } = validateDialogueChoice(dialogue, previousNodeId, choiceId, trueFlags, before);
+  const { flagsToSet, stateSet, statSet, storyBeat, relDelta, relSet, rewards } = collectEffects([
+    // Serving a dialogue is read-only, so the opening node's effects land with the first choice.
+    ...(resumeAt !== undefined ? [] : [{ claim: `${dialogue.slug}:node:${previousNodeId}`, effects: dialogue.nodes[previousNodeId].effects }]),
+    { claim: `${dialogue.slug}:choice:${previousNodeId}:${choice.id}`, effects: choice.effects },
+    { claim: `${dialogue.slug}:node:${nextNode.id}`, effects: nextNode.effects },
+  ]);
   const postChoiceFlags = new Set(trueFlags);
   for (const f of flagsToSet) postChoiceFlags.add(f);
 
@@ -216,13 +292,15 @@ export async function applyDialogueChoice(
     );
   }
 
-  const hasRelDelta = Object.keys(relDelta).length > 0;
-  if (hasRelDelta && (!ports.world || !input.tierOf)) {
+  const hasRelEffects = Object.keys(relDelta).length > 0 || Object.keys(relSet).length > 0;
+  if ((hasRelEffects && !ports.world) || (rewards.length > 0 && !ports.rewards)) {
     throw new DialogueChoiceError(
       'world_ports_required',
-      `choice '${choice.id}' emits relationship_delta but world ports or a tier resolver were not provided`,
+      `choice '${choice.id}' emits relationship effects or rewards but the ports for them were not provided`,
     );
   }
+
+  const rewardResult = ports.rewards ? await applyRewards(ports.rewards, playerId, rewards) : {};
 
   const appliedFlags: string[] = [];
   for (const flagSlug of flagsToSet) {
@@ -236,19 +314,21 @@ export async function applyDialogueChoice(
   }
 
   const relationshipDelta =
-    hasRelDelta && ports.world && input.tierOf
-      ? await applyRelationshipDeltas(ports.world.relationships, gameId, relDelta, input.tierOf)
+    hasRelEffects && ports.world
+      ? await applyRelationshipDeltas(ports.world.relationships, gameId, relDelta, {
+          set: relSet,
+          tierOf: input.tierOf,
+          day: (await ports.world.clock.get(gameId)).day,
+        })
       : undefined;
 
-  const mergedState: Record<string, string> = {
-    ...(sameRevision ? existingProgress.state : {}),
-    ...stateSet,
-  };
-  const mergedStats: Record<string, number> = { ...(sameRevision ? existingProgress.stats : {}) };
+  // State, stats and story beat are game-wide: gates read values that other dialogues set.
+  const mergedState: Record<string, string> = { ...before.state, ...stateSet };
+  const mergedStats: Record<string, number> = { ...before.stats };
   for (const [k, delta] of Object.entries(statSet)) {
     mergedStats[k] = (mergedStats[k] ?? 0) + delta;
   }
-  const mergedStoryBeat = storyBeat ?? (sameRevision ? existingProgress.storyBeat : null);
+  const mergedStoryBeat = storyBeat ?? before.storyBeat;
 
   await ports.progress.upsert({
     playerId,
@@ -265,12 +345,13 @@ export async function applyDialogueChoice(
     previousNodeId,
     choice,
     nextNode,
-    availableChoices: getAvailableChoices(dialogue, nextNode.id, postChoiceFlags),
+    availableChoices: getAvailableChoices(dialogue, nextNode.id, postChoiceFlags, await loadGateContext(gatePorts, playerId, gameId)),
     appliedFlags,
     stateSet,
     statSet,
     ...(storyBeat !== undefined ? { storyBeat } : {}),
     ...(tickResult !== undefined ? { tickResult } : {}),
     ...(relationshipDelta !== undefined ? { relationshipDelta } : {}),
+    ...rewardResult,
   };
 }

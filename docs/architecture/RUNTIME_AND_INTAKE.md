@@ -65,6 +65,21 @@ base pointer is an error, not an in-database fallback. Republished content chang
 pointer-derived cache version, and migration also invalidates `dialogue:*` keys after
 publication.
 
+## Publishing Content To The Scene Runtime
+
+`/runtime/*` serves only what is in the active revision, never the content tables. After a content migration, run
+`npm run publish:runtime --workspace=server`. It:
+
+1. converts every file in `content/dialogues` (`legacyDialogueToDef.ts`; it fails on anything it cannot express, and
+   prints a warning for what it drops);
+2. upserts one scene per `content/scenes` location into `planning.scene_defs`, listing the location's own dialogues first
+   and then those of the characters present (`runtimeContent.ts`);
+3. compiles these with every scene, overlay and personality pool authored through intake, and publishes one revision
+   (`publishRuntime.ts`).
+
+Any error publishes nothing and leaves the live revision in place. Unchanged content does not create a revision. A
+new revision restarts conversations that were in progress; flags, state and relationships are kept.
+
 ## Intake Safety
 
 The intake boundary enforces “LLMs propose; the core system commits.”

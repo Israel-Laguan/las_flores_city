@@ -1,0 +1,37 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`shipped content as runtime definitions converts every shipped dialogue, and only names characters that exist 1`] = `
+[
+  "dialogue_beat_sofia_alberto_risk.node_sell_out_consequence.conditions: never had an effect, dropped",
+  "dialogue_beat_sofia_resolution.node_disillusioned_death.conditions: never had an effect, dropped",
+  "dialogue_beat_sofia_resolution.node_loses_perks.conditions: never had an effect, dropped",
+  "dialogue_beat_sofia_trust_building.node_insufficient_trust.conditions: never had an effect, dropped",
+  "dialogue_criticism_from_peers.carlos_challenge: unknown character 660e9500-f3ac-42e5-b827-557766551111, dropped",
+  "dialogue_criticism_from_peers.maria_skepticism: unknown character 770fa600-a4bd-43f6-8938-668877662222, dropped",
+  "dialogue_criticism_from_peers: no location offers it, unreachable",
+  "dialogue_street_encounter: no location offers it, unreachable",
+  "dialogue_superhero_talk_between_classes.elena_agreement: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.elena_concede: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.elena_example: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.elena_final: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.elena_opening: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.elena_rebuttal: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.elena_thanks: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.javier_agreement: unknown character 990bc800-c6df-45e8-a150-880099884444, dropped",
+  "dialogue_superhero_talk_between_classes.javier_counter: unknown character 990bc800-c6df-45e8-a150-880099884444, dropped",
+  "dialogue_superhero_talk_between_classes.javier_counter_example: unknown character 990bc800-c6df-45e8-a150-880099884444, dropped",
+  "dialogue_superhero_talk_between_classes.javier_cynicism: unknown character 990bc800-c6df-45e8-a150-880099884444, dropped",
+  "dialogue_superhero_talk_between_classes.javier_final: unknown character 990bc800-c6df-45e8-a150-880099884444, dropped",
+  "dialogue_superhero_talk_between_classes.javier_solution: unknown character 990bc800-c6df-45e8-a150-880099884444, dropped",
+  "dialogue_superhero_talk_between_classes.node_superhero_rejection: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes.superhero_farewell: unknown character 880ab700-b5ce-44d7-9049-779988773333, dropped",
+  "dialogue_superhero_talk_between_classes: no location offers it, unreachable",
+  "dialogue_xiu_language.e3333333-4444-5555-6666-777777777777: id 'e3333333-4444-4555-8666-777777770001' differs from its key, key used",
+  "handler_welcome.explore_prompt.location_discovered: never had an effect, dropped",
+  "welcome_dialogue.downtown_arrival.location_discovered: never had an effect, dropped",
+  "welcome_dialogue.feed_intro.app_opened: never had an effect, dropped",
+  "welcome_dialogue.map_intro.location_discovered: never had an effect, dropped",
+  "welcome_dialogue.messages_intro.app_opened: never had an effect, dropped",
+  "welcome_dialogue.messages_intro.message_read: never had an effect, dropped",
+]
+`;

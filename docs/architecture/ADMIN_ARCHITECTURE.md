@@ -302,7 +302,7 @@ app/story-builder/
 ├── types.ts                          # local types (Step, etc.)
 ├── components/                       # dumb step components
 │   ├── StepIndicator.tsx             # progress dots
-│   ├── DescribeStep.tsx              # step 1: text input + template picker
+│   ├── DescribeStep.tsx              # step 1: text input
 │   ├── ReviewStep.tsx                # step 2: plan editor (items, links, asset paths)
 │   ├── StageStep.tsx                 # step 3: dry-run preview + stage to server
 │   ├── MigrateStep.tsx               # step 4: apply migration
@@ -310,12 +310,12 @@ app/story-builder/
 │   ├── ContentCard.tsx               # reusable card used in step 2
 │   ├── PlanSummary.tsx               # step 2 sidebar
 │   ├── LoreViewer.tsx                # step 2 lore cross-reference
-│   ├── JsonViewer.tsx, PreviewItem.tsx, LinksSection.tsx, RefineSection.tsx
+│   ├── JsonViewer.tsx, PreviewItem.tsx, LinksSection.tsx
 │   └── FieldDefinitions.ts           # pure data (form-field metadata for steps)
 ├── hooks/
 │   ├── useStoryBuilder.ts            # state + state transitions (no fetch)
 │   ├── useStoryPlanApi.ts            # API callbacks wired to setState
-│   ├── useStoryBuilderApi.ts         # lower-level: loadPlanFromDb, fetchTemplates
+│   ├── useStoryBuilderApi.ts         # lower-level: loadPlanFromDb, generatePlan
 │   └── useStoryBuilderMutations.ts   # pure plan transforms (updateItemField, addLink, …)
 ├── plans/
 │   └── page.tsx                      # /story-builder/plans — list of saved plans
@@ -326,9 +326,9 @@ app/story-builder/
 ```
 
 
-**State ownership**: `useStoryBuilder` owns the 14 `useState` slots (`step`, `description`, `plan`, `loading`, `error`, `planId`, `refineFeedback`, `showRefine`, `solidifyResult`, `genStatus`, `conflicts`, `fileConflicts`, `templates`, `contentTree`). It composes `useStoryPlanApi` and uses the pure transform helpers from `useStoryBuilderMutations` plus `useStoryBuilderApi` utilities:
+**State ownership**: `useStoryBuilder` owns the 10 `useState` slots (`step`, `description`, `plan`, `loading`, `error`, `planId`, `solidifyResult`, `genStatus`, `conflicts`, `fileConflicts`). It composes `useStoryPlanApi` and uses the pure transform helpers from `useStoryBuilderMutations` plus `useStoryBuilderApi` utilities:
 
-`useStoryBuilderApi` provides `loadPlanFromDb`, `generatePlan` (`POST /plans/intake`), templates and `isGraphAuthoredPlan`. `useCritique` (`useCritiqueApi`) is composed separately in `StoryBuilder.tsx`, not inside `useStoryBuilder`; it skips sending `plan_json` for graph-backed plans (M52).
+`useStoryBuilderApi` provides `loadPlanFromDb`, `generatePlan` (`POST /plans/intake`) and `isGraphAuthoredPlan`. `useCritique` (`useCritiqueApi`) is composed separately in `StoryBuilder.tsx`, not inside `useStoryBuilder`; it skips sending `plan_json` for graph-backed plans (M52).
 
 M52 intake flow: `generatePlan()` posts to `POST /admin/story-builder/plans/intake` (single-hop, replacing the retired `graph-intake` + `graph-plan` double-hop). After `chat/apply-delta`, `refreshPlan` calls `GET /plans/:id/graph-plan` to reload the merged graph revision. The approve flow gates the pre-approval `PUT plan_json` when graph deltas are present, and critique omits `plan_json` for graph-backed plans.
 

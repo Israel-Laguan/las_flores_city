@@ -241,7 +241,8 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     const lookup = new RevisionScopedLookup({ revisions, artifacts });
     const telemetry = new InMemoryTelemetrySink();
 
-    const getHandler = createDialogueHandler({ games, flags, progress, lookup, telemetry });
+    const speakers = async (slugs: readonly string[]) => Object.fromEntries(slugs.map((s) => [s, { name: s }]));
+    const getHandler = createDialogueHandler({ games, flags, progress, lookup, speakers, telemetry });
     const chooseHandler = createDialogueChoiceHandler({ games, lookup, ports: { flags, progress, world }, telemetry });
     const { gameId } = await games.startGame('p');
 
@@ -251,6 +252,7 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     const initial = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' } });
     expect(initial.status).toBe(200);
     expect((initial.body as { data: { availableChoices: { id: string }[] } }).data.availableChoices.map((c) => c.id)).toEqual(['c1']);
+    expect((initial.body as { data: { speakers: unknown } }).data.speakers).toEqual({ camila: { name: 'camila' } });
 
     const locked = await chooseHandler({
       playerId: 'p',
@@ -272,5 +274,12 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     expect(await world.clock.get(gameId)).toEqual({ day: 1, timeBlocks: 2 });
     expect(telemetry.countByType('dialogue_resolved')).toBe(1);
     expect(telemetry.countByType('dialogue_choice_applied')).toBe(1);
+
+    // Finished: served from the start again, marked as a restart, and only restarted when the client says so.
+    const again = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' } });
+    expect((again.body as { data: object }).data).toMatchObject({ restart: true, currentNode: { id: 'n1' } });
+    const choose = (body: object) => chooseHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' }, body: { choiceId: 'c1', currentNodeId: 'n1', ...body } });
+    expect((await choose({})).status).toBe(409);
+    expect((await choose({ restart: true })).status).toBe(200);
   });
 });

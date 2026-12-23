@@ -6,6 +6,7 @@
 // `ok` is false and `records` is empty.
 
 import {
+  extractDialogueCharacterRefs,
   extractDialogueFlags,
   stringifyDialogueArtifact,
   validateDialogueDef,
@@ -50,7 +51,7 @@ export interface CompileDialoguesResult {
 interface PendingDialogue {
   slug: string;
   payload?: DialogueArtifactPayload;
-  speakers: Array<{ slug: string; path: string }>;
+  characters: Array<{ slug: string; path: string }>;
   issues: ValidationIssue[];
 }
 
@@ -69,7 +70,7 @@ export async function compileDialogues(
   const pending: PendingDialogue[] = [];
 
   for (const slug of slugs) {
-    const p: PendingDialogue = { slug, speakers: [], issues: [] };
+    const p: PendingDialogue = { slug, characters: [], issues: [] };
     pending.push(p);
     const rec = await deps.dialogues.get(slug);
     if (!rec) {
@@ -84,27 +85,23 @@ export async function compileDialogues(
     p.issues.push(...validation.issues);
     if (!validation.valid) continue;
 
-    for (const [nodeId, node] of Object.entries(rec.dialogue.nodes)) {
-      if (node.speaker_id !== undefined && node.speaker_id.length > 0) {
-        p.speakers.push({ slug: node.speaker_id, path: `nodes.${nodeId}.speaker_id` });
-      }
-    }
+    p.characters.push(...extractDialogueCharacterRefs(rec.dialogue));
     p.payload = {
       dialogue: rec.dialogue,
       flags: extractDialogueFlags(rec.dialogue),
     };
   }
 
-  const speakerSlugs = [...new Set(pending.flatMap((p) => p.speakers.map((s) => s.slug)))].sort();
-  const known = speakerSlugs.length > 0 ? await deps.content.characters(speakerSlugs) : new Set<string>();
+  const characterSlugs = [...new Set(pending.flatMap((p) => p.characters.map((s) => s.slug)))].sort();
+  const known = characterSlugs.length > 0 ? await deps.content.characters(characterSlugs) : new Set<string>();
   for (const p of pending) {
-    for (const s of p.speakers) {
+    for (const s of p.characters) {
       if (!known.has(s.slug)) {
         p.issues.push(
           err(
             DIALOGUE_COMPILE_ISSUE_CODES.COMPILE_DIALOGUE_SPEAKER_MISSING,
             s.path,
-            `speaker character '${s.slug}' does not exist`,
+            `character '${s.slug}' does not exist`,
           ),
         );
       }

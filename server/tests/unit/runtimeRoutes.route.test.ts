@@ -13,7 +13,7 @@ const dlgPayload = stringifyDialogueArtifact({
     title: 'D1',
     start_node_id: 'n1',
     nodes: {
-      n1: { id: 'n1', type: 'narrator', text: 'Hi', choices: [{ id: 'c1', text: 'Go', next_node_id: 'n2', effects: { flag_set: { f_ok: true } } }] },
+      n1: { id: 'n1', type: 'character', speaker_id: 'hana', text: 'Hi', choices: [{ id: 'c1', text: 'Go', next_node_id: 'n2', effects: { flag_set: { f_ok: true } } }] },
       n2: { id: 'n2', type: 'narrator', text: 'Done', is_end: true },
     },
   },
@@ -44,8 +44,12 @@ jest.mock('@las-flores/db', () => ({
     getTrueFlags = async () => new Set<string>();
     setFlag = async () => 'set';
   },
+  PgRelationshipRepository: class {
+    listForGame = async () => [];
+  },
   PgDialogueProgressRepository: class {
     get = async () => undefined;
+    getGameVars = async () => ({ state: {}, stats: {}, storyBeat: null });
     upsert = async (input: unknown) => {
       progressUpsertSpy(input);
     };
@@ -104,6 +108,9 @@ jest.mock('@las-flores/db', () => ({
     return fn({ query: async () => ({ rows: [], rowCount: 0 }) });
   },
 }));
+jest.mock('../../src/services/dialogueSpeakers.js', () => ({
+  resolveSpeakersBySlug: async (slugs: string[]) => Object.fromEntries(slugs.map((s) => [s, { id: 'uuid-hana', name: 'Hana' }])),
+}));
 jest.mock('../../src/middleware/auth.js', () => ({
   authMiddleware: (req: { headers: Record<string, string>; userId?: string }, res: { status(n: number): { json(b: unknown): void } }, next: () => void) => {
     if (!req.headers.authorization) return res.status(401).json({ success: false, error: 'unauthorized' });
@@ -138,6 +145,7 @@ describe('runtime routes', () => {
     const getRes = await request(app).get(`/runtime/games/${existingGameId}/dialogues/d1`).set('authorization', 'x').set('X-rEvIsIoN-iD', 'r1');
     expect(getRes.status).toBe(200);
     expect(getRes.body.data.currentNode.id).toBe('n1');
+    expect(getRes.body.data.speakers).toEqual({ hana: { id: 'uuid-hana', name: 'Hana' } });
 
     const chooseRes = await request(app)
       .post(`/runtime/games/${existingGameId}/dialogues/d1/choose`)

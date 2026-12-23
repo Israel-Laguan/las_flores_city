@@ -62,11 +62,13 @@ export type {
   ApplyDialogueChoiceResult,
   DialogueChoiceErrorCode,
   DialogueEffectPorts,
+  PlayerRewards,
 } from './resolve/dialogue.js';
 export {
   DialogueChoiceError,
   applyDialogueChoice,
   getAvailableChoices,
+  loadGateContext,
   isNodeReachable,
   validateDialogueChoice,
 } from './resolve/dialogue.js';
@@ -89,6 +91,7 @@ export type {
   GameRepository,
   GameResolution,
   GameResolutionInput,
+  GameVars,
   ResolutionRepository,
   SetFlagResult,
 } from './state/ports.js';

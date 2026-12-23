@@ -1,16 +1,17 @@
 // SC-E9 P0a: runtime-backed drop-in for the legacy dialogue calls in api.ts. It speaks /api/runtime
 // (session pin -> game -> scene/dialogue/choose) and answers in the legacy *tree* shape DialogueUI already
 // renders, so the UI is unchanged. Enabled by VITE_RUNTIME_DIALOGUE=true (see DialogueUI).
-// Known gaps vs legacy: no `speakers` map (portraits), no vault/mystery/alignment side effects,
-// no chunk prefetch, and "resume" only works within the page session.
+// Known gaps vs legacy: no mystery side effects, and "resume" only works within the page session.
 import { requestRuntime } from './runtimeApi';
+import type { DialogueSpeakerInfo } from '../types/dialogue';
 
 const GAME_KEY = 'lf_runtime_game_id';
 const BLOCKS_PER_DAY = 48; // legacy time_blocks is *remaining*; runtime's is elapsed (see identity-bridge spike)
 
 interface RtChoice { id: string; text: string; next_node_id: string; time_block_cost?: number }
 interface RtNode { id: string; is_end?: boolean; choices?: RtChoice[]; [k: string]: unknown }
-interface Active { slug: string; nodeId: string; choices: RtChoice[] }
+interface RtDialogue { available?: boolean; restart?: boolean; currentNode: RtNode; availableChoices: RtChoice[]; speakers?: Record<string, DialogueSpeakerInfo & { id: string }> }
+interface Active { slug: string; nodeId: string; choices: RtChoice[]; restart?: boolean }
 
 let revisionId: string | undefined;
 let gameId: string | undefined;
@@ -65,15 +66,25 @@ function legacyNode(node: RtNode, choices: RtChoice[]) {
   return { ...node, choices: choices.map(toLegacyChoice) };
 }
 
+// Read-only on the server: fetching a dialogue does not start or advance it.
+const fetchDialogue = (slug: string): Promise<RtDialogue> => inGame((id) => pinned<RtDialogue>(
+  `/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}`));
+
 export async function startDialogue(slug: string): Promise<any> {
-  const d = await inGame((id) => pinned<{ currentNode: RtNode; availableChoices: RtChoice[] }>(
-    `/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}`));
-  active = { slug, nodeId: d.currentNode.id, choices: d.availableChoices };
+  const d = await fetchDialogue(slug);
+  active = { slug, nodeId: d.currentNode.id, choices: d.availableChoices, restart: d.restart };
   return { success: true, data: {
     tree: { id: slug },
     current_node: legacyNode(d.currentNode, d.availableChoices),
     available_choices: d.availableChoices.map(toLegacyChoice),
+    speakers: d.speakers,
   } };
+}
+
+// Like legacy, a dialogue whose own gates are closed (not unlocked yet, or already played) is never picked.
+async function openDialogues(refs: string[]): Promise<Map<string, RtDialogue>> {
+  const dialogues = await Promise.all(refs.map(fetchDialogue));
+  return new Map(refs.map((ref, i) => [ref, dialogues[i]] as const).filter(([, d]) => d.available !== false));
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,8 +92,8 @@ type SceneRes = { scene?: { dialogue_refs?: string[] }; dialogue_refs?: string[]
 
 // Legacy starts by (character, scene); the runtime serves dialogues by slug. `sceneId` is normally the legacy
 // location UUID, which the runtime maps to the scenes authored at that location; a non-UUID is taken as a scene
-// slug. The scenes' dialogue_refs carry no speaker tag yet, so: one ref -> use it; several -> take the one whose
-// slug names the character, else refuse rather than open the wrong conversation.
+// slug. One ref -> use it; several -> take the one whose slug names the character, else the first one (authored
+// order) the character speaks in, else refuse rather than open the wrong conversation.
 export async function startDialogueWithCharacter(characterId: string, sceneId: string): Promise<any> {
   const refs = await inGame(async (id) => {
     const g = `/games/${encodeURIComponent(id)}`;
@@ -93,21 +104,27 @@ export async function startDialogueWithCharacter(characterId: string, sceneId: s
     return [...new Set(scenes.flatMap((r) => r.scene?.dialogue_refs ?? r.dialogue_refs ?? []))];
   });
   if (refs.length === 0) return { success: false, error: 'scene has no dialogue' };
-  const slug = refs.length === 1 ? refs[0] : refs.find((r) => r.toLowerCase().includes(characterId.toLowerCase()));
-  if (!slug) return { success: false, error: 'ambiguous dialogue: scene has several and none names the character' };
+  const dialogues = await openDialogues(refs);
+  const open = [...dialogues.keys()];
+  if (open.length === 0) return { success: false, error: 'no dialogue is available now' };
+  const slug = refs.length === 1 ? refs[0]
+    : open.find((r) => r.toLowerCase().includes(characterId.toLowerCase()))
+      ?? open.find((r) => Object.values(dialogues.get(r)?.speakers ?? {}).some((s) => s.id === characterId));
+  if (!slug) return { success: false, error: 'ambiguous dialogue: scene has several and none features the character' };
   return startDialogue(slug);
 }
 
 // DialogueUI's tree path passes (treeId, choiceIndex); runtime wants the choice id + cursor.
 export async function makeDialogueChoice(_treeId: string, choiceIndex: number | string): Promise<any> {
   if (!active) return { success: false, error: 'no active dialogue' };
-  const { slug, nodeId, choices } = active;
+  const { slug, nodeId, choices, restart } = active;
   const choice = typeof choiceIndex === 'number' ? choices[choiceIndex] : choices.find((c) => c.id === choiceIndex);
   if (!choice) return { success: false, error: 'unknown choice' };
   const r = await inGame((id) => pinned<{
     nextNode: RtNode; availableChoices: RtChoice[]; tickResult?: { clock: { timeBlocks: number } };
+    unlockedVaultItem?: { id: string; title: string }; alignmentChange?: 'loyalist' | 'fugitive';
   }>(`/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}/choose`, {
-    method: 'POST', body: JSON.stringify({ choiceId: choice.id, currentNodeId: nodeId }),
+    method: 'POST', body: JSON.stringify({ choiceId: choice.id, currentNodeId: nodeId, ...(restart ? { restart } : {}) }),
   }));
   const end = isEnd(r.nextNode, r.availableChoices);
   active = end ? null : { slug, nodeId: r.nextNode.id, choices: r.availableChoices };
@@ -115,6 +132,8 @@ export async function makeDialogueChoice(_treeId: string, choiceIndex: number | 
     next_node: legacyNode(r.nextNode, r.availableChoices),
     available_choices: r.availableChoices.map(toLegacyChoice),
     is_end: end,
+    ...(r.unlockedVaultItem ? { unlocked_vault_item: r.unlockedVaultItem } : {}),
+    ...(r.alignmentChange ? { alignment_change: r.alignmentChange } : {}),
     ...(r.tickResult ? { time_blocks_remaining: BLOCKS_PER_DAY - r.tickResult.clock.timeBlocks } : {}),
   } };
 }

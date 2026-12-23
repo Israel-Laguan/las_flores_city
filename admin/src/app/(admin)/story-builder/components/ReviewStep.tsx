@@ -8,7 +8,6 @@ import { cn } from '@las-flores/ui';
 import type { GenerationStatus } from '../types';
 import * as api from '../hooks/useStoryBuilderApi';
 import PlanSummary from './PlanSummary';
-import RefineSection from './RefineSection';
 import LinksSection from './LinksSection';
 import ConflictPreview from './ConflictPreview';
 import IdentityResolutionPicker from './IdentityResolutionPicker';
@@ -30,16 +29,10 @@ interface ReviewStepProps {
   planId: string | null;
   loading: boolean;
   onRegenerateLore: (itemId: string) => void;
-  refineFeedback: string;
-  setRefineFeedback: (v: string) => void;
-  showRefine: boolean;
-  setShowRefine: (v: boolean) => void;
-  onRefine: () => void;
   onUpdateItem: (index: number, field: string, value: string) => void;
   onRemoveItem: (index: number) => void;
   onAddItem: () => void;
   onAddFromRoster?: (entity: { name: string; type: string; description?: string }) => void;
-  onRefineItem?: (itemId: string) => void;
   onAssetPathRemove: (index: number, key: string) => void;
   onDependsOnChange: (index: number, dependsOn: string[]) => void;
   onUpdateLink: (index: number, field: string, value: string) => void;
@@ -55,7 +48,6 @@ interface ReviewStepProps {
   conflicts?: IntakeConflictPreview[];
   fileConflicts?: string[];
   onGenerateFullPlan?: () => void;
-  onRefineInstead?: () => void;
   onResolveIdentity?: (index: number, chosen: ResolutionAlternative) => void;
   // M26 — AI semantic critique (analyze panel + conflict overlays + dismiss)
   critiqueAnnotations?: CritiqueAnnotation[];
@@ -65,12 +57,11 @@ interface ReviewStepProps {
 }
 
 export default function ReviewStep({
-  plan, planId, loading, onRegenerateLore, refineFeedback, setRefineFeedback, showRefine, setShowRefine,
-  onRefine, onUpdateItem, onRemoveItem, onAddItem, onAddFromRoster, onRefineItem, onAssetPathRemove,
+  plan, planId, loading, onRegenerateLore, onUpdateItem, onRemoveItem, onAddItem, onAddFromRoster, onAssetPathRemove,
   onDependsOnChange, onUpdateLink, onAddLink, onRemoveLink,
   onGenerateDrafts, onChooseDraft, draftAssetsByItem, draftLoading,
   onApproveAndShip, approving, genStatus,
-  conflicts = [], fileConflicts = [], onGenerateFullPlan, onRefineInstead,
+  conflicts = [], fileConflicts = [], onGenerateFullPlan,
   onResolveIdentity,
   critiqueAnnotations = [], onRunCritique, onDismissAnnotation, critiqueAnalyzeLoading,
 }: ReviewStepProps) {
@@ -100,7 +91,6 @@ export default function ReviewStep({
         hasPlanId={!!planId}
         loading={loading}
         onGenerateFullPlan={() => onGenerateFullPlan?.()}
-        onRefineInstead={() => onRefineInstead?.()}
       />
 
       {/* M26 — AI semantic critique */}
@@ -132,7 +122,6 @@ export default function ReviewStep({
         planId={planId}
         loading={loading}
         onRegenerateLore={onRegenerateLore}
-        onRefineItem={onRefineItem}
         onUpdateItem={onUpdateItem}
         onRemoveItem={onRemoveItem}
         onAssetPathRemove={onAssetPathRemove}
@@ -147,15 +136,6 @@ export default function ReviewStep({
       <button className={cn(styles.button, styles.secondaryButton)} onClick={onAddItem}>
         + Add Item
       </button>
-
-      <RefineSection
-        refineFeedback={refineFeedback}
-        setRefineFeedback={setRefineFeedback}
-        showRefine={showRefine}
-        setShowRefine={setShowRefine}
-        loading={loading}
-        onRefine={onRefine}
-      />
 
       {plan.items.length >= 2 && (
         <LinksSection

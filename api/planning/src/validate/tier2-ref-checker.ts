@@ -97,7 +97,7 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
         add('character', node.speaker_id, `${prefix}.payload.nodes.${nid}.speaker_id`);
       }
     }
-    for (const ref of extractDialogueFlagRefs(p.nodes)) {
+    for (const ref of extractDialogueFlagRefs(p)) {
       add('flag', ref.flag, `${prefix}.payload.${ref.path}`);
     }
   } else if (d.entity_type === 'fact' && typeof p.owner_character_id === 'string') {
