@@ -1,0 +1,56 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+
+vi.mock('@/lib/client-api', () => ({ adminFetch: vi.fn() }));
+
+import { adminFetch } from '@/lib/client-api';
+import { useEditor } from '../useEditor';
+
+const mockFetch = adminFetch as unknown as ReturnType<typeof vi.fn>;
+const sentVersions: unknown[] = [];
+let putResult: () => Promise<unknown>;
+
+async function openFile() {
+  const hook = renderHook(() => useEditor());
+  act(() => hook.result.current.setSelectedPath('characters/x/char_x.yaml'));
+  await waitFor(() => expect(hook.result.current.fileContent).toBe('name: X'));
+  return hook.result;
+}
+
+describe('useEditor saves', () => {
+  beforeEach(() => {
+    sentVersions.length = 0;
+    mockFetch.mockReset();
+    mockFetch.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (options?.method === 'PUT') {
+        sentVersions.push(JSON.parse(options.body as string).version);
+        return putResult();
+      }
+      return url.endsWith('/tree')
+        ? { success: true, data: { tree: [] } }
+        : { success: true, data: { content: 'name: X', version: 'v1' } };
+    });
+  });
+
+  it('sends the loaded version, then the one the save returned', async () => {
+    putResult = async () => ({ success: true, data: { version: 'v2' } });
+    const editor = await openFile();
+    for (const text of ['name: Y', 'name: Z']) {
+      act(() => editor.current.handleContentChange(text));
+      await act(async () => { await editor.current.handleSave(); });
+    }
+    expect(sentVersions).toEqual(['v1', 'v2']);
+  });
+
+  it('keeps the unsaved text and shows the server message when the file changed', async () => {
+    putResult = async () => {
+      throw Object.assign(new Error('API request failed: 409'), { status: 409, payload: { error: 'changed since you opened it' } });
+    };
+    const editor = await openFile();
+    act(() => editor.current.handleContentChange('name: Mine'));
+    await act(async () => { await editor.current.handleSave(); });
+    expect(editor.current.saveError).toBe('changed since you opened it');
+    expect(editor.current.fileContent).toBe('name: Mine');
+    expect(editor.current.dirty).toBe(true);
+  });
+});

@@ -6,11 +6,13 @@ import { renderHook, act } from '@testing-library/react';
 const entityMock: {
   yaml: Record<string, unknown> | null;
   path: string | null;
+  version: string | null;
   loading: boolean;
   error: string | null;
 } = {
   yaml: null,
   path: null,
+  version: null,
   loading: true,
   error: null,
 };
@@ -19,6 +21,7 @@ vi.mock('@/components/entity/useEntityYaml', () => ({
   useEntityYaml: () => ({
     yaml: entityMock.yaml,
     path: entityMock.path,
+    version: entityMock.version,
     loading: entityMock.loading,
     error: entityMock.error,
     refetch: vi.fn(),
@@ -26,16 +29,19 @@ vi.mock('@/components/entity/useEntityYaml', () => ({
 }));
 
 const resetSave = vi.fn();
+const save = vi.fn();
 vi.mock('@/components/entity/useEntityYamlSave', () => ({
   useEntityYamlSave: () => ({
     saving: false,
     error: null,
     success: false,
-    save: vi.fn(),
+    save,
     migrate: vi.fn(),
     reset: resetSave,
   }),
 }));
+
+vi.mock('@las-flores/shared', () => ({ YAMLDialogueSchema: { safeParse: () => ({ success: true }) } }));
 
 import { useDialogueDraft } from '../useDialogueDraft';
 
@@ -102,5 +108,15 @@ describe('useDialogueDraft', () => {
 
     expect(result.current.draft?.id).toBe('2');
     expect(result.current.dirty).toBe(false);
+  });
+
+  it('saves with the version the draft was loaded from', async () => {
+    entityMock.yaml = { id: '1', name: 'Dialogue 1' };
+    entityMock.path = 'dialogues/1/story.yaml';
+    entityMock.version = 'v1';
+    entityMock.loading = false;
+    const { result } = renderHook(() => useDialogueDraft('1'));
+    await act(async () => { await result.current.onSave(); });
+    expect(save).toHaveBeenCalledWith('dialogues/1/story.yaml', entityMock.yaml, { version: 'v1' });
   });
 });

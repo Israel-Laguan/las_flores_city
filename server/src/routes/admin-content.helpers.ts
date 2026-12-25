@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { resolveContentDir } from '../services/StoryBuilderLore.js';
@@ -42,6 +44,21 @@ export function validateContentPath(
   }
 
   return { valid: true };
+}
+
+/** Identifies one exact state of a content file, so a save can tell whether the page it came from is stale. */
+export function contentVersion(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex');
+}
+
+/** The version of the file on disk, or null when there is no file. */
+export async function currentContentVersion(absolutePath: string): Promise<string | null> {
+  try {
+    return contentVersion(await fs.promises.readFile(absolutePath, 'utf-8'));
+  } catch (err: any) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
 }
 
 export interface ContentTreeEntry {

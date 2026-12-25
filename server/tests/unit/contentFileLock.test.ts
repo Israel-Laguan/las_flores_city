@@ -134,11 +134,11 @@ describe('concurrent writers of one entity YAML', () => {
     check(data);
   });
 
-  it('staging does not lose a file saved in the content editor', async () => {
+  it('a content editor save that waited for staging is refused, not written over it', async () => {
+    const { version } = (await request(app).get('/file').query({ path: REL })).body.data;
     await overlap(stageUpdate, () =>
-      request(app).put('/file').send({ path: REL, content: yaml.dump({ ...ORIGINAL, name: 'Edited' }) }).expect(200));
-    // The save replaces the whole file, so the plan's title goes: a documented limit.
-    expect(await read()).toEqual({ ...ORIGINAL, name: 'Edited' });
+      request(app).put('/file').send({ path: REL, content: yaml.dump({ ...ORIGINAL, name: 'Edited' }), version }).expect(409));
+    expect(await read()).toMatchObject({ name: 'Diego', title: 'Boss' });
   });
 
   it('two plans creating the same file: one is refused, not overwritten', async () => {

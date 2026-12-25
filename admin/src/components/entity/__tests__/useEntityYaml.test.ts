@@ -10,7 +10,7 @@ import { adminFetch } from '@/lib/client-api';
 const mockAdminFetch = adminFetch as unknown as ReturnType<typeof vi.fn>;
 
 function resolvedResp(id: string, name: string): unknown {
-  return { success: true, data: { path: `dialogues/${id}/d.yml`, yaml: { id, name } } };
+  return { success: true, data: { path: `dialogues/${id}/d.yml`, yaml: { id, name }, version: `v-${name}` } };
 }
 
 function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
@@ -32,6 +32,7 @@ describe('useEntityYaml', () => {
 
     expect(result.current.yaml?.id).toBe('1');
     expect(result.current.path).toBe('dialogues/1/d.yml');
+    expect(result.current.version).toBe('v-A');
   });
 
   it('discards a stale response that resolves after the id changed', async () => {
