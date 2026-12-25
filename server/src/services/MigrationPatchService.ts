@@ -74,6 +74,7 @@ export async function openMigrationPatch(planId: string, pending: PendingContent
     }
   }
 
+  if (!open && ops.length === 0 && tileFiles.length === 0) return;
   await queryOLTP(
     `INSERT INTO planning.patches (id, plan_id, title, description, patch_json, status, created_by)
      VALUES ($1, $2, $3, 'Migration running, or interrupted: migrate the plan again to finish it', $4::jsonb, 'proposed', $5)
@@ -104,10 +105,11 @@ export async function closeMigrationPatch(planId: string, result: MigrationResul
 
     const changed = new Set<string>();
     for (const entityType of new Set(ops.map((op) => op.entityType))) {
-      const ids = ops.filter((op) => op.entityType === entityType).map((op) => op.entityId);
-      for (const entityId of await findChangedSinceBaseline(entityType, ids)) changed.add(opKey({ entityType, entityId }));
+      const ofType = ops.filter((op) => op.entityType === entityType);
+      const createdIds = ofType.filter((op) => op.op === 'create').map((op) => op.entityId);
+      for (const entityId of await findChangedSinceBaseline(entityType, ofType.map((op) => op.entityId), createdIds)) changed.add(opKey({ entityType, entityId }));
     }
-    if (!result.success && changed.size === 0) {
+    if (changed.size === 0) {
       await queryOLTP('DELETE FROM planning.patches WHERE id = $1', [open.id]);
       return;
     }

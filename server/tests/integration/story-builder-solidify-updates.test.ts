@@ -26,7 +26,7 @@ jest.mock('../../src/services/SnapshotService.js', () => ({
 }));
 
 import { migrateContent } from '../../src/content/migrate.js';
-import { openMigrationPatch } from '../../src/services/MigrationPatchService.js';
+import { closeMigrationPatch, openMigrationPatch } from '../../src/services/MigrationPatchService.js';
 import { listRevisions, recordMigrationCanon, rejectPatch, rollbackPatch } from '../../src/services/RevisionService.js';
 import { migrateStagedPlan } from '../../src/services/StoryBuilderMigration.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
@@ -241,14 +241,18 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     await seedPlan(mixedPlan, 'staged');
     expect(await stagePlan(mixedPlan, PLAN_ID)).toMatchObject({ success: true });
 
-    const died = await migrateContent(contentDir, undefined, {
+    const died = migrateContent(contentDir, undefined, {
       openCanon: async (pending) => {
         await openMigrationPatch(PLAN_ID, pending);
         if (moment === 'before its first write') throw new Error('server died');
       },
-      // No recordCanon: the run never got there.
+      recordCanon: async () => { throw new Error('server died'); },
     });
-    expect(died.success).toBe(moment === 'after its last write');
+    if (moment === 'before its first write') {
+      expect(await died).toMatchObject({ success: false, filesProcessed: 0, errors: ['Migration failed: server died'] });
+    } else {
+      await expect(died).rejects.toThrow('server died');
+    }
     // On restart, the boot migration runs before the plan's job resumes.
     expect((await migrateContent(contentDir)).errors).toEqual([]);
     expect([await title(), await tiles()]).toEqual(['New title', [{ x: 0, terrain_type: 'new' }, { x: 1, terrain_type: 'new' }]]);
@@ -266,6 +270,45 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(await linkedDialogues()).toEqual([]);
     expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
     expect(await tiles()).toEqual([{ x: 0, terrain_type: 'old' }]);
+  });
+
+  test('a run that stops at validation keeps the patch of an interrupted one', async () => {
+    await seedPlan(plan([updateCharacter]), 'staged');
+    await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: CHAR_ID }, existingIds: [CHAR_ID] }]);
+    await writeYaml(strayFile, { id: 'not-a-uuid' });
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: false });
+    expect(await one('SELECT status FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toEqual({ status: 'proposed' });
+  });
+
+  test('a migration that changes nothing leaves no patch', async () => {
+    await seedPlan(plan([]), 'staged');
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    expect(await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toBeUndefined();
+  });
+
+  test('a patch stays open when one of its entities cannot be recorded', async () => {
+    await seedPlan(plan([]), 'staged');
+    await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: NEW_ID }, existingIds: [] }]);
+    const { id: patchId } = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    await expect(recordMigrationCanon({
+      patchId, planId: PLAN_ID, title: 'fixture', appliedMigrations: [{ contentType: 'character', contentId: NEW_ID, action: 'created' }],
+    })).rejects.toThrow(/No snapshot/);
+    expect(await one('SELECT status FROM planning.patches WHERE id = $1', patchId)).toEqual({ status: 'proposed' });
+  });
+
+  test('an entity created again exactly as before a rollback can be rolled back again', async () => {
+    await seedPlan(plan([]), 'staged');
+    for (let run = 0; run < 2; run++) {
+      await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: NEW_ID }, existingIds: [] }]);
+      const { id: patchId } = await one(`SELECT id FROM planning.patches WHERE plan_id = $1 AND status = 'proposed'`, PLAN_ID);
+      await queryOLTP(
+        `INSERT INTO characters (id, name, description, created_at, updated_at) VALUES ($1, 'Upd New', 'Same.', '2026-01-01', '2026-01-01')`,
+        [NEW_ID],
+      );
+      await closeMigrationPatch(PLAN_ID, { success: true, filesProcessed: 1, filesSkipped: 0, filesFailed: 0, errors: [], appliedMigrations: [] });
+      await rollbackPatch(patchId);
+      expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+    }
   });
 
   test('two files of one run touching the same tile still count as one create', async () => {

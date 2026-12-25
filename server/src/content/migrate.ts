@@ -53,7 +53,8 @@ export interface MigrateContentOptions {
   openCanon?: (pending: PendingContent[]) => Promise<void>;
   /**
    * Called with the result before the content lock is released, so another migration cannot change
-   * the rows before they are recorded. It must not throw.
+   * the rows before they are recorded. Not called if the run stopped before `openCanon` was done.
+   * It must not throw.
    */
   recordCanon?: (result: MigrationResult) => Promise<void>;
 }
@@ -292,6 +293,7 @@ export async function migrateContent(
     return result;
   }
 
+  let canonOpen = false;
   try {
     console.log('🔍 Validating content...');
     // Use schema-only validation to skip DB/Redis cross-reference checks.
@@ -317,6 +319,7 @@ export async function migrateContent(
     console.log(`📁 Found ${allFiles.length} content files`);
 
     if (options?.openCanon) await options.openCanon(await findPendingContent(allFiles, contentDir));
+    canonOpen = true;
 
     console.log('🔓 Temporarily dropping dialogue_trees FK constraints...');
     await dropDialogueTreeFKConstraints();
@@ -391,7 +394,7 @@ export async function migrateContent(
     return result;
   } finally {
     try {
-      await options?.recordCanon?.(result);
+      if (canonOpen) await options?.recordCanon?.(result);
     } finally {
       await releaseMigrationLock(lockClient);
     }

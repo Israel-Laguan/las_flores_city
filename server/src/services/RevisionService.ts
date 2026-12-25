@@ -386,22 +386,26 @@ export async function recordBaselineRevisions(contentType: string, entityIds: st
     WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)}`, [canonType(contentType), entityIds]);
 }
 
-/** The subset of `entityIds` that has no canon revision or differs from its latest one. */
-export async function findChangedSinceBaseline(contentType: string, entityIds: string[]): Promise<string[]> {
+/**
+ * The subset of `entityIds` that has no canon revision or differs from its latest one. Ids in
+ * `createdIds` count whenever they have a row: it can match a revision from before they were removed.
+ */
+export async function findChangedSinceBaseline(contentType: string, entityIds: string[], createdIds: string[] = []): Promise<string[]> {
   const table = SNAPSHOT_TABLE_BY_TYPE[contentType];
   if (!table) return [];
   const result = await queryOLTP<{ id: string }>(`SELECT t.id FROM ${table} t
     LEFT JOIN LATERAL (SELECT content_snapshot FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
-    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)}`, [canonType(contentType), entityIds]);
+    WHERE t.id = ANY($2::uuid[]) AND (t.id = ANY($3::uuid[]) OR r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)})`,
+  [canonType(contentType), entityIds, createdIds]);
   return result.rows.map((row) => row.id);
 }
 
 /**
  * Record canon changes produced by a successful `migrateContent`. Creates a
  * `patches` row (status `applied`) plus one `planning.canon_revisions` row per
- * affected entity. Best-effort: a snapshot-ability failure for one entity
- * must not fail the whole migration.
+ * affected entity. An entity without a readable snapshot is left out, except when closing an
+ * open patch (`patchId`): that throws and leaves it open, or a rollback would miss the entity.
  */
 export async function recordMigrationCanon(input: MigrationPatchInput): Promise<string> {
   const patchId = input.patchId ?? uuidv4();
@@ -440,7 +444,10 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
       const entityIds = m.contentId.split(',').map((s) => s.trim()).filter(Boolean);
       for (const entityId of entityIds) {
         const after = await readSnapshot(m.contentType, entityId, exec);
-        if (!after) continue;
+        if (!after) {
+          if (input.patchId) throw new Error(`No snapshot of ${entityType} ${entityId}`);
+          continue;
+        }
 
         const op: PatchOp = {
           entityType,

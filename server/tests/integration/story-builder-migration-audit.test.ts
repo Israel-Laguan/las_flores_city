@@ -28,14 +28,18 @@ import { migrateContent } from '../../src/content/migrate.js';
 
 const { Pool } = pg;
 
-/** Like the real migrateContent: announces what it will write, writes it, then hands over the result. */
-function migrateReturns(result: Awaited<ReturnType<typeof migrateContent>>) {
-  (migrateContent as jest.MockedFunction<typeof migrateContent>).mockImplementationOnce(async (_dir, _files, options) => {
-    const pending = result.appliedMigrations.filter((m) => m.action !== 'skipped');
-    await options?.openCanon?.(pending.map(({ contentType, contentId, action }) => ({
-      contentType, data: { id: contentId }, existingIds: action === 'created' ? [] : [contentId],
-    })));
-    await pool.query(`UPDATE scenes SET description = 'changed' WHERE id = ANY($1::uuid[])`, [pending.map((m) => m.contentId)]);
+type Migrate = typeof migrateContent;
+type OpenCanon = NonNullable<NonNullable<Parameters<Migrate>[2]>['openCanon']>;
+
+/** Like the real migrateContent: announces what it may write, writes, then hands over the result. */
+function migrateReturns(
+  result: Awaited<ReturnType<Migrate>>,
+  pending: Parameters<OpenCanon>[0] = [],
+  write: () => Promise<void> = async () => {},
+) {
+  (migrateContent as jest.MockedFunction<Migrate>).mockImplementationOnce(async (_dir, _files, options) => {
+    await options?.openCanon?.(pending);
+    await write();
     await options?.recordCanon?.(result);
     return result;
   });
@@ -102,8 +106,7 @@ describe('story-builder-migration — partial failure audit', () => {
        VALUES ($1::uuid, 'migration-audit@example.com', 'migration-audit', 'Migration Audit', false, false)`,
       [USER_ID],
     );
-    // Seed the two entities that migrateContent "succeeded" on (already committed
-    // to canon tables, simulating the partial-success state before recordMigrationCanon).
+    // Seed the scene the stubbed migration updates; the character it creates does not exist yet.
     // A district row is required for the scenes.district_id FK (schema uses
     // district_id, not the legacy `district` text column).
     await pool.query(
@@ -112,11 +115,7 @@ describe('story-builder-migration — partial failure audit', () => {
       [DISTRICT_ID],
     );
     await pool.query(
-      `INSERT INTO characters (id, name, description) VALUES ($1::uuid, 'Good', 'committed')`,
-      [CHAR_OK],
-    );
-    await pool.query(
-      `INSERT INTO scenes (id, name, district_id, description) VALUES ($1::uuid, 'Good Scene', $2::uuid, 'committed')`,
+      `INSERT INTO scenes (id, name, district_id, description) VALUES ($1::uuid, 'Good Scene', $2::uuid, 'before')`,
       [SCENE_OK, DISTRICT_ID],
     );
   });
@@ -156,6 +155,12 @@ describe('story-builder-migration — partial failure audit', () => {
         { filePath: 'characters/char_good.yaml', contentType: 'character', contentId: CHAR_OK, action: 'created' },
         { filePath: 'scenes/scene_good.yaml', contentType: 'scene', contentId: SCENE_OK, action: 'updated' },
       ],
+    }, [
+      { contentType: 'character', data: { id: CHAR_OK }, existingIds: [] },
+      { contentType: 'scene', data: { id: SCENE_OK }, existingIds: [SCENE_OK] },
+    ], async () => {
+      await pool.query(`INSERT INTO characters (id, name, description) VALUES ($1::uuid, 'Good', 'committed')`, [CHAR_OK]);
+      await pool.query(`UPDATE scenes SET description = 'committed' WHERE id = $1::uuid`, [SCENE_OK]);
     });
 
     const result = await migrateStagedPlan(PLAN_ID, undefined, undefined, USER_ID);
@@ -188,6 +193,14 @@ describe('story-builder-migration — partial failure audit', () => {
     const entityIds = revRes.rows.map((r) => r.entity_id);
     expect(entityIds).toContain(CHAR_OK);
     expect(entityIds).toContain(SCENE_OK);
+
+    // The scene's state from before the migration is kept as its baseline.
+    const baseline = await pool.query<{ description: string }>(
+      `SELECT content_snapshot->>'description' AS description FROM planning.canon_revisions
+        WHERE entity_id = $1::uuid AND applied_patch_id IS NULL`,
+      [SCENE_OK],
+    );
+    expect(baseline.rows).toEqual([{ description: 'before' }]);
   });
 
   test('does not record canon when a failed migration had only skipped applied migrations', async () => {
