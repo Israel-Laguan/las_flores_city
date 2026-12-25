@@ -224,7 +224,7 @@ async function runHarnessStagePublish(
   // --- Stage: write YAML + lore + prompt files to disk ---
   await setJobStatus(planId, { status: 'staging' }, runToken);
   await queryOLTP(
-    'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
+    'UPDATE planning.plans SET status = $1, verification_report = NULL, updated_at = NOW() WHERE id = $2',
     ['staging', planId],
   );
 

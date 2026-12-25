@@ -610,7 +610,7 @@ passes. Each transition has one owner. Paths are relative to `/admin/story-build
 | `approved` → `staging` → `staged` or `failed` | `POST /plans/:id/stage` |
 | `failed` → `staging` → `staged` or `failed` | `POST /plans/:id/retry` |
 | `staged` → `migrating` → `migrated` or `failed` | `POST /plans/:id/migrate` |
-| `proposed` → … → `verified` or `failed` | `POST /plans/:id/approve-and-solidify` (background job) |
+| `proposed`, `approved` or `failed` → … → `verified` or `failed` | `POST /plans/:id/approve-and-solidify` (background job) |
 
 `PUT` answers `409` for any other status change, for any edit while the plan is `pending`, `staging`,
 `migrating` or `verifying`, and while a solidify job is running. Leaving out `status` keeps it. Changing the
@@ -619,6 +619,11 @@ to `proposed`: new content needs a new approval. Leave out `status` for these ed
 `approved` plan, sending one gets a `409`. Send the `revision` from `GET /plans/:id` (or the last `PUT`) to get a
 `409` instead of overwriting a newer edit; the admin pages do. `POST /plans/:id/analyze` follows the same rules
 when it is sent a `plan_json`.
+
+`/retry` answers `400` with the harness errors, and writes nothing, when the validation harness blocked the plan.
+To clear the block, either edit the plan and approve it again, or fix what the harness complained about elsewhere
+(for example, migrate a missing dependency) and run `/approve-and-solidify` again, which also accepts `failed`
+plans. Only `/approve-and-solidify` runs the harness; `/stage` does not.
 
 On the manual path `POST /plans/:id/verify` stores its report but leaves the status at `migrated`; only the
 solidify job sets `verified`.

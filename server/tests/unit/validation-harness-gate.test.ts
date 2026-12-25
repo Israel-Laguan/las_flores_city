@@ -199,6 +199,8 @@ describe('approveAndSolidifyPlan — validation harness gate (M20)', () => {
     // shape (getSolidifyJobStatus reads the column verbatim on a cache miss).
     const report = JSON.parse(params[1]);
     expect(report.passed).toBe(false);
+    // The marker /retry checks before staging a failed plan.
+    expect(report.blockedBy).toBe('harness');
     expect(report.checks.some((c: any) => c.name === 'duplicate_slug_or_name' && c.status === 'fail')).toBe(true);
 
     // Downstream materializers must never run when the gate blocks. If the gate

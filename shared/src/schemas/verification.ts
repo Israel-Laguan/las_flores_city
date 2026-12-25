@@ -15,6 +15,8 @@ export const VerificationReportSchema = z.object({
   checks: z.array(CheckResultSchema),
   errors: z.array(z.string()),
   warnings: z.array(z.string()),
+  // Set when the validation harness blocked the plan before staging; /retry refuses it.
+  blockedBy: z.literal('harness').optional(),
 });
 
 export type CheckResult = z.infer<typeof CheckResultSchema>;

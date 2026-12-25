@@ -13,6 +13,7 @@ import { resolveContentDir } from '../services/StoryBuilderLore.js';
 import { graphIntakeService } from '../services/GraphIntakeService.js';
 import { isNeo4jEnabled } from '../services/Neo4jClient.js';
 import { withPlanStagingLock } from '../services/PlanStagingLock.js';
+import { getHarnessBlock } from '../services/StoryBuilderSolidifyFail.js';
 
 export interface StagingOutcome {
   plan: ContentPlan;
@@ -27,6 +28,17 @@ export type StagingRequestResult =
 // Claims, stages and finalizes a plan for /stage and /retry under the plan's lock.
 export async function stageUnderLock(id: string, allowedStatuses: string[]): Promise<StagingRequestResult> {
   const result = await withPlanStagingLock<StagingRequestResult>(id, { wait: false }, async (client) => {
+    // Not a fresh harness run: after a partial migration it would report the plan's own entities as duplicates.
+    const harnessErrors = await getHarnessBlock(id);
+    if (harnessErrors) {
+      return {
+        error: {
+          status: 400,
+          message: `The validation harness blocked this plan. Edit it, or run Approve & Solidify to check it again. Errors: ${harnessErrors.join('; ')}`,
+        },
+      };
+    }
+
     const loaded = await loadPlanForStaging(id, allowedStatuses);
     if (loaded.error) return { error: loaded.error };
 
