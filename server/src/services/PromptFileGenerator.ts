@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import type { ContentPlanItem } from '@las-flores/shared';
-import { atomicWriteYaml } from './StoryBuilderFileWriter.js';
+import { atomicWriteYaml, type FileSnapshots } from './StoryBuilderFileWriter.js';
 import { resolveFilePath } from './ContentSkeletonGenerator.js';
 
 const UNIVERSAL_NEGATIVES =
@@ -31,7 +31,7 @@ export interface PromptGenerationOptions {
  * - frontmatter `type:` / `size:` for asset type + resolution
  * - ## Prompt — <VariantName> for variant extraction
  */
-export async function generatePromptFiles(items: ContentPlanItem[], contentDir: string, fileSnapshots?: Map<string, string | null>, options: PromptGenerationOptions = {}): Promise<string[]> {
+export async function generatePromptFiles(items: ContentPlanItem[], contentDir: string, fileSnapshots?: FileSnapshots, options: PromptGenerationOptions = {}): Promise<string[]> {
   const createdFiles: string[] = [];
 
   for (const item of items) {
@@ -77,7 +77,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
     const content = buildPromptFile(item);
     await atomicWriteYaml(filePath, content);
     if (fileSnapshots) {
-      fileSnapshots.set(filePath, null);
+      fileSnapshots.set(filePath, { original: null, written: content });
     }
 
     createdFiles.push(`${yamlDir}/${item.slug}.prompt.md`);

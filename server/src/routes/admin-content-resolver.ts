@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as jsYaml from 'js-yaml';
 import { authAndAdminMiddleware } from '../middleware/adminAuth.js';
-import { resolveContentDir, validateContentPath } from './admin-content.helpers.js';
+import { contentVersion, resolveContentDir, validateContentPath } from './admin-content.helpers.js';
 import { getCache, setCache, invalidatePattern } from '@las-flores/infra';
 
 /**
@@ -73,10 +73,17 @@ const TYPE_CONFIG: Record<string, TypeConfig> = {
 // ---------------------------------------------------------------------------
 // Filesystem scan
 // ---------------------------------------------------------------------------
+interface ResolvedContent {
+  path: string;
+  yaml: unknown;
+  /** Version of the whole file, which PUT /admin/content/file needs to replace it. */
+  version: string;
+}
+
 async function findContentFile(
   type: string,
   id: string,
-): Promise<{ path: string; yaml: unknown } | null> {
+): Promise<ResolvedContent | null> {
   const config = TYPE_CONFIG[type];
   const contentDir = resolveContentDir();
 
@@ -118,7 +125,7 @@ async function findContentFile(
       if (parsed && typeof parsed === 'object') {
         // Check root-level id first (e.g. character, scene, overlay, dialogue, beats-based story, location)
         if ((parsed as Record<string, unknown>)[config.idKey ?? 'id'] === id) {
-          return { path: relPath, yaml: parsed };
+          return { path: relPath, yaml: parsed, version: contentVersion(raw) };
         }
         // Check nested arrays (e.g. missions[], vault_items[])
         if (config.idArrays) {
@@ -127,7 +134,7 @@ async function findContentFile(
             if (Array.isArray(arr)) {
               for (const item of arr) {
                 if (item && typeof item === 'object' && (item as { id?: unknown }).id === id) {
-                  return { path: relPath, yaml: item };
+                  return { path: relPath, yaml: item, version: contentVersion(raw) };
                 }
               }
             }
@@ -168,11 +175,11 @@ adminContentResolverRouter.get('/by-id', async (req, res) => {
   }
 
   const key = `content-resolver:${type}:${id}`;
-  const cached = await getCache<{ path: string; yaml: unknown }>(key);
+  const cached = await getCache<ResolvedContent>(key);
   if (cached) {
     res.json({
       success: true,
-      data: { path: cached.path, yaml: cached.yaml },
+      data: cached,
       timestamp: new Date().toISOString(),
     });
     return;
@@ -199,11 +206,11 @@ adminContentResolverRouter.get('/by-id', async (req, res) => {
       return;
     }
 
-    await setCache(key, { path: found.path, yaml: found.yaml }, 30);
+    await setCache(key, found, 30);
 
     res.json({
       success: true,
-      data: { path: found.path, yaml: found.yaml },
+      data: found,
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

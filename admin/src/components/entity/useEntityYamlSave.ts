@@ -10,6 +10,14 @@ export interface EntityYamlSaveState {
   success: boolean;
 }
 
+/**
+ * The file version a draft was loaded from. Create one per loaded draft, never from a later
+ * refetch: a draft paired with a newer version would overwrite the change it has not seen.
+ */
+export interface DraftBase {
+  version: string | null;
+}
+
 export function useEntityYamlSave() {
   const [state, setState] = useState<EntityYamlSaveState>({
     saving: false,
@@ -23,18 +31,20 @@ export function useEntityYamlSave() {
   // results from overwriting after the user edits the form or navigates away.
   const opTokenRef = useRef(0);
 
-  const save = useCallback(async (path: string, yamlObj: Record<string, unknown>) => {
+  const save = useCallback(async (path: string, yamlObj: Record<string, unknown>, base: DraftBase) => {
     const token = ++opTokenRef.current;
     setState({ saving: true, error: null, success: false });
     try {
       const content = dump(yamlObj, { lineWidth: -1, noRefs: true });
-      const data = await adminFetch<{ success: boolean; data?: { path: string; modifiedAt: string }; error?: string }>(
+      const data = await adminFetch<{ success: boolean; data?: { path: string; version: string; modifiedAt: string }; error?: string }>(
         '/admin/content/file',
         {
           method: 'PUT',
-          body: JSON.stringify({ path, content }),
+          body: JSON.stringify({ path, content, version: base.version }),
         },
       );
+      // Before the token check: an edit made during the save supersedes it, but the file was still written.
+      if (data.success && data.data) base.version = data.data.version;
       if (token !== opTokenRef.current) return false; // stale — a newer op/reset superseded this
       if (data.success) {
         setState({ saving: false, error: null, success: true });
@@ -44,7 +54,7 @@ export function useEntityYamlSave() {
       return false;
     } catch (err: any) {
       if (token !== opTokenRef.current) return false;
-      setState({ saving: false, error: err?.message || 'Save failed', success: false });
+      setState({ saving: false, error: err?.payload?.error || err?.message || 'Save failed', success: false });
       return false;
     }
   }, []);

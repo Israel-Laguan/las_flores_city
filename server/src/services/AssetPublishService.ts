@@ -8,6 +8,7 @@ import { resolveEntityRootDir } from './LocalDraftService.js';
 import { resolveFilePath } from './ContentSkeletonGenerator.js';
 import { queryOLTP } from '@las-flores/infra';
 import { resolveContentDir } from './StoryBuilderLore.js';
+import { withContentFileLock } from './ContentFileLock.js';
 import type pg from 'pg';
 
 export interface PublishedAsset {
@@ -92,6 +93,16 @@ function getAssetUrls(data: Record<string, any>, field: AssetArrayField = 'portr
   return Array.isArray(data[field]) ? data[field] : [];
 }
 
+function setPublishedUrl(data: Record<string, any>, targetField: string, url: string): void {
+  const arrayField = (['portrait_urls', 'background_urls', 'image_urls'] as const).find(f => targetField.startsWith(f));
+  if (!arrayField) { data[targetField] = url; return; }
+  const assetUrls = getAssetUrls(data, arrayField);
+  const devEntry = assetUrls.find(p => p.label === 'dev');
+  if (devEntry) devEntry.url = url;
+  else assetUrls.push({ url, label: 'dev' });
+  data[arrayField] = assetUrls;
+}
+
 function defaultLocalFilename(item: ContentPlanItem): string { return `${item.slug}__default.png`; }
 
 export async function publishChosenDrafts(
@@ -122,10 +133,8 @@ export async function publishChosenDrafts(
     const entityRoot = resolveEntityRootDir(item, contentDir);
     const yamlPath = path.join(contentDir, resolveFilePath(item));
 
-    let yamlData: Record<string, any> = {};
     try {
-      const raw = await fs.readFile(yamlPath, 'utf-8');
-      yamlData = (yaml.load(raw) as Record<string, any>) || {};
+      await readYaml(yamlPath); // before uploading anything
     } catch (err: any) {
       errors.push(`${item.name}: could not read staged YAML at ${yamlPath}: ${err.message}`);
       continue;
@@ -154,24 +163,6 @@ export async function publishChosenDrafts(
         const buf = await fs.readFile(localPath);
         const objectKey = `${need.promptType}/${localFilename}`;
         const url = await uploadToMinio(buf, objectKey, 'image/png');
-
-        const arrayField: AssetArrayField | null = need.targetField.startsWith('portrait_urls') ? 'portrait_urls'
-          : need.targetField.startsWith('background_urls') ? 'background_urls'
-          : need.targetField.startsWith('image_urls') ? 'image_urls'
-          : null;
-        if (arrayField) {
-          const assetUrls: Array<{ url: string; label?: string }> = getAssetUrls(yamlData, arrayField);
-          const idx = assetUrls.findIndex(p => p.label === 'dev');
-          if (idx >= 0) {
-            assetUrls[idx].url = url;
-          } else {
-            assetUrls.push({ url, label: 'dev' });
-          }
-          yamlData[arrayField] = assetUrls;
-        } else {
-          yamlData[need.targetField] = url;
-        }
-
         uploadedNeeds.push({ need, localFilename, url, objectKey });
       } catch (err: any) {
         errors.push(`${item.name} / ${need.promptType}: ${err.message}`);
@@ -180,7 +171,12 @@ export async function publishChosenDrafts(
 
     if (uploadedNeeds.length > 0) {
       try {
-        await fs.writeFile(yamlPath, yaml.dump(yamlData, { lineWidth: -1, noRefs: true }), 'utf-8');
+        // Read again: the file may have changed during the uploads.
+        await withContentFileLock(yamlPath, async () => {
+          const yamlData = await readYaml(yamlPath);
+          for (const { need, url } of uploadedNeeds) setPublishedUrl(yamlData, need.targetField, url);
+          await writeYaml(yamlPath, yamlData);
+        });
         for (const { need, localFilename, url, objectKey } of uploadedNeeds) {
           markPublished(need);
           published.push({
@@ -213,32 +209,35 @@ async function promoteStage(
 ): Promise<PromotionResult> {
   const field = opts?.field ?? 'portrait_urls';
   const absolutePath = validateContentPathLocal(contentPath);
-  const data = await readYaml(absolutePath);
+  return withContentFileLock(absolutePath, async () => {
+    const data = await readYaml(absolutePath);
 
-  const assetUrls = getAssetUrls(data, field);
-  const sourceLabel = stage === 'staging' ? 'dev' : 'staging';
-  const sourceEntry = assetUrls.find(p => p.label === sourceLabel);
+    const assetUrls = getAssetUrls(data, field);
+    const sourceLabel = stage === 'staging' ? 'dev' : 'staging';
+    const sourceEntry = assetUrls.find(p => p.label === sourceLabel);
 
-  if (!sourceEntry) {
-    throw new Error(`No ${sourceLabel} entry to promote`);
-  }
+    if (!sourceEntry) {
+      throw new Error(`No ${sourceLabel} entry to promote`);
+    }
 
-  let url = sourceEntry.url;
-  let createdObject = false;
+    let url = sourceEntry.url;
+    let createdObject = false;
 
-  if (opts?.newBuffer && opts?.filename) {
-    const objectKey = `portrait/${opts.filename}`;
-    url = await uploadToMinio(opts.newBuffer, objectKey, 'image/png');
-    createdObject = true;
-  }
+    // shortcut: uploads while holding the file; no caller passes newBuffer, move it out if one does.
+    if (opts?.newBuffer && opts?.filename) {
+      const objectKey = `portrait/${opts.filename}`;
+      url = await uploadToMinio(opts.newBuffer, objectKey, 'image/png');
+      createdObject = true;
+    }
 
-  const filtered = assetUrls.filter(p => p.label !== stage);
-  filtered.push({ url, label: stage });
+    const filtered = assetUrls.filter(p => p.label !== stage);
+    filtered.push({ url, label: stage });
 
-  data[field] = filtered;
-  await writeYaml(absolutePath, data);
+    data[field] = filtered;
+    await writeYaml(absolutePath, data);
 
-  return { contentPath, stage, url, createdObject };
+    return { contentPath, stage, url, createdObject };
+  });
 }
 
 export async function promoteToStaging(
@@ -257,19 +256,21 @@ export async function promoteToProduction(
 
 export async function rollbackFromStaging(contentPath: string, field: AssetArrayField = 'portrait_urls'): Promise<RollbackResult> {
   const absolutePath = validateContentPathLocal(contentPath);
-  const data = await readYaml(absolutePath);
+  return withContentFileLock(absolutePath, async () => {
+    const data = await readYaml(absolutePath);
 
-  const assetUrls = getAssetUrls(data, field);
-  const hasStaging = assetUrls.some(p => p.label === 'staging');
+    const assetUrls = getAssetUrls(data, field);
+    const hasStaging = assetUrls.some(p => p.label === 'staging');
 
-  if (!hasStaging) {
-    return { contentPath, removed: false };
-  }
+    if (!hasStaging) {
+      return { contentPath, removed: false };
+    }
 
-  data[field] = assetUrls.filter(p => p.label !== 'staging');
-  await writeYaml(absolutePath, data);
+    data[field] = assetUrls.filter(p => p.label !== 'staging');
+    await writeYaml(absolutePath, data);
 
-  return { contentPath, removed: true };
+    return { contentPath, removed: true };
+  });
 }
 
 interface ContentTypeConfig {

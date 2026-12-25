@@ -658,6 +658,30 @@ a Postgres advisory lock on the plan, which disappears with the process, so ther
 - Exception: plans created from a template (`_meta.template_replay`) skip the conflict check and overwrite
   whatever is at their target path, including another plan's file.
 
+### Concurrent writes to one YAML
+
+Staging, asset publishing, promotion, asset assignment, draft selection, the content linker and the content
+editor's save take turns on each entity YAML (`server/src/services/ContentFileLock.ts`), so each one starts from
+what the previous one saved. If two plans create the same file at once, the second one fails.
+
+When staging fails, it restores only the files nobody else changed since it wrote them. For any other file the
+server logs `[story-builder] Not rolled back, changed since staging wrote it: <path>` and leaves it alone, so
+the file keeps both the other change and the failed plan's fields. If the plan failed validation, that file can
+make every later staging fail validation too. Fix the plan and retry it, or remove the plan's fields by hand
+(`git diff content/` shows them).
+
+The raw content editor and the entity and dialogue edit forms save the whole file. If it changed after the page
+loaded it, the save answers `409`, writes nothing and keeps the edits on the page. Copy them, reload and apply
+them again. `PUT /admin/content/file` needs the `version` returned by `GET /admin/content/file`,
+`GET /admin/content/by-id` or the previous save; leave it out only to create a new file.
+
+Not covered:
+
+- Anything outside the intake-worker process: CLI scripts (`server/scripts/publish-*.ts`,
+  `npm run flow:plan-template`, `scripts/`), git and text editors. Don't run them on `content/` while a plan is
+  being staged or assets are being published. Running a second intake process needs a shared lock first.
+- `.md` and `.prompt.md` files don't take turns. A rollback still leaves an edited one in place.
+
 ---
 
 ## 7. Env Vars Reference

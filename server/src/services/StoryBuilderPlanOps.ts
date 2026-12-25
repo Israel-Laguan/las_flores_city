@@ -10,6 +10,7 @@ import {
   collectAssetTasks,
   topologicalSort,
   applyLink,
+  type FileSnapshots,
   isWrittenByPlan,
 } from './StoryBuilderFileWriter.js';
 import { buildValidationErrors } from './StoryBuilderValidation.js';
@@ -69,7 +70,7 @@ export interface StagingResult {
 export async function executePlan(plan: ContentPlan, options?: MigrateContentOptions): Promise<ExecutionResult> {
   const createdFiles: string[] = [];
   const updatedFiles: string[] = [];
-  const fileSnapshots = new Map<string, string | null>(); // fullPath -> original content (null for created)
+  const fileSnapshots: FileSnapshots = new Map();
   const contentDir = resolveContentDir();
 
   try {
@@ -315,7 +316,7 @@ export async function emitLoreDelta(
 export async function stagePlan(plan: ContentPlan, planId: string = plan.id): Promise<StagingResult> {
   const createdFiles: string[] = [];
   const updatedFiles: string[] = [];
-  const fileSnapshots = new Map<string, string | null>();
+  const fileSnapshots: FileSnapshots = new Map();
   const contentDir = resolveContentDir();
   const isScaffolded = !!plan._meta?.scaffolded_at;
   // Template replays (scoped template plans) are allowed to overwrite their own
@@ -344,7 +345,7 @@ export async function stagePlan(plan: ContentPlan, planId: string = plan.id): Pr
     let itemResults: Array<{ itemId: string; name: string; status: 'success' | 'failed' | 'skipped'; error?: string; filePath?: string }> = [];
 
     if (!isScaffolded) {
-      const writeResults = await writePlanItems(sortedItems, contentDir, createdFiles, updatedFiles, fileSnapshots, planId);
+      const writeResults = await writePlanItems(sortedItems, contentDir, createdFiles, updatedFiles, fileSnapshots, planId, isTemplateReplay);
       itemResults = writeResults;
 
       const failedItems = itemResults.filter(r => r.status === 'failed');

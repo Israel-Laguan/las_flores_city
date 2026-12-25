@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import type { ContentPlanItem } from '@las-flores/shared';
 import { resolveFilePath } from './ContentSkeletonGenerator.js';
-import { atomicWriteYaml } from './StoryBuilderFileWriter.js';
+import { atomicWriteYaml, type FileSnapshots } from './StoryBuilderFileWriter.js';
 
 export function resolveContentDir(): string {
   const isSubdir = path.basename(process.cwd()) === 'server';
@@ -19,7 +19,7 @@ export function resolveContentDir(): string {
 export async function generateLoreStubs(
   items: ContentPlanItem[],
   contentDir: string,
-  fileSnapshots?: Map<string, string | null>,
+  fileSnapshots?: FileSnapshots,
 ): Promise<string[]> {
   const createdFiles: string[] = [];
 
@@ -53,7 +53,7 @@ export async function generateLoreStubs(
       const stub = buildLoreStub(item, label);
       await atomicWriteYaml(fullPath, stub);
       if (fileSnapshots) {
-        fileSnapshots.set(fullPath, null);
+        fileSnapshots.set(fullPath, { original: null, written: stub });
       }
 
       createdFiles.push(`${yamlDir}/${relPath}`);

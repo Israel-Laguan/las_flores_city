@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { YAMLDialogueSchema } from '@las-flores/shared';
 import { useEntityYaml } from '@/components/entity/useEntityYaml';
-import { useEntityYamlSave } from '@/components/entity/useEntityYamlSave';
+import { useEntityYamlSave, type DraftBase } from '@/components/entity/useEntityYamlSave';
 
 type DialogueRecord = Record<string, unknown>;
 
@@ -30,10 +30,11 @@ export interface DialogueDraft {
  * unsaved edits (see `useUnsafeNavigationGuard`).
  */
 export function useDialogueDraft(id: string): DialogueDraft {
-  const { yaml, path, loading, error } = useEntityYaml<DialogueRecord>('dialogue', id);
+  const { yaml, path, version, loading, error } = useEntityYaml<DialogueRecord>('dialogue', id);
   const { saving, error: saveError, success: saveSuccess, save, reset: resetSave } = useEntityYamlSave();
 
   const [draft, setDraft] = useState<DialogueRecord | null>(null);
+  const baseRef = useRef<DraftBase>({ version: null });
   const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
   const [dirty, setDirty] = useState(false);
   // Records when edits land while a PUT save is still in flight, so the
@@ -55,8 +56,10 @@ export function useDialogueDraft(id: string): DialogueDraft {
   useEffect(() => {
     if (!yaml) return;
     setDraft((prev) => (prev === null || prev.id !== yaml.id ? (yaml as DialogueRecord) : prev));
+    // Each emission is a new load that replaced the draft; this page never refetches under one.
+    baseRef.current = { version };
     setDirty(false);
-  }, [yaml]);
+  }, [yaml, version]);
 
   useEffect(() => {
     if (!saveSuccess) return;
@@ -104,7 +107,7 @@ export function useDialogueDraft(id: string): DialogueDraft {
       return;
     }
     setValidationErrors(null);
-    await save(path, draft);
+    await save(path, draft, baseRef.current);
   };
 
   return {

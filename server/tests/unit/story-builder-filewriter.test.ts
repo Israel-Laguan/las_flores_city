@@ -3,13 +3,13 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import * as yaml from 'js-yaml';
-import { applyLink, updateExistingFile, deepMergeFields, isWrittenByPlan, writePlanItems } from '../../src/services/StoryBuilderFileWriter.js';
+import { applyLink, updateExistingFile, deepMergeFields, isWrittenByPlan, writePlanItems, type FileSnapshots } from '../../src/services/StoryBuilderFileWriter.js';
 
 let tmpDir: string;
 let contentDir: string;
 const PLAN_ID = '22222222-2222-4222-8222-222222222222';
 const OTHER_PLAN_ID = '33333333-3333-4333-8333-333333333333';
-const fileSnapshots = new Map<string, string | null>();
+const fileSnapshots: FileSnapshots = new Map();
 
 const baseItem = (overrides: any = {}) => ({
   id: '11111111-1111-1111-1111-111111111111',
@@ -97,7 +97,7 @@ describe('provenance stamp (M54)', () => {
   const stage = async (item: any, planId = PLAN_ID) => {
     const created: string[] = [];
     const updated: string[] = [];
-    const snapshots = new Map<string, string | null>();
+    const snapshots: FileSnapshots = new Map();
     const results = await writePlanItems([item], contentDir, created, updated, snapshots, planId);
     expect(results[0].status).toBe('success');
     return { created, updated, snapshots };
@@ -132,7 +132,7 @@ describe('provenance stamp (M54)', () => {
     // Still reported as created: solidify migrates exactly the created files.
     expect(second.created).toEqual([REL]);
     // Rollback must restore the earlier file, not delete it.
-    expect([...second.snapshots.values()]).toEqual([first]);
+    expect([...second.snapshots.values()].map((s) => s.original)).toEqual([first]);
   });
 
   it('re-staging its own file keeps later additions and applies plan edits', async () => {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as jsYaml from 'js-yaml';
 import { resolveContentDir } from './StoryBuilderLore.js';
+import { withContentFileLock } from './ContentFileLock.js';
 
 /**
  * Traverses an object tree to get the value at a dot/bracket path.
@@ -101,45 +102,47 @@ export async function assignAsset(
     throw new Error('Path traversal not allowed');
   }
 
-  // Read the file
-  let rawContent: string;
-  try {
-    rawContent = await fs.promises.readFile(absolutePath, 'utf-8');
-  } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new Error(`File not found: ${contentPath}`);
+  return withContentFileLock(absolutePath, async () => {
+    // Read the file
+    let rawContent: string;
+    try {
+      rawContent = await fs.promises.readFile(absolutePath, 'utf-8');
+    } catch (err: unknown) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new Error(`File not found: ${contentPath}`);
+      }
+      throw err;
     }
-    throw err;
-  }
 
-  // Parse YAML
-  const parsed = jsYaml.load(rawContent);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Content file is not a valid YAML object');
-  }
+    // Parse YAML
+    const parsed = jsYaml.load(rawContent);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Content file is not a valid YAML object');
+    }
 
-  const data = parsed as Record<string, unknown>;
+    const data = parsed as Record<string, unknown>;
 
-  // Get the old value
-  const oldValue = getValueAtPath(data, fieldPath);
+    // Get the old value
+    const oldValue = getValueAtPath(data, fieldPath);
 
-  // Set the new value
-  setValueAtPath(data, fieldPath, assetUrl);
+    // Set the new value
+    setValueAtPath(data, fieldPath, assetUrl);
 
-  // Validate the result by dumping and re-loading
-  const newYaml = jsYaml.dump(data, { lineWidth: -1 });
-  const reloaded = jsYaml.load(newYaml);
-  if (!reloaded || typeof reloaded !== 'object') {
-    throw new Error('Resulting YAML is invalid');
-  }
+    // Validate the result by dumping and re-loading
+    const newYaml = jsYaml.dump(data, { lineWidth: -1 });
+    const reloaded = jsYaml.load(newYaml);
+    if (!reloaded || typeof reloaded !== 'object') {
+      throw new Error('Resulting YAML is invalid');
+    }
 
-  // Write back
-  await fs.promises.writeFile(absolutePath, newYaml, 'utf-8');
+    // Write back
+    await fs.promises.writeFile(absolutePath, newYaml, 'utf-8');
 
-  return {
-    path: contentPath,
-    fieldPath,
-    oldValue,
-    newValue: assetUrl,
-  };
+    return {
+      path: contentPath,
+      fieldPath,
+      oldValue,
+      newValue: assetUrl,
+    };
+  });
 }

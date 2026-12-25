@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import * as yaml from 'js-yaml';
 import type { ContentPlanItem, ContentLink, AssetNeed } from '@las-flores/shared';
 import { generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
+import { withContentFileLock } from './ContentFileLock.js';
 
 // ── Canon guard (M43) ────────────────────────────────────────────────────────
 // Every import of this module is audited by
@@ -16,6 +17,28 @@ import { generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
 export interface TopoSortResult {
   sorted: ContentPlanItem[];
   missingDeps: Array<{ itemId: string; itemName: string; missingDepId: string }>;
+}
+
+/**
+ * What a staging run did to each file, by full path. `original` is the content before the
+ * run (null: no file). `written` is what the run last wrote, or null once something else
+ * changed the file between two of its writes.
+ */
+export type FileSnapshots = Map<string, { original: string | null; written: string | null }>;
+
+/** Record a completed write of `written` over `read`, keeping the run's first original. */
+function recordWrite(snapshots: FileSnapshots, fullPath: string, read: string | null, written: string): void {
+  const prior = snapshots.get(fullPath);
+  snapshots.set(fullPath, prior
+    ? { original: prior.original, written: prior.written === read ? written : null }
+    : { original: read, written });
+}
+
+async function readIfExists(fullPath: string): Promise<string | null> {
+  return fs.readFile(fullPath, 'utf-8').catch((error: any) => {
+    if (error?.code === 'ENOENT') return null;
+    throw error;
+  });
 }
 
 // ── Provenance (M54) ─────────────────────────────────────────────────────────
@@ -72,12 +95,14 @@ function templatedFields(fields: Record<string, any>, generated: Record<string, 
   return kept;
 }
 
+/** Call it holding the file's lock. */
 async function writeCreateItem(
   item: ContentPlanItem,
   fullPath: string,
   filePath: string,
-  fileSnapshots: Map<string, string | null>,
+  fileSnapshots: FileSnapshots,
   planId: string,
+  allowOverwrite: boolean,
 ): Promise<void> {
   const generated = yaml.load(generateYaml(item)) as Record<string, any>;
   if (await isWrittenByPlan(fullPath, planId, item.id)) {
@@ -95,13 +120,14 @@ async function writeCreateItem(
     await updateExistingFile({ ...item, fields }, fullPath, filePath, [], fileSnapshots, planId);
     return;
   }
-  const original = await fs.readFile(fullPath, 'utf-8').catch((error: any) => {
-    if (error?.code === 'ENOENT') return null;
-    throw error;
-  });
-  const data = stampProvenance(generated, planId);
-  fileSnapshots.set(fullPath, original);
-  await atomicWriteYaml(fullPath, yaml.dump(data, { lineWidth: -1, noRefs: true }));
+  const original = await readIfExists(fullPath);
+  if (original !== null && !allowOverwrite) {
+    // Created by someone else after checkCreateConflicts looked.
+    throw new Error(`Refusing to overwrite existing file: ${filePath}`);
+  }
+  const newYaml = yaml.dump(stampProvenance(generated, planId), { lineWidth: -1, noRefs: true });
+  await atomicWriteYaml(fullPath, newYaml);
+  recordWrite(fileSnapshots, fullPath, original, newYaml);
 }
 
 export async function writePlanItems(
@@ -109,8 +135,9 @@ export async function writePlanItems(
   contentDir: string,
   createdFiles: string[],
   updatedFiles: string[],
-  fileSnapshots: Map<string, string | null>,
+  fileSnapshots: FileSnapshots,
   planId: string,
+  allowOverwrite = true,
 ): Promise<Array<{ itemId: string; name: string; status: 'success' | 'failed'; error?: string; filePath?: string }>> {
   const itemResults: Array<{ itemId: string; name: string; status: 'success' | 'failed'; error?: string; filePath?: string }> = [];
   const failedIds = new Set<string>();
@@ -133,14 +160,16 @@ export async function writePlanItems(
       const filePath = resolveFilePath(item);
       const fullPath = path.join(contentDir, filePath);
 
-      if (item.action === 'create') {
-        await writeCreateItem(item, fullPath, filePath, fileSnapshots, planId);
-        createdFiles.push(filePath);
-      } else if (item.action === 'update') {
-        await updateExistingFile(item, fullPath, filePath, updatedFiles, fileSnapshots, planId);
-      } else {
-        throw new Error(`Unsupported plan action: ${item.action}`);
-      }
+      await withContentFileLock(fullPath, async () => {
+        if (item.action === 'create') {
+          await writeCreateItem(item, fullPath, filePath, fileSnapshots, planId, allowOverwrite);
+          createdFiles.push(filePath);
+        } else if (item.action === 'update') {
+          await updateExistingFile(item, fullPath, filePath, updatedFiles, fileSnapshots, planId);
+        } else {
+          throw new Error(`Unsupported plan action: ${item.action}`);
+        }
+      });
 
       itemResults.push({ itemId: item.id, name: item.name, status: 'success', filePath });
     } catch (error: any) {
@@ -152,12 +181,13 @@ export async function writePlanItems(
   return itemResults;
 }
 
+/** Call it holding the file's lock. */
 export async function updateExistingFile(
   item: ContentPlanItem,
   fullPath: string,
   filePath: string,
   updatedFiles: string[],
-  fileSnapshots: Map<string, string | null>,
+  fileSnapshots: FileSnapshots,
   planId: string,
 ): Promise<void> {
   try {
@@ -171,7 +201,6 @@ export async function updateExistingFile(
   if (!item.fields || Object.keys(item.fields).length === 0) return;
 
   const originalContent = await fs.readFile(fullPath, 'utf-8');
-  fileSnapshots.set(fullPath, originalContent);
   const parsed = yaml.load(originalContent);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Expected a YAML object in ${filePath}`);
@@ -182,6 +211,7 @@ export async function updateExistingFile(
   const updatedData = stampProvenance(deepMergeFields(original, item.fields), planId, original);
   const updatedYaml = yaml.dump(updatedData, { lineWidth: -1, noRefs: true });
   await atomicWriteYaml(fullPath, updatedYaml);
+  recordWrite(fileSnapshots, fullPath, originalContent, updatedYaml);
   updatedFiles.push(filePath);
 }
 
@@ -229,16 +259,24 @@ export function deepMergeFields(
   return result;
 }
 
-export async function rollbackFiles(snapshots: Map<string, string | null>): Promise<void> {
-  for (const [fullPath, originalContent] of snapshots) {
+/**
+ * Undo a run's writes. A file something else changed since is left as it is: restoring
+ * the snapshot would erase that change. It then keeps the failed plan's fields too.
+ */
+export async function rollbackFiles(snapshots: FileSnapshots): Promise<void> {
+  for (const [fullPath, { original, written }] of snapshots) {
     try {
-      if (originalContent === null) {
-        // Newly created file — delete it
-        await fs.unlink(fullPath);
-      } else {
-        // Updated file — restore original content
-        await atomicWriteYaml(fullPath, originalContent);
-      }
+      await withContentFileLock(fullPath, async () => {
+        if (written === null || await readIfExists(fullPath) !== written) {
+          console.warn(`[story-builder] Not rolled back, changed since staging wrote it: ${fullPath}`);
+        } else if (original === null) {
+          // Newly created file — delete it
+          await fs.unlink(fullPath);
+        } else {
+          // Updated file — restore original content
+          await atomicWriteYaml(fullPath, original);
+        }
+      });
     } catch (error) {
       // Best-effort rollback; log but don't throw
       console.error(`[story-builder] Rollback failed for ${fullPath}:`, error);
@@ -307,7 +345,7 @@ export async function applyLink(
   link: ContentLink,
   items: ContentPlanItem[],
   contentDir: string,
-  fileSnapshots: Map<string, string | null>,
+  fileSnapshots: FileSnapshots,
   planId: string,
 ): Promise<void> {
   const fromItem = items.find(i => i.id === link.fromItem);
@@ -321,6 +359,15 @@ export async function applyLink(
   }
 
   const targetPath = path.join(contentDir, resolveFilePath(fromItem));
+  await withContentFileLock(targetPath, () => writeLink(link, targetPath, fileSnapshots, planId));
+}
+
+async function writeLink(
+  link: ContentLink,
+  targetPath: string,
+  fileSnapshots: FileSnapshots,
+  planId: string,
+): Promise<void> {
   const content = await fs.readFile(targetPath, 'utf-8');
   const parsed = yaml.load(content);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -345,11 +392,7 @@ export async function applyLink(
     data[link.field] = link.toItem;
   }
 
-  // Snapshot original content for rollback (only if not already snapshotted)
-  if (!fileSnapshots.has(targetPath)) {
-    fileSnapshots.set(targetPath, content);
-  }
-
   const updatedYaml = yaml.dump(stampProvenance(data, planId, data), { lineWidth: -1, noRefs: true });
   await atomicWriteYaml(targetPath, updatedYaml);
+  recordWrite(fileSnapshots, targetPath, content, updatedYaml);
 }

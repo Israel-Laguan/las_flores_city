@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { authAndAdminMiddleware } from '../middleware/adminAuth.js';
-import { resolveContentDir, validateContentPath } from './admin-content.helpers.js';
+import { contentVersion, resolveContentDir, validateContentPath } from './admin-content.helpers.js';
 
 export const adminContentTreeRouter = express.Router();
 
@@ -11,7 +11,8 @@ adminContentTreeRouter.use(authAndAdminMiddleware);
 // ---------------------------------------------------------------------------
 // GET /admin/content/file?path=<rel>
 //
-// Returns the raw YAML content of a single content file.
+// Returns the raw YAML content of a single content file, and the `version` that
+// PUT /admin/content/file needs to replace it.
 // Validates the path via validateContentPath; rejects traversal and
 // non-.yaml files.
 // ---------------------------------------------------------------------------
@@ -42,6 +43,7 @@ adminContentTreeRouter.get('/file', async (req, res) => {
       data: {
         path: safeRelPath,
         content,
+        version: contentVersion(content),
         size: stat.size,
         modifiedAt: stat.mtime.toISOString(),
       },
