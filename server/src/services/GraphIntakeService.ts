@@ -36,7 +36,7 @@ import {
   findEdgeMapping,
 } from '@las-flores/shared';
 import { queryOLTP, queryContent, withOLTPTransaction } from '@las-flores/infra';
-import { uuidv4 } from '@las-flores/shared';
+import { isUuid, uuidv4 } from '@las-flores/shared';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as yaml from 'js-yaml';
@@ -508,7 +508,9 @@ async function resolveCanonicalSlugsForDeltas(
 
   const slugByKey = new Map<string, string>();
   const unresolved = new Set<string>();
-  for (const [nodeType, ids] of byType) {
+  for (const [nodeType, allIds] of byType) {
+    // The id columns are UUIDs, so any other id would fail the query for the whole type.
+    const ids = allIds.filter(isUuid);
     if (nodeType === 'Location' || ids.length === 0) continue;
     const meta = CANONICAL_SLUG_QUERY[nodeType];
     // A type with no slug query (and no Location handling) cannot be resolved or
@@ -1166,7 +1168,12 @@ export class GraphIntakeService {
     existingGraph: { deltas: GraphDelta[]; edges: GraphDeltaEdge[] },
     description: string,
   ): Promise<{ filteredDeltas: GraphDelta[]; filteredEdges: GraphDeltaEdge[] }> {
-    const preflightDeltas = [...existingGraph.deltas, ...resolvedDeltas];
+    // As in applyDelta: changing an entity this plan adds is still an ADD.
+    const added = new Set(existingGraph.deltas.filter((d) => d.op === 'ADD').map((d) => deltaKey(d.nodeType, d.nodeId)));
+    const preflightDeltas = [
+      ...existingGraph.deltas,
+      ...resolvedDeltas.map((d) => (d.op === 'MODIFY' && added.has(deltaKey(d.nodeType, d.nodeId)) ? { ...d, op: 'ADD' as const } : d)),
+    ];
     const preflightEdges: GraphDeltaEdge[] = [...existingGraph.edges, ...proposal.deltaEdges];
     const preflight = await synthesizePlanFromDeltas(planId, description, preflightDeltas, preflightEdges, await this.gatherContext());
     const excludedKeys = new Set(
