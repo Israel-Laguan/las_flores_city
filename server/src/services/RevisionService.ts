@@ -52,7 +52,7 @@ export interface MigrationPatchInput {
   description?: string;
   userId?: string;
   /** contentType + contentId pairs from `migrateContent().appliedMigrations`. */
-  appliedMigrations: Array<{ contentType: string; contentId: string; action: string }>;
+  appliedMigrations: Array<{ contentType: string; contentId: string; action: string; createdIds?: string[] }>;
 }
 
 /**
@@ -202,14 +202,15 @@ export async function rejectPatch(patchId: string, conflictReason: string, userI
  * recorded snapshot.
  */
 export async function rollbackPatch(patchId: string, userId?: string): Promise<RollbackResult> {
-  const { planId, restored } = await withOLTPTransaction(async (client) => {
+  const { planId, restored, skipped } = await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
-    const load = await exec('SELECT id, status, plan_id FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
+    const load = await exec('SELECT id, status, plan_id, patch_json FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
     if (load.rows.length === 0) throw new PatchNotFoundError(patchId);
     if (load.rows[0].status !== 'applied') {
       throw new PatchStatusError(`Only applied patches can be rolled back. Current: ${load.rows[0].status}`);
     }
     const planId: string | null = load.rows[0].plan_id;
+    const ops: PatchOp[] = load.rows[0].patch_json?.ops ?? [];
 
     const revisionsResult = await exec(
       `SELECT entity_type, entity_id, revision_number, content_snapshot
@@ -223,6 +224,7 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
     }>;
 
     const restored: RollbackResult['restored'] = [];
+    const skipped: RollbackResult['skipped'] = [];
 
     for (const revRow of revisions) {
       const entityType = revRow.entity_type;
@@ -244,7 +246,12 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
       const prior = priorResult.rows as Array<{ content_snapshot: any; revision_number: number }>;
 
       if (prior.length === 0) {
-        // The entity was created by this patch — rollback removes it.
+        // No prior revision does not prove the patch created the entity: boot migrations record
+        // none, and older patches logged every create as an update. Delete only a recorded create.
+        if (!ops.some((op) => op.op === 'create' && op.entityType === entityType && op.entityId === entityId)) {
+          skipped.push({ entityType, entityId });
+          continue;
+        }
         await exec(`DELETE FROM ${table} WHERE id = $1::uuid`, [entityId]);
         restored.push({ entityType, entityId, toRevision: null });
         continue;
@@ -299,15 +306,30 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
       [patchId],
     );
 
-    return { planId, restored };
+    return { planId, restored, skipped };
   });
 
   // Emit only after the transaction has committed: a rollback that fails mid-way
   // must not record a patch_rolled_back event for an audit entry that never
   // happened (matches applyPatch / rejectPatch post-commit emission).
-  emitAdminEvent('patch_rolled_back', { patchId, restored }, planId ?? undefined, userId);
-  return { patchId, restored };
+  emitAdminEvent('patch_rolled_back', { patchId, restored, skipped }, planId ?? undefined, userId);
+  return { patchId, restored, skipped };
 }
+
+/**
+ * Store the current rows as a revision, unless the latest one already matches. Call before changing
+ * existing canon: boot migrations and rollbacks change rows without recording a revision.
+ */
+export async function recordBaselineRevisions(contentType: string, entityIds: string[]): Promise<void> {
+  const table = SNAPSHOT_TABLE_BY_TYPE[contentType];
+  if (!table) return;
+  await queryOLTP(`INSERT INTO planning.canon_revisions (entity_type, entity_id, revision_number, content_snapshot)
+    SELECT $1, t.id, COALESCE(r.revision_number, 0) + 1, to_jsonb(t) FROM ${table} t
+    LEFT JOIN LATERAL (SELECT revision_number, content_snapshot FROM planning.canon_revisions
+      WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
+    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM to_jsonb(t)`, [contentType, entityIds]);
+}
+
 /**
  * Record canon changes produced by a successful `migrateContent`. Creates a
  * `patches` row (status `applied`) plus one `planning.canon_revisions` row per
@@ -353,7 +375,7 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
         const op: PatchOp = {
           entityType: m.contentType,
           entityId,
-          op: m.action === 'updated' ? 'update' : 'create',
+          op: m.action === 'created' || m.createdIds?.includes(entityId) ? 'create' : 'update',
           after: after.snapshot,
         };
         ops.push(op);

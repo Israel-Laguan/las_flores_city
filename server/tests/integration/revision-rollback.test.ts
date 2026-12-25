@@ -29,6 +29,7 @@ const { Pool } = pg;
 // Dedicated synthetic IDs (collision-avoidance per AGENTS.md).
 const CHARACTER_ID = 'f0000000-0000-4000-8000-000000000001';
 const NEW_CHARACTER_ID = 'f0000000-0000-4000-8000-0000000000bb';
+const LEGACY_CHARACTER_ID = 'f0000000-0000-4000-8000-0000000000cc';
 const PLAN_ID = 'f0000000-0000-4000-8000-0000000000aa';
 
 let pool: pg.Pool;
@@ -53,7 +54,7 @@ async function clearState(): Promise<void> {
     [PLAN_ID],
   );
   await pool.query(`DELETE FROM characters WHERE id = ANY($1::uuid[])`, [
-    [CHARACTER_ID, NEW_CHARACTER_ID],
+    [CHARACTER_ID, NEW_CHARACTER_ID, LEGACY_CHARACTER_ID],
   ]);
   await pool.query(`DELETE FROM planning.plans WHERE id = $1::uuid`, [PLAN_ID]);
 }
@@ -165,6 +166,23 @@ test('rollback restores the prior canon snapshot via lookup', async () => {
       [newCharId],
     );
     expect(gone.rows).toHaveLength(0);
+  });
+
+  test('rollback keeps and reports an entity whose prior state is unknown', async () => {
+    // Older patches recorded creates as updates too, so a missing prior revision proves nothing.
+    await pool.query(`INSERT INTO characters (id, name, description) VALUES ($1::uuid, 'Legacy', 'existing canon')`, [LEGACY_CHARACTER_ID]);
+    const patch = await recordMigrationCanon({
+      planId: PLAN_ID,
+      title: 'legacy patch',
+      appliedMigrations: [{ contentType: 'character', contentId: LEGACY_CHARACTER_ID, action: 'updated' }],
+    });
+
+    const result = await rollbackPatch(patch, undefined);
+    expect(result.restored).toEqual([]);
+    expect(result.skipped).toEqual([{ entityType: 'character', entityId: LEGACY_CHARACTER_ID }]);
+
+    const kept = await pool.query(`SELECT name FROM characters WHERE id = $1::uuid`, [LEGACY_CHARACTER_ID]);
+    expect(kept.rows).toEqual([{ name: 'Legacy' }]);
   });
 
   test('rejecting a patch is a no-op on canon', async () => {

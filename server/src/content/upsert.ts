@@ -1,7 +1,7 @@
 import * as yaml from 'js-yaml';
 import fs from 'fs/promises';
 import path from 'path';
-import { YAMLDistrictSchema, VaultFileSchema, YAMLMissionSchema, ShopItemFileSchema } from '@las-flores/shared';
+import { YAMLDistrictSchema, VaultFileSchema, YAMLMissionSchema, ShopItemFileSchema, type ContentType } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
 import { setCache, deleteCache } from '@las-flores/infra';
 import { sanitizeText } from './validate-xss.js';
@@ -18,7 +18,46 @@ import {
   upsertMapTile,
   upsertStoryBeat,
 } from './content-upserts.js';
-import { getContentTypeFromPath } from './path-utils.js';
+import { extractContentIds, getContentTypeFromPath } from './path-utils.js';
+import { recordBaselineRevisions } from '../services/RevisionService.js';
+
+const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
+  character: 'characters',
+  dialogue: 'dialogue_trees',
+  overlay: 'dialogue_overlays',
+  scene: 'scenes',
+  location: 'scenes',
+  district: 'districts',
+  gig: 'gigs',
+  mission: 'mysteries',
+  story: 'story_beats',
+  vault: 'vault_items',
+  shop_item: 'shop_items',
+  map_tile: 'map_tiles',
+  story_beat: 'story_beats',
+};
+
+/** The subset of `ids` that already has a row. */
+export async function findExistingIds(contentType: ContentType, ids: string[]): Promise<string[]> {
+  // story beats and districts (migrations 034/035) are keyed by slug, not UUID
+  const [key, type] = ['story_beat', 'story', 'district'].includes(contentType) ? ['slug', 'text'] : ['id', 'uuid'];
+  const result = await queryOLTP<{ key: string }>(
+    `SELECT ${key} AS key FROM ${CONTENT_TYPE_TABLE[contentType]} WHERE ${key} = ANY($1::${type}[])`,
+    [ids]
+  );
+  return result.rows.map((row) => row.key);
+}
+
+/** Map tile files carry no ids; tiles are matched by district and position. */
+async function findExistingTileIds(data: any): Promise<string[]> {
+  const tiles: Array<{ x: number; y: number }> = data.tiles ?? [];
+  const result = await queryOLTP<{ id: string }>(
+    `SELECT t.id FROM map_tiles t JOIN districts d ON d.id = t.district_id
+      WHERE d.name = $1 AND (t.x, t.y) IN (SELECT * FROM unnest($2::int[], $3::int[]))`,
+    [data.district, tiles.map((t) => t.x), tiles.map((t) => t.y)]
+  );
+  return result.rows.map((row) => row.id);
+}
 
 async function processCharacterData(data: any, filePath: string): Promise<string> {
   // Derive slug from the character's folder name:
@@ -219,12 +258,19 @@ export async function processStoryBeatData(data: any): Promise<string> {
   return slugs.join(',');
 }
 
-export async function processContentFile(filePath: string): Promise<AppliedMigration> {
+export async function processContentFile(filePath: string, recordBaselines = false): Promise<AppliedMigration> {
   const contentType = getContentTypeFromPath(filePath);
   if (!contentType) throw new Error(`Could not determine content type from path: ${filePath}`);
 
   const content = await fs.readFile(filePath, 'utf-8');
   const data = yaml.load(content) as any;
+  if (!data) throw new Error(`Invalid ${contentType} data: content is empty`);
+
+  const existingIds = contentType === 'map_tile'
+    ? await findExistingTileIds(data)
+    : await findExistingIds(contentType, extractContentIds(contentType, data));
+  if (recordBaselines) await recordBaselineRevisions(contentType, existingIds);
+
   let contentId: string;
 
   switch (contentType) {
@@ -244,10 +290,13 @@ export async function processContentFile(filePath: string): Promise<AppliedMigra
     default: throw new Error(`Unsupported content type: ${contentType}`);
   }
 
+  const ids = contentId.split(',').filter(Boolean);
+  const createdIds = ids.filter((id) => !existingIds.includes(id));
   return {
     filePath: path.relative(process.cwd(), filePath),
     contentType,
     contentId,
-    action: 'updated',
+    action: ids.length > 0 && createdIds.length === ids.length ? 'created' : 'updated',
+    createdIds,
   };
 }

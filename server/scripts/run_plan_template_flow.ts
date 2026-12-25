@@ -26,6 +26,7 @@ dotenv.config({ path: new URL('../../../.env', import.meta.url) });
 const { queryOLTP, closeConnections } = await import('@las-flores/infra');
 const { buildMissionTemplatePlan, buildLocationTemplatePlan } = await import('../src/services/PlanTemplateBuilders.js');
 const { stagePlan } = await import('../src/services/StoryBuilderPlanOps.js');
+const { resolveFilePath } = await import('../src/services/ContentSkeletonGenerator.js');
 const { migrateStagedPlan, verifyPlan } = await import('../src/services/StoryBuilderMigration.js');
 const { resolveContentDir } = await import('../src/services/StoryBuilderLore.js');
 
@@ -79,7 +80,7 @@ async function main(): Promise<void> {
     console.log('STAGED       :', [...staged.createdFiles, ...(staged.loreFiles ?? [])].join(', '));
 
     // 4. Migrate through the canonical gated path.
-    const migration = await migrateStagedPlan(planId, undefined, staged.createdFiles);
+    const migration = await migrateStagedPlan(planId, undefined, plan.items.map(resolveFilePath));
     if (!migration.success) throw new Error(`migration failed: ${migration.error}`);
     const applied = (migration.migrationResult?.appliedMigrations ?? [])
       .map((m: any) => `${m.contentType}=${m.contentId}(${m.action})`)

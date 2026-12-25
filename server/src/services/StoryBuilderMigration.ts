@@ -53,7 +53,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
 
     const contentDir = resolveContentDir();
 
-    const migrationResult = await migrateContent(contentDir, files);
+    const migrationResult = await migrateContent(contentDir, files, { recordBaselines: true });
 
     // Propagate migration failure: do not flip to 'migrated' on partial failure.
     if (!migrationResult.success) {
@@ -76,6 +76,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
             contentType: m.contentType,
             contentId: m.contentId,
             action: m.action,
+            createdIds: m.createdIds,
           }));
         if (applied.length > 0) {
           await recordMigrationCanon({
@@ -105,6 +106,7 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
         contentType: m.contentType,
         contentId: m.contentId,
         action: m.action,
+        createdIds: m.createdIds,
       }));
       await recordMigrationCanon({
         planId,
