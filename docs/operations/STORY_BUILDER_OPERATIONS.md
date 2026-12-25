@@ -658,6 +658,33 @@ a Postgres advisory lock on the plan, which disappears with the process, so ther
 - Exception: plans created from a template (`_meta.template_replay`) skip the conflict check and overwrite
   whatever is at their target path, including another plan's file.
 
+### Edits after staging
+
+Migrating a plan publishes its files as they are on disk at that moment, not as staging wrote them. This is
+intended: `content/` is the source of truth, asset publishing changes staged files on purpose, and a server
+restart publishes any changed file anyway. An edit made after staging becomes part of the plan's patch, so
+rolling the patch back undoes it in the database too. Stories, story beats and districts are the exception:
+patches don't cover them. To review what will be published, run `git diff content/`, and
+`git status --short content/` for new files.
+
+### Interrupted migration
+
+Before its first write, a migration stores a `proposed` patch that lists every entity it may create or change
+(except stories, story beats and districts), with the current rows as baselines. When it ends and everything is
+recorded, the patch becomes `applied` and can be rolled back. If nothing changed, it is deleted. If the server
+dies in between, the patch stays `proposed` and can't be rejected or rolled back until the plan is
+migrated again. A solidify job resumes by itself and completes it, also when the restart already published the
+plan's remaining files. A manual `/migrate` does not resume: the plan stays at `migrating`.
+
+Recording can also fail while the migration itself succeeds. The server then logs
+`[revision] Could not record migration canon for plan <plan-uuid>` and the patch stays `proposed`. Fix the
+logged cause first. In both cases, set the plan back and call `/migrate` again:
+
+```sql
+UPDATE planning.plans SET status = 'staged'
+ WHERE id = '<plan-uuid>' AND status IN ('migrating', 'migrated', 'verified');
+```
+
 ### Concurrent writes to one YAML
 
 Staging, asset publishing, promotion, asset assignment, draft selection, the content linker and the content

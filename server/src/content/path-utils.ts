@@ -87,15 +87,11 @@ export function getContentTypeFromPath(filePath: string): ContentType | null {
 export function getProcessingOrder(files: string[]): string[] {
   const order: ContentType[] = ['story_beat', 'character', 'scene', 'district', 'location', 'mission', 'vault', 'dialogue', 'overlay', 'gig', 'shop_item', 'map_tile', 'story'];
 
-  return files.sort((a, b) => {
-    const typeA = getContentTypeFromPath(a);
-    const typeB = getContentTypeFromPath(b);
+  // Files without a type go last. Treating them as equal to every other file breaks the whole sort.
+  const rank = (file: string) => {
+    const type = getContentTypeFromPath(file);
+    return type ? order.indexOf(type) : order.length;
+  };
 
-    if (!typeA || !typeB) return 0;
-
-    const indexA = order.indexOf(typeA);
-    const indexB = order.indexOf(typeB);
-
-    return indexA - indexB;
-  });
+  return files.sort((a, b) => rank(a) - rank(b));
 }

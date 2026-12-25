@@ -19,7 +19,6 @@ import {
   upsertStoryBeat,
 } from './content-upserts.js';
 import { extractContentIds, getContentTypeFromPath } from './path-utils.js';
-import { canonType, findChangedSinceBaseline, recordBaselineRevisions } from '../services/RevisionService.js';
 
 const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
   character: 'characters',
@@ -265,18 +264,7 @@ export async function processStoryBeatData(data: any): Promise<string> {
   return slugs.join(',');
 }
 
-export interface CanonTracker {
-  /** `type:id` of every entity the run has seen. */
-  recorded: Set<string>;
-  /** Receives the rows a file had already written when it failed. */
-  applied: AppliedMigration[];
-}
-
-/**
- * Pass a `tracker`, one per run, to store each existing row as a canon revision before its first
- * change. A later file touching the same row must not store the run's own output as its prior state.
- */
-export async function processContentFile(filePath: string, tracker?: CanonTracker): Promise<AppliedMigration> {
+export async function processContentFile(filePath: string): Promise<AppliedMigration> {
   const contentType = getContentTypeFromPath(filePath);
   if (!contentType) throw new Error(`Could not determine content type from path: ${filePath}`);
 
@@ -284,44 +272,14 @@ export async function processContentFile(filePath: string, tracker?: CanonTracke
   const data = yaml.load(content) as any;
   if (!data) throw new Error(`Invalid ${contentType} data: content is empty`);
 
-  const canonKey = (id: string) => `${canonType(contentType)}:${id}`;
   const existingIds = await findExistingContent(contentType, data);
-  if (tracker) {
-    const { recorded } = tracker;
-    await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(canonKey(id))));
-    for (const id of existingIds) recorded.add(canonKey(id));
-  }
-
-  const describe = (ids: string[]): AppliedMigration => {
-    const createdIds = ids.filter((id) => !existingIds.includes(id));
-    return {
-      filePath: path.relative(process.cwd(), filePath),
-      contentType,
-      contentId: ids.join(','),
-      action: ids.length > 0 && createdIds.length === ids.length ? 'created' : 'updated',
-      createdIds,
-    };
+  const contentId = await writeContent(contentType, data, filePath);
+  return {
+    filePath: path.relative(process.cwd(), filePath),
+    contentType,
+    contentId,
+    action: contentId && !contentId.split(',').some((id) => existingIds.includes(id)) ? 'created' : 'updated',
   };
-
-  let contentId: string;
-  try {
-    contentId = await writeContent(contentType, data, filePath);
-  } catch (error) {
-    // The upserts are not one transaction: report what was written, or a rollback would miss it.
-    if (tracker) {
-      try {
-        const changed = await findChangedSinceBaseline(contentType, await findExistingContent(contentType, data));
-        if (changed.length > 0) tracker.applied.push(describe(changed));
-      } catch (err: any) {
-        console.warn(`[revision] Could not find what ${filePath} wrote before failing:`, err?.message);
-      }
-    }
-    throw error;
-  }
-
-  const ids = contentId.split(',').filter(Boolean);
-  for (const id of ids) tracker?.recorded.add(canonKey(id));
-  return describe(ids);
 }
 
 async function writeContent(contentType: ContentType, data: any, filePath: string): Promise<string> {

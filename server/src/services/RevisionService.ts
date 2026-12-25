@@ -59,13 +59,19 @@ function snapshotSql(table: string): string {
     : 'to_jsonb(t)';
 }
 
+export function isSnapshotable(contentType: string): boolean {
+  return SNAPSHOT_TABLE_BY_TYPE[contentType] !== undefined;
+}
+
 export interface MigrationPatchInput {
+  /** The open patch of this migration, if it has one; otherwise a new patch is created. */
+  patchId?: string;
   planId: string;
   title: string;
   description?: string;
   userId?: string;
   /** contentType + contentId pairs from `migrateContent().appliedMigrations`. */
-  appliedMigrations: Array<{ contentType: string; contentId: string; action: string; createdIds?: string[] }>;
+  appliedMigrations: Array<{ contentType: string; contentId: string; action: string }>;
 }
 
 /**
@@ -191,13 +197,18 @@ export async function applyPatch(patchId: string, userId?: string): Promise<void
 export async function rejectPatch(patchId: string, conflictReason: string, userId?: string): Promise<void> {
   await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
-    const load = await exec('SELECT status FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
+    const load = await exec(
+      `SELECT status, patch_json ? 'tileFiles' AS migrating FROM planning.patches WHERE id = $1 FOR UPDATE`, [patchId]);
     if (load.rows.length === 0) throw new PatchNotFoundError(patchId);
     // Only a `proposed` patch may be rejected. Rejecting an `applied` patch
     // would strand its planning.canon_revisions in an unreachable state (rollback only
     // accepts `applied`), so restrict the transition here.
     if (load.rows[0].status !== 'proposed') {
       throw new PatchStatusError(`Only proposed patches can be rejected. Current: ${load.rows[0].status}`);
+    }
+    // Opened by openMigrationPatch: without it, what the migration wrote could not be rolled back.
+    if (load.rows[0].migrating) {
+      throw new PatchStatusError('This patch belongs to a migration that is running or was interrupted. Migrate the plan again to finish it.');
     }
     await exec(
       `UPDATE planning.patches
@@ -375,25 +386,29 @@ export async function recordBaselineRevisions(contentType: string, entityIds: st
     WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)}`, [canonType(contentType), entityIds]);
 }
 
-/** The subset of `entityIds` that has no canon revision or differs from its latest one. */
-export async function findChangedSinceBaseline(contentType: string, entityIds: string[]): Promise<string[]> {
+/**
+ * The subset of `entityIds` that has no canon revision or differs from its latest one. Ids in
+ * `createdIds` count whenever they have a row: it can match a revision from before they were removed.
+ */
+export async function findChangedSinceBaseline(contentType: string, entityIds: string[], createdIds: string[] = []): Promise<string[]> {
   const table = SNAPSHOT_TABLE_BY_TYPE[contentType];
   if (!table) return [];
   const result = await queryOLTP<{ id: string }>(`SELECT t.id FROM ${table} t
     LEFT JOIN LATERAL (SELECT content_snapshot FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
-    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)}`, [canonType(contentType), entityIds]);
+    WHERE t.id = ANY($2::uuid[]) AND (t.id = ANY($3::uuid[]) OR r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)})`,
+  [canonType(contentType), entityIds, createdIds]);
   return result.rows.map((row) => row.id);
 }
 
 /**
  * Record canon changes produced by a successful `migrateContent`. Creates a
  * `patches` row (status `applied`) plus one `planning.canon_revisions` row per
- * affected entity. Best-effort: a snapshot-ability failure for one entity
- * must not fail the whole migration.
+ * affected entity. An entity without a readable snapshot is left out, except when closing an
+ * open patch (`patchId`): that throws and leaves it open, or a rollback would miss the entity.
  */
 export async function recordMigrationCanon(input: MigrationPatchInput): Promise<string> {
-  const patchId = uuidv4();
+  const patchId = input.patchId ?? uuidv4();
   const ops: PatchOp[] = [];
 
   await withOLTPTransaction(async (client) => {
@@ -401,7 +416,9 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
     await exec(
       `INSERT INTO planning.patches
          (id, plan_id, title, description, patch_json, status, applied_by, applied_at, created_by)
-       VALUES ($1, $2, $3, $4, $5::jsonb, 'applied', $6, NOW(), $7)`,
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'applied', $6, NOW(), $7)
+       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description,
+         status = EXCLUDED.status, applied_by = EXCLUDED.applied_by, applied_at = EXCLUDED.applied_at`,
       [
         patchId,
         input.planId || null,
@@ -427,12 +444,15 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
       const entityIds = m.contentId.split(',').map((s) => s.trim()).filter(Boolean);
       for (const entityId of entityIds) {
         const after = await readSnapshot(m.contentType, entityId, exec);
-        if (!after) continue;
+        if (!after) {
+          if (input.patchId) throw new Error(`No snapshot of ${entityType} ${entityId}`);
+          continue;
+        }
 
         const op: PatchOp = {
           entityType,
           entityId,
-          op: m.action === 'created' || m.createdIds?.includes(entityId) ? 'create' : 'update',
+          op: m.action === 'created' ? 'create' : 'update',
           after: after.snapshot,
         };
         ops.push(op);

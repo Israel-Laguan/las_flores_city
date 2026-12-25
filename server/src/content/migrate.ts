@@ -29,10 +29,16 @@ export interface AppliedMigration {
   filePath: string;
   contentType: ContentType;
   contentId: string;
-  /** 'created' only when every entity in the file was new; see `createdIds` for mixed files. */
+  /** 'created' only when every entity in the file was new. */
   action: 'created' | 'updated' | 'skipped';
-  /** The ids in `contentId` that had no row before this migration. */
-  createdIds?: string[];
+}
+
+/** A file the run is about to migrate. */
+export interface PendingContent {
+  contentType: ContentType;
+  data: Record<string, unknown>;
+  /** The ids of its entities that already have a row. */
+  existingIds: string[];
 }
 
 export interface MigrateContentOptions {
@@ -43,10 +49,12 @@ export interface MigrateContentOptions {
    * exercise doesn't pay for all canon trees.
    */
   dialogueTreeIds?: readonly string[];
+  /** Called with the files that are not up to date, before the first write. If it throws, nothing is migrated. */
+  openCanon?: (pending: PendingContent[]) => Promise<void>;
   /**
-   * Set to make the run revertible: each existing row is stored as a canon revision before it is
-   * overwritten, and this is called with the result before the content lock is released, so another
-   * migration cannot change the rows before they are recorded. It must not throw.
+   * Called with the result before the content lock is released, so another migration cannot change
+   * the rows before they are recorded. Not called if the run stopped before `openCanon` was done.
+   * It must not throw.
    */
   recordCanon?: (result: MigrationResult) => Promise<void>;
 }
@@ -232,6 +240,23 @@ async function discoverContentFiles(contentDir: string, files?: string[]): Promi
   return getProcessingOrder(allFiles);
 }
 
+async function findPendingContent(files: string[], contentDir: string): Promise<PendingContent[]> {
+  const pending: PendingContent[] = [];
+  for (const file of files) {
+    const contentType = getContentTypeFromPath(file);
+    if (!contentType) continue;
+    let data: Record<string, unknown>;
+    try {
+      data = yaml.load(await fs.readFile(file, 'utf-8')) as Record<string, unknown>;
+    } catch {
+      continue; // it cannot be migrated either: the run reports it
+    }
+    if (!data || await shouldSkipMigration(file, contentDir, await calculateChecksum(file))) continue;
+    pending.push({ contentType, data, existingIds: await findExistingContent(contentType, data) });
+  }
+  return pending;
+}
+
 async function invalidateCaches(): Promise<void> {
   const patterns = ['dialogue:*', 'map:*', 'story_beats:*'];
   for (const pattern of patterns) {
@@ -268,6 +293,7 @@ export async function migrateContent(
     return result;
   }
 
+  let canonOpen = false;
   try {
     console.log('🔍 Validating content...');
     // Use schema-only validation to skip DB/Redis cross-reference checks.
@@ -292,10 +318,12 @@ export async function migrateContent(
     const allFiles = await discoverContentFiles(contentDir, files);
     console.log(`📁 Found ${allFiles.length} content files`);
 
+    if (options?.openCanon) await options.openCanon(await findPendingContent(allFiles, contentDir));
+    canonOpen = true;
+
     console.log('🔓 Temporarily dropping dialogue_trees FK constraints...');
     await dropDialogueTreeFKConstraints();
 
-    const tracker = options?.recordCanon ? { recorded: new Set<string>(), applied: result.appliedMigrations } : undefined;
     try {
       for (const file of allFiles) {
         if (!getContentTypeFromPath(file)) continue;
@@ -310,7 +338,7 @@ export async function migrateContent(
           }
 
           console.log(`📦 Processing: ${path.relative(contentDir, file)}`);
-          const migration = await processContentFile(file, tracker);
+          const migration = await processContentFile(file);
           // Before the log write: the rows are already changed even if that fails.
           result.appliedMigrations.push(migration);
 
@@ -366,7 +394,7 @@ export async function migrateContent(
     return result;
   } finally {
     try {
-      await options?.recordCanon?.(result);
+      if (canonOpen) await options?.recordCanon?.(result);
     } finally {
       await releaseMigrationLock(lockClient);
     }

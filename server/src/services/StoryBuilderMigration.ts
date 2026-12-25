@@ -9,37 +9,13 @@
 
 import { ContentPlanSchema, type VerificationReport } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
-import { migrateContent, type MigrationResult as ContentMigrationResult } from '../content/migrate.js';
+import { migrateContent } from '../content/migrate.js';
 import { resolveContentDir } from './StoryBuilderLore.js';
 import { verifyPlanCrossReferences } from './PlanVerificationService.js';
-import { recordMigrationCanon } from './RevisionService.js';
+import { closeMigrationPatch, openMigrationPatch } from './MigrationPatchService.js';
 import { conflictDetector } from './ConflictDetector.js';
 import { PlanNotFoundError, PlanStatusError } from './errors.js';
 import type { MigrationResult } from './StoryBuilderOrchestrator.js';
-
-/**
- * M24: record the canon changes of a migration as a patch + per-entity canon revisions, so
- * rollback is a lookup, not inverse reasoning. A failed migration is recorded too: earlier files
- * may already be committed. Best-effort: it must neither fail the migration nor mask its error.
- */
-async function recordPlanCanon(planId: string, result: ContentMigrationResult, userId?: string): Promise<void> {
-  try {
-    const applied = (result.appliedMigrations ?? [])
-      .filter((m) => m.action !== 'skipped')
-      .map(({ contentType, contentId, action, createdIds }) => ({ contentType, contentId, action, createdIds }));
-    if (!result.success && applied.length === 0) return;
-    await recordMigrationCanon({
-      planId,
-      title: `Migrate plan ${planId}${result.success ? '' : ' (partial)'}`,
-      description: `Snapshot canon produced by content migration for plan ${planId}`
-        + (result.success ? '' : ` (partial — migration failed, ${result.filesProcessed} file(s) succeeded)`),
-      userId,
-      appliedMigrations: applied,
-    });
-  } catch (verr: any) {
-    console.warn(`[revision] Could not record migration canon for plan ${planId}:`, verr?.message);
-  }
-}
 
 /**
  * Migrate a staged/approved plan to the database. Takes ownership of the
@@ -78,7 +54,8 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
     const contentDir = resolveContentDir();
 
     const migrationResult = await migrateContent(contentDir, files, {
-      recordCanon: (result) => recordPlanCanon(planId, result, userId),
+      openCanon: (pending) => openMigrationPatch(planId, pending, userId),
+      recordCanon: (result) => closeMigrationPatch(planId, result, userId),
     });
 
     // Propagate migration failure: do not flip to 'migrated' on partial failure.

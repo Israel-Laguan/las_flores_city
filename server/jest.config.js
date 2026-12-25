@@ -91,15 +91,25 @@ const SCHEMA_SUITES = [
   'dialogue-resolver.test.ts',
   'dialogue-speakers.test.ts',
   'districts-weather.test.ts',
+  'flag-registry-retire-migration.test.ts',
   'in-flight-protection.test.ts',
   'job-runs.resume.test.ts',
   'leaderboard.simulation.test.ts',
+  // Snapshot counts depend on every ACTIVE mystery in the DB, so it must not see other suites' rows.
+  'm30.snapshots.test.ts',
   'migration.drift.test.ts',
   'move.test.ts',
   'mvw.integration.test.ts',
   'paypal-webhook.test.ts',
   'plan-cli-lifecycle.integration.test.ts',
+  // Also stores pools without lines, which break any suite that lists all pools meanwhile.
+  'planning-personality-pools.test.ts',
   'planning-scene-defs.test.ts',
+  // Re-run their migration, which deadlocks with suites that write the same tables.
+  'publish-artifact-types.test.ts',
+  'publish-artifacts-permissions.test.ts',
+  'publish-revisions-permissions.test.ts',
+  'runtime-player-state-permissions.test.ts',
   // Compiles every active scene in the DB, so it must not see other suites' rows.
   'publish-runtime.test.ts',
   'revision-rollback.test.ts',

@@ -26,7 +26,8 @@ jest.mock('../../src/services/SnapshotService.js', () => ({
 }));
 
 import { migrateContent } from '../../src/content/migrate.js';
-import { listRevisions, recordMigrationCanon, rollbackPatch } from '../../src/services/RevisionService.js';
+import { closeMigrationPatch, openMigrationPatch } from '../../src/services/MigrationPatchService.js';
+import { listRevisions, recordMigrationCanon, rejectPatch, rollbackPatch } from '../../src/services/RevisionService.js';
 import { migrateStagedPlan } from '../../src/services/StoryBuilderMigration.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
 import { stagePlan } from '../../src/services/StoryBuilderPlanOps.js';
@@ -229,6 +230,91 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(result.skipped).toEqual([]);
   });
 
+  test.each(['before its first write', 'after its last write'])('can be rolled back when the server died %s', async (moment) => {
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'old')] });
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'new'), tile(1, 'new')] });
+    await seedPlan(mixedPlan, 'staged');
+    expect(await stagePlan(mixedPlan, PLAN_ID)).toMatchObject({ success: true });
+
+    const died = migrateContent(contentDir, undefined, {
+      openCanon: async (pending) => {
+        await openMigrationPatch(PLAN_ID, pending);
+        if (moment === 'before its first write') throw new Error('server died');
+      },
+      recordCanon: async () => { throw new Error('server died'); },
+    });
+    if (moment === 'before its first write') {
+      expect(await died).toMatchObject({ success: false, filesProcessed: 0, errors: ['Migration failed: server died'] });
+    } else {
+      await expect(died).rejects.toThrow('server died');
+    }
+    // On restart, the boot migration runs before the plan's job resumes.
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    expect([await title(), await tiles()]).toEqual(['New title', [{ x: 0, terrain_type: 'new' }, { x: 1, terrain_type: 'new' }]]);
+
+    const open = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    await expect(rejectPatch(open.id, 'no')).rejects.toThrow(/interrupted/);
+
+    const resumed = await migrateStagedPlan(PLAN_ID);
+    expect(resumed).toMatchObject({ success: true, migrationResult: { filesProcessed: 0 } });
+    const patches = (await queryOLTP<any>('SELECT id, status FROM planning.patches WHERE plan_id = $1', [PLAN_ID])).rows;
+    expect(patches).toEqual([{ id: open.id, status: 'applied' }]);
+
+    expect((await rollbackPatch(patches[0].id)).skipped).toEqual([]);
+    expect(await title()).toBe('Old title');
+    expect(await linkedDialogues()).toEqual([]);
+    expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+    expect(await tiles()).toEqual([{ x: 0, terrain_type: 'old' }]);
+  });
+
+  test('a run that stops at validation keeps the patch of an interrupted one', async () => {
+    await seedPlan(plan([updateCharacter]), 'staged');
+    await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: CHAR_ID }, existingIds: [CHAR_ID] }]);
+    await writeYaml(strayFile, { id: 'not-a-uuid' });
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: false });
+    expect(await one('SELECT status FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toEqual({ status: 'proposed' });
+  });
+
+  test.each(['new', 'resumed'])('a %s migration that changes nothing leaves no patch', async (kind) => {
+    await seedPlan(plan([]), 'staged');
+    if (kind === 'resumed') {
+      await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: CHAR_ID }, existingIds: [CHAR_ID] }]);
+      expect(await one('SELECT status FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toEqual({ status: 'proposed' });
+    }
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    expect(await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toBeUndefined();
+  });
+
+  test('a patch stays open when one of its entities cannot be recorded', async () => {
+    await seedPlan(plan([]), 'staged');
+    await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: NEW_ID }, existingIds: [] }]);
+    const { id: patchId } = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    await expect(recordMigrationCanon({
+      patchId, planId: PLAN_ID, title: 'fixture', appliedMigrations: [{ contentType: 'character', contentId: NEW_ID, action: 'created' }],
+    })).rejects.toThrow(/No snapshot/);
+    expect(await one('SELECT status FROM planning.patches WHERE id = $1', patchId)).toEqual({ status: 'proposed' });
+  });
+
+  test('an entity created again exactly as before a rollback can be rolled back again', async () => {
+    await seedPlan(plan([]), 'staged');
+    for (let run = 0; run < 2; run++) {
+      await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: NEW_ID }, existingIds: [] }]);
+      const { id: patchId } = await one(`SELECT id FROM planning.patches WHERE plan_id = $1 AND status = 'proposed'`, PLAN_ID);
+      await queryOLTP(
+        `INSERT INTO characters (id, name, description, created_at, updated_at) VALUES ($1, 'Upd New', 'Same.', '2026-01-01', '2026-01-01')`,
+        [NEW_ID],
+      );
+      await closeMigrationPatch(PLAN_ID, { success: true, filesProcessed: 1, filesSkipped: 0, filesFailed: 0, errors: [], appliedMigrations: [] });
+      await rollbackPatch(patchId);
+      expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+    }
+  });
+
   test('two files of one run touching the same tile still count as one create', async () => {
     await queryOLTP(
       `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
@@ -354,7 +440,7 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(await description()).toBe('From the location file.');
     for (const type of ['scene', 'location']) {
       expect((await listRevisions(type, SCENE_ID)).map((r) => [r.entityType, r.revisionNumber]))
-        .toEqual([['location', 5], ['scene', 1], ['scene', 2], ['scene', 3]]);
+        .toEqual([['location', 5], ['scene', 1], ['scene', 2]]);
     }
 
     const result = await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
