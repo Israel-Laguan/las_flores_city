@@ -9,7 +9,7 @@ interface CritiqueApiResult {
   loading: boolean;
   error: string | null;
   analyzeLoading: boolean;
-  runCritique: (scope?: 'entity' | 'cross_entity', plan?: unknown) => Promise<unknown>;
+  runCritique: (scope?: 'entity' | 'cross_entity', saveEdits?: () => Promise<void>) => Promise<void>;
   fetchAnnotations: () => Promise<void>;
   dismiss: (id: string) => Promise<void>;
 }
@@ -18,7 +18,7 @@ interface CritiqueApiResult {
  * M26 — AI critique state + actions for a content plan.
  *
  * `runCritique` POSTs the analyze endpoint (LLM writes :Conflict/:Suggestion
- * annotations), sending the current plan_json so unsaved edits are critiqued,
+ * annotations), first calling `saveEdits` so unsaved edits are critiqued,
  * then reloads the *full* stored annotation set from the DB (GET annotations) —
  * never the partial list the analyze endpoint returns. `dismiss` issues the live
  * override (false-positive). Reads always come from the DB via GET annotations.
@@ -73,7 +73,7 @@ export function useCritique(planId: string | null): CritiqueApiResult {
     }
   }, [planId]);
 
-  const runCritique = useCallback(async (scope: 'entity' | 'cross_entity' = 'entity', plan?: unknown) => {
+  const runCritique = useCallback(async (scope: 'entity' | 'cross_entity' = 'entity', saveEdits?: () => Promise<void>) => {
     if (!planId) return;
     const seq = ++seqRef.current;
     abortRef.current?.abort();
@@ -83,16 +83,14 @@ export function useCritique(planId: string | null): CritiqueApiResult {
     setError(null);
     try {
       // Reuse the single graph-ownership helper; fail closed on lookup error
-      // so we never send forbidden plan_json for a graph-authored plan.
+      // so we never save forbidden plan_json for a graph-authored plan.
       const { isGraphAuthoredPlan } = await import('./useStoryBuilderApi');
       const hasDeltas = await isGraphAuthoredPlan(planId, controller.signal);
-      const body: Record<string, unknown> = { scope };
-      if (!hasDeltas) {
-        body.plan_json = plan ?? null;
-      }
+      if (!hasDeltas) await saveEdits?.();
+      if (seq !== seqRef.current) return;
       const res = await adminFetch<{ success: boolean; data?: { annotations: CritiqueAnnotation[] }; error?: string }>(
         `/admin/story-builder/plans/${planId}/analyze`,
-        { method: 'POST', body: JSON.stringify(body), signal: controller.signal },
+        { method: 'POST', body: JSON.stringify({ scope }), signal: controller.signal },
       );
       if (seq !== seqRef.current) return;
       if (res.success) {

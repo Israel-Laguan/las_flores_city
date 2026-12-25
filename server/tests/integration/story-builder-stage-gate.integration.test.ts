@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
 import * as yaml from 'js-yaml';
-import { queryOLTP } from '@las-flores/infra';
+import { oltpPool, queryOLTP } from '@las-flores/infra';
 
 jest.mock('../../src/middleware/adminAuth.js', () => ({
   authAndAdminMiddleware: (_req: any, _res: any, next: any) => next(),
@@ -20,6 +20,7 @@ jest.mock('../../src/middleware/adminAuth.js', () => ({
 jest.mock('../../src/services/AdminEventEmitter.js', () => ({ emitAdminEvent: jest.fn() }));
 
 import { adminStoryBuilderRouter } from '../../src/routes/admin-story-builder.js';
+import { aiCritiqueService } from '../../src/services/AICritiqueService.js';
 import * as LocalDraftService from '../../src/services/LocalDraftService.js';
 import { withPlanStagingLock } from '../../src/services/PlanStagingLock.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
@@ -158,7 +159,7 @@ describe('interrupted staging', () => {
     const codes = (await Promise.all([post('retry'), post('retry')])).map((r) => r.status).sort();
     // The loser hits either the lock (409) or the already-staged status (400).
     expect(codes[0]).toBe(200);
-    expect(codes[1]).toBeGreaterThanOrEqual(400);
+    expect([400, 409]).toContain(codes[1]);
     expect(await status()).toBe('staged');
   });
 
@@ -169,6 +170,47 @@ describe('interrupted staging', () => {
     });
     expect((await post('stage')).status).toBe(409);
     expect(await status()).toBe('failed');
+  });
+
+  test('a run that lost its database connection still keeps others out until it ends', async () => {
+    await seed('staging');
+    await withPlanStagingLock(PLAN_ID, { wait: false }, async (client) => {
+      const { rows } = await client.query('SELECT pg_backend_pid() AS pid');
+      const lost = new Promise((resolve) => client.once('error', resolve));
+      await queryOLTP('SELECT pg_terminate_backend($1)', [rows[0].pid]);
+      await lost;
+      // Same plan, other spelling of the id.
+      const retry = await request(app).post(`/admin/story-builder/plans/${PLAN_ID.toUpperCase()}/retry`);
+      expect(retry.status).toBe(409);
+      expect(await status()).toBe('staging');
+    });
+    expect((await post('retry')).status).toBe(200);
+  });
+
+  test('another process holding the advisory lock blocks a retry', async () => {
+    await seed('staging');
+    const other = await oltpPool.connect();
+    const key = `hashtextextended('plan-staging:' || $1::uuid, 0)`;
+    try {
+      await other.query(`SELECT pg_advisory_lock(${key})`, [PLAN_ID]);
+      expect((await post('retry')).status).toBe(409);
+    } finally {
+      await other.query(`SELECT pg_advisory_unlock(${key})`, [PLAN_ID]);
+      other.release();
+    }
+    expect((await post('retry')).status).toBe(200);
+  });
+
+  test('runs waiting for the same plan take no database connections', async () => {
+    await seed('verified');
+    let runs: Promise<void>[] = [];
+    await withPlanStagingLock(PLAN_ID, { wait: false }, async () => {
+      // More than the test pool holds (OLTP_POOL_MAX=5).
+      runs = Array.from({ length: 8 }, () => runSolidify(PLAN_ID));
+      await new Promise((r) => setTimeout(r, 100));
+      expect(await status()).toBe('verified');
+    });
+    await Promise.all(runs);
   });
 
   test('a solidify run waits for the lock before reading the plan', async () => {
@@ -205,5 +247,25 @@ describe('PUT /plans/:id against real rows', () => {
     expect((await approve()).status).toBe(200);
     expect((await approve()).status).toBe(409);
     expect(await status()).toBe('approved');
+  });
+
+  test('a save returns the revision for the next one', async () => {
+    await seed('proposed');
+    const { revision } = (await request(app).get(url)).body.data;
+    const save = (rev: string) => request(app).put(url).send({ plan: { ...PLAN, description: 'Edited' }, revision: rev });
+    const first = await save(revision);
+    expect((await save(first.body.data.revision)).status).toBe(200);
+    expect((await save(revision)).status).toBe(409);
+  });
+
+  test('content sent to /analyze needs a new approval too', async () => {
+    jest.spyOn(aiCritiqueService, 'runCritique').mockResolvedValue({ annotations: [], cached: false } as any);
+    await seed('approved');
+    const analyze = (body: object) => request(app).post(`${url}/analyze`).send(body);
+    expect((await analyze({ plan_json: PLAN })).status).toBe(200);
+    expect(await status()).toBe('approved');
+    expect((await analyze({ plan_json: { ...PLAN, description: 'Edited' }, revision: 'stale' })).status).toBe(409);
+    expect((await analyze({ plan_json: { ...PLAN, description: 'Edited' } })).status).toBe(200);
+    expect(await status()).toBe('proposed');
   });
 });

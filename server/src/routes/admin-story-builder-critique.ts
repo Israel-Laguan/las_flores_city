@@ -1,7 +1,7 @@
 import express from 'express';
 import type { AuthRequest } from '../middleware/auth.js';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
-import { ContentPlanService } from '../services/ContentPlanService.js';
+import { loadStoredPlan, savePlan } from '../services/PlanSaveService.js';
 import { emitAdminEvent } from '../services/AdminEventEmitter.js';
 import { aiCritiqueService } from '../services/AICritiqueService.js';
 import { getDeltasForPlan } from '../services/GraphDeltaService.js';
@@ -9,7 +9,7 @@ import { getDeltasForPlan } from '../services/GraphDeltaService.js';
 export const adminStoryBuilderCritiqueRouter = express.Router();
 
 // POST /admin/story-builder/plans/:id/analyze — Run AI semantic critique (M26)
-// Body: { scope?: 'entity' | 'cross_entity'; force?: boolean; plan_json?: ContentPlan }
+// Body: { scope?: 'entity' | 'cross_entity'; force?: boolean; plan_json?: ContentPlan; revision?: string }
 adminStoryBuilderCritiqueRouter.post('/plans/:id/analyze', async (req: AuthRequest, res) => {
   try {
     const { id } = req.params as Record<string, string>;
@@ -25,6 +25,7 @@ adminStoryBuilderCritiqueRouter.post('/plans/:id/analyze', async (req: AuthReque
     // directly from the request, so it must be schema-validated first — an
     // arbitrary JSON payload must never corrupt the persisted plan.
     let validatedPlan: ContentPlan | undefined;
+    let revision: string | undefined;
     if (req.body?.plan_json) {
       const parsed = ContentPlanSchema.safeParse(req.body.plan_json);
       if (!parsed.success) {
@@ -50,9 +51,20 @@ adminStoryBuilderCritiqueRouter.post('/plans/:id/analyze', async (req: AuthReque
         });
         return;
       }
-      // A persistence failure must propagate (not be swallowed) so the route
-      // fails instead of analyzing the stale last-persisted snapshot.
-      await ContentPlanService.updatePlanJson(id, validatedPlan);
+      const stored = await loadStoredPlan(id);
+      if (!stored) {
+        res.status(404).json({ success: false, error: `Plan not found: ${id}`, timestamp: new Date().toISOString() });
+        return;
+      }
+      // A failed save must fail the route instead of analyzing the stale
+      // last-persisted snapshot.
+      const saved = await savePlan(id, stored, validatedPlan, { revision: req.body.revision });
+      if (saved.error) {
+        res.status(saved.error.status).json({ success: false, error: saved.error.message, timestamp: new Date().toISOString() });
+        return;
+      }
+      validatedPlan = saved.plan;
+      revision = saved.revision;
     }
 
     const result = await aiCritiqueService.runCritique(id, scope, { forceReanalyze: force, planJson: validatedPlan });
@@ -61,7 +73,7 @@ adminStoryBuilderCritiqueRouter.post('/plans/:id/analyze', async (req: AuthReque
 
     res.json({
       success: true,
-      data: result,
+      data: { ...result, revision },
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

@@ -224,14 +224,15 @@ export async function approvePlan(planId: string, plan: ContentPlan, revision?: 
  * Persist author edits to a plan. The server keeps its status, except that
  * changed content sends a reviewed plan back to `proposed`. Used to flush
  * ReviewStep edits to the DB before shipping so it runs against the edited plan,
- * not a stale copy.
+ * not a stale copy. Pass the `revision` the edits started from: the server answers
+ * 409 if the plan has changed since, and returns the new revision.
  */
-export async function updatePlan(planId: string, plan: ContentPlan, status?: string) {
-  return adminFetch<{ success: boolean; data?: { planId: string; plan: ContentPlan; status: string }; error?: string }>(
+export async function updatePlan(planId: string, plan: ContentPlan, revision?: string) {
+  return adminFetch<{ success: boolean; data?: { planId: string; plan: ContentPlan; status: string; revision?: string }; error?: string }>(
     `/admin/story-builder/plans/${planId}`,
     {
       method: 'PUT',
-      body: JSON.stringify({ plan, status }),
+      body: JSON.stringify({ plan, revision }),
     },
   );
 }

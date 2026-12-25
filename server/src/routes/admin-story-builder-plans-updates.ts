@@ -1,29 +1,12 @@
-import { isDeepStrictEqual } from 'node:util';
 import express from 'express';
 import type { AuthRequest } from '../middleware/auth.js';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
-import { queryOLTP } from '@las-flores/infra';
+import { loadStoredPlan, savePlan } from '../services/PlanSaveService.js';
 import { isNeo4jEnabled } from '../services/Neo4jClient.js';
 import { getDeltasForPlan } from '../services/GraphDeltaService.js';
 import { GraphIntakeService, GraphIntakeValidationError } from '../services/GraphIntakeService.js';
 
 export const adminStoryBuilderPlansUpdatesRouter = express.Router();
-
-// Statuses a client may request through PUT, by current DB status (M54). Every
-// other status is owned by its route: reject, stage, retry, migrate, solidify.
-const CLIENT_TRANSITIONS: Record<string, readonly string[]> = {
-  draft: ['draft', 'proposed'],
-  proposed: ['proposed', 'approved'],
-  approved: ['approved'],
-};
-const IN_PROGRESS_STATUSES = ['pending', 'staging', 'migrating', 'verifying'];
-const UNREVIEWED_STATUSES = ['draft', 'proposed', 'rejected'];
-
-/** Whether two plan snapshots differ in anything but the denormalized status. */
-function planContentChanged(stored: unknown, next: ContentPlan): boolean {
-  const parsed = ContentPlanSchema.safeParse(stored);
-  return !parsed.success || !isDeepStrictEqual({ ...parsed.data, status: null }, { ...next, status: null });
-}
 
 // PUT /admin/story-builder/plans/:id — Update plan
 adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, res) => {
@@ -36,30 +19,20 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       return;
     }
 
-    // Fetch the current plan status + revision early — needed for both rejection
-    // handling and for optimistic concurrency on the plan snapshot. A missing
-    // plan returns 404. The `updated_at` value is used as an optimistic
-    // revision token so two concurrent saves that observed the same status
-    // cannot silently clobber each other's `plan_json`.
-    const currentPlanRow = await queryOLTP<{ status: string; plan_json: unknown; updated_at: string }>(
-      'SELECT status, plan_json, updated_at::text AS updated_at FROM planning.plans WHERE id = $1',
-      [id],
-    );
-
-    if (currentPlanRow.rows.length === 0) {
+    // Read the current plan early: rejection needs its status, and the save is
+    // guarded by its status and revision.
+    const stored = await loadStoredPlan(id);
+    if (!stored) {
       res.status(404).json({ success: false, error: 'Plan not found', timestamp: new Date().toISOString() });
       return;
     }
-
-    const currentStatus = currentPlanRow.rows[0].status;
-    const observedUpdatedAt = currentPlanRow.rows[0].updated_at;
 
     // Rejection must go through the lifecycle action so graph deltas and intake
     // annotations are cleaned up and a rejection audit event is emitted. This
     // is handled BEFORE the graph-authoring edit guard so that graph-authored
     // plans can also be rejected through this route — otherwise they would
     // receive a 400 from the guard below before rejection is processed.
-    if (status === 'rejected' && currentStatus !== 'rejected') {
+    if (status === 'rejected' && stored.status !== 'rejected') {
       const graphIntakeService = new GraphIntakeService();
       try {
         await graphIntakeService.rejectPlan(id);
@@ -82,24 +55,6 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
         data: { planId: id, status: 'rejected' },
         timestamp: new Date().toISOString(),
       });
-    }
-
-    // The caller's snapshot must be the current one: without this, approving a
-    // page that is out of date would overwrite a newer edit and approve the old one.
-    if (revision != null && revision !== observedUpdatedAt) {
-      res.status(409).json({ success: false, error: 'Plan changed since it was loaded — please re-fetch and retry', timestamp: new Date().toISOString() });
-      return;
-    }
-
-    // A run is reading this content; an interrupted one would later stage the edit unreviewed.
-    if (IN_PROGRESS_STATUSES.includes(currentStatus)) {
-      res.status(409).json({ success: false, error: `Plan cannot be edited while it is '${currentStatus}'`, timestamp: new Date().toISOString() });
-      return;
-    }
-
-    if (status != null && !CLIENT_TRANSITIONS[currentStatus]?.includes(status)) {
-      res.status(409).json({ success: false, error: `Invalid status transition: '${currentStatus}' → '${status}'`, timestamp: new Date().toISOString() });
-      return;
     }
 
     // Graph-authored plans must be edited through the canvas. Legacy plans may
@@ -127,45 +82,15 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       return;
     }
 
-    // Changed content needs a new approval before it can be staged or retried.
-    let finalStatus: string = status ?? currentStatus;
-    if (!UNREVIEWED_STATUSES.includes(currentStatus) && planContentChanged(currentPlanRow.rows[0].plan_json, validatedPlan)) {
-      finalStatus = 'proposed';
-    }
-    validatedPlan.status = finalStatus as ContentPlan['status'];
-
-    // Conditional UPDATE: the `status <> 'rejected'` guard ensures a concurrent
-    // rejection cannot be overwritten by a stale proposed/draft status from this
-    // request, the `status = $5` guard ensures the row still matches the
-    // status observed at read time, and the `updated_at = $6` optimistic
-    // revision guard ensures a concurrent save that already committed a newer
-    // `plan_json` is not silently clobbered. A running solidify job passes through
-    // `staged` and `migrated`, so it blocks edits too. If any guard fails, this UPDATE
-    // is a no-op and returns 0 rows, surfacing a 409 so the caller can
-    // re-fetch.
-    const result = await queryOLTP(
-      `UPDATE planning.plans
-       SET plan_json = $1, description = $2, status = $3, updated_at = NOW()
-       WHERE id = $4
-         AND status = $5
-         AND status <> 'rejected'
-         AND updated_at::text = $6
-         AND NOT EXISTS (
-           SELECT 1 FROM planning.job_runs
-            WHERE plan_id = $4 AND job_type = 'solidify' AND status = 'running'
-         )
-       RETURNING id`,
-      [validatedPlan, validatedPlan.description, finalStatus, id, currentStatus, observedUpdatedAt]
-    );
-
-    if (result.rows.length === 0) {
-      res.status(409).json({ success: false, error: 'Plan state changed concurrently — please re-fetch and retry', timestamp: new Date().toISOString() });
+    const saved = await savePlan(id, stored, validatedPlan, { status, revision });
+    if (saved.error) {
+      res.status(saved.error.status).json({ success: false, error: saved.error.message, timestamp: new Date().toISOString() });
       return;
     }
 
     res.json({
       success: true,
-      data: { planId: id, plan: validatedPlan, status: finalStatus },
+      data: { planId: id, plan: saved.plan, status: saved.status, revision: saved.revision },
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

@@ -615,8 +615,10 @@ passes. Each transition has one owner. Paths are relative to `/admin/story-build
 `PUT` answers `409` for any other status change, for any edit while the plan is `pending`, `staging`,
 `migrating` or `verifying`, and while a solidify job is running. Leaving out `status` keeps it. Changing the
 content of a plan that is past review (`approved`, `staged`, `migrated`, `verified` or `failed`) sends it back
-to `proposed`, whatever `status` says: new content needs a new approval. Send the `revision` from
-`GET /plans/:id` to get a `409` instead of overwriting a newer edit; the Approve button does.
+to `proposed`: new content needs a new approval. Leave out `status` for these edits: except for `approved` on an
+`approved` plan, sending one gets a `409`. Send the `revision` from `GET /plans/:id` (or the last `PUT`) to get a
+`409` instead of overwriting a newer edit; the admin pages do. `POST /plans/:id/analyze` follows the same rules
+when it is sent a `plan_json`.
 
 On the manual path `POST /plans/:id/verify` stores its report but leaves the status at `migrated`; only the
 solidify job sets `verified`.

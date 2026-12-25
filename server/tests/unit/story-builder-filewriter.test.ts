@@ -169,6 +169,11 @@ describe('provenance stamp (M54)', () => {
     const { nodes } = yaml.load(await fs.readFile(file, 'utf-8')) as any;
     expect(nodes.start).toEqual({ ...data.nodes.start, text: 'Hello again' });
     expect(nodes.extra).toEqual(data.nodes.extra);
+
+    // Cleared text gives the template's placeholder, as on a first write.
+    await stage(item(''));
+    const cleared = yaml.load(await fs.readFile(file, 'utf-8')) as any;
+    expect(cleared.nodes.start.text).toBe('TODO: Add dialogue text');
   });
 
   it('recognizes its own district file, which has no id', async () => {

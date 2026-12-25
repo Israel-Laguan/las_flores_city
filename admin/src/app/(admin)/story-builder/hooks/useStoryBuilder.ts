@@ -19,6 +19,7 @@ function buildHandlers(
     handleGeneratePlan: apiCallbacks.handleGeneratePlan,
     handleGenerateFullPlan: apiCallbacks.handleGenerateFullPlan,
     handleApproveAndSolidify: () => { if (planId) apiCallbacks.handleApproveAndSolidify(planId); },
+    saveEdits: async () => { if (planId) await apiCallbacks.saveEdits(planId); },
     handleRegenerateLore: (itemId: string) => { if (planId) apiCallbacks.handleRegenerateLore(planId, itemId); },
     handleGenerateDrafts: async (count?: number) => { if (planId) await apiCallbacks.handleGenerateDrafts(planId, count); },
     handleChooseDraft: async (itemId: string, promptType: string, filename: string) => {
@@ -44,6 +45,8 @@ export function useStoryBuilder(initialPlanId: string | null) {
   const [step, setStep] = useState<Step>(1);
   const [description, setDescription] = useState('');
   const [plan, setPlan] = useState<ContentPlan | null>(null);
+  // DB revision `plan` was loaded from, so a save can't overwrite someone else's.
+  const [revision, setRevision] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
@@ -53,10 +56,10 @@ export function useStoryBuilder(initialPlanId: string | null) {
   const [fileConflicts, setFileConflicts] = useState<string[]>([]);
 
   const apiCallbacks = useStoryPlanApi({
-    setLoading, setError, setPlan, setStep, setPlanId,
+    setLoading, setError, setPlan, setRevision, setStep, setPlanId,
     setSolidifyResult, setGenStatus,
     setConflicts, setFileConflicts,
-    description, plan,
+    description, plan, revision,
   });
 
   useEffect(() => {
@@ -66,6 +69,7 @@ export function useStoryBuilder(initialPlanId: string | null) {
       loadPlanFromDb(initialPlanId).then(data => {
         if (data.success && data.data) {
           setPlan(data.data.plan_json);
+          setRevision(data.data.revision);
           setDescription(data.data.description);
           setStep(2);
         } else {
