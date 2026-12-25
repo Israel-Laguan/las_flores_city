@@ -8,6 +8,13 @@ import { GraphIntakeService, GraphIntakeValidationError } from '../services/Grap
 
 export const adminStoryBuilderPlansUpdatesRouter = express.Router();
 
+// Forward steps a client may take through PUT, by current DB status (M54). Every
+// other status is owned by its route: reject, stage, retry, migrate, solidify.
+const CLIENT_TRANSITIONS: Record<string, readonly string[]> = {
+  draft: ['proposed'],
+  proposed: ['approved'],
+};
+
 // PUT /admin/story-builder/plans/:id — Update plan
 adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, res) => {
   try {
@@ -67,6 +74,16 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       });
     }
 
+    // Omitting `status` saves the plan without moving it, except that edited content
+    // needs a new approval before /stage (approved) or /retry (failed) may write it.
+    const needsReview = (currentStatus === 'approved' && status === undefined)
+      || (currentStatus === 'failed' && (status ?? 'failed') === 'failed');
+    const finalStatus = needsReview ? 'proposed' : status ?? currentStatus;
+    if (!needsReview && finalStatus !== currentStatus && !CLIENT_TRANSITIONS[currentStatus]?.includes(finalStatus)) {
+      res.status(409).json({ success: false, error: `Invalid status transition: '${currentStatus}' → '${finalStatus}'`, timestamp: new Date().toISOString() });
+      return;
+    }
+
     // Graph-authored plans must be edited through the canvas. Legacy plans may
     // still be edited directly when graph authoring is disabled.
     if (isNeo4jEnabled()) {
@@ -92,16 +109,6 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       return;
     }
 
-    // Transient pipeline statuses are server-owned — only stable user-editable
-    // statuses are accepted here. `rejected` is preserved for ordinary saves.
-    // If the plan is already in a transient pipeline status (pending/staging/
-    // migrating/verifying), preserve it rather than clobbering to draft — the
-    // pipeline owns these statuses and a plain save must not regress them.
-    const validStatuses = ['draft', 'proposed', 'approved', 'staged', 'migrated', 'verified', 'failed', 'rejected'];
-    const transientStatuses = ['pending', 'staging', 'migrating', 'verifying'];
-    const finalStatus = transientStatuses.includes(currentStatus)
-      ? currentStatus
-      : validStatuses.includes(status) ? status : (currentStatus === 'rejected' ? 'rejected' : 'draft');
     validatedPlan.status = finalStatus;
 
     // Conditional UPDATE: the `status <> 'rejected'` guard ensures a concurrent

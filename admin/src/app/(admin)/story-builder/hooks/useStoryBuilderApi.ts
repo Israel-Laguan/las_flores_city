@@ -220,8 +220,8 @@ export async function approvePlan(planId: string, plan: ContentPlan) {
 }
 
 /**
- * Persist author edits to an in-flight (draft/proposed) plan without changing
- * its lifecycle status. Used to flush ReviewStep edits to the DB before
+ * Persist author edits to a plan. The server keeps its status, except that an
+ * edited approved/failed plan returns to `proposed` for a new approval. Used to flush ReviewStep edits to the DB before
  * shipping so it runs against the edited plan, not a stale copy.
  */
 export async function updatePlan(planId: string, plan: ContentPlan, status?: string) {

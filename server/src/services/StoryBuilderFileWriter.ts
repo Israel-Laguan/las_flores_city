@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs/promises';
 import * as yaml from 'js-yaml';
 import type { ContentPlanItem, ContentLink, AssetNeed } from '@las-flores/shared';
@@ -17,12 +18,90 @@ export interface TopoSortResult {
   missingDeps: Array<{ itemId: string; itemName: string; missingDepId: string }>;
 }
 
+// ── Provenance (M54) ─────────────────────────────────────────────────────────
+// Every entity YAML the plan writers touch carries `plan_id` + `generated_at`,
+// so a file on disk can be traced to its plan before (or without) a migration.
+// `planId` is always the planning.plans row id: `plan_json.id` is client-editable.
+
+/**
+ * `generated_at` is kept when the same plan rewrites its own file: a fresh
+ * timestamp would change the checksum and defeat migrateContent's skip.
+ */
+function stampProvenance(
+  data: Record<string, any>,
+  planId: string,
+  prior: Record<string, any> = {},
+): Record<string, any> {
+  const generatedAt = prior.plan_id === planId && typeof prior.generated_at === 'string'
+    ? prior.generated_at
+    : new Date().toISOString();
+  return { ...data, plan_id: planId, generated_at: generatedAt };
+}
+
+/**
+ * True when the YAML at `fullPath` was last written by this plan for this item.
+ * The id must match too: re-exporting a graph plan mints new item ids, and links
+ * would then point at ids the existing files don't have.
+ */
+export async function isWrittenByPlan(fullPath: string, planId: string, itemId: string): Promise<boolean> {
+  if (!planId) return false; // an unstamped file must never match a missing id
+  try {
+    const parsed = yaml.load(await fs.readFile(fullPath, 'utf-8'));
+    return isObject(parsed) && parsed.plan_id === planId && parsed.id === itemId;
+  } catch {
+    // Missing, unreadable or malformed: not provably ours.
+    return false;
+  }
+}
+
+/**
+ * The authored fields the create template passes through unchanged. Re-staging
+ * merges only these: raw fields can hold keys and values the template drops or
+ * overrides (nulls, a location's `type`), which would fail validation.
+ */
+function templatedFields(fields: Record<string, any>, generated: Record<string, any>): Record<string, any> {
+  const kept: Record<string, any> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (DEEP_MERGE_KEYS.has(key) && isObject(value) && isObject(generated[key])) {
+      kept[key] = templatedFields(value, generated[key]);
+    } else if (isDeepStrictEqual(value, generated[key])) {
+      kept[key] = value;
+    }
+  }
+  return kept;
+}
+
+async function writeCreateItem(
+  item: ContentPlanItem,
+  fullPath: string,
+  filePath: string,
+  fileSnapshots: Map<string, string | null>,
+  planId: string,
+): Promise<void> {
+  const generated = yaml.load(generateYaml(item)) as Record<string, any>;
+  if (await isWrittenByPlan(fullPath, planId, item.id)) {
+    // Re-staging: merge like an update, so published asset URLs and hand edits
+    // made since the first write survive.
+    const fields = templatedFields(item.fields, generated);
+    await updateExistingFile({ ...item, fields }, fullPath, filePath, [], fileSnapshots, planId);
+    return;
+  }
+  const original = await fs.readFile(fullPath, 'utf-8').catch((error: any) => {
+    if (error?.code === 'ENOENT') return null;
+    throw error;
+  });
+  const data = stampProvenance(generated, planId);
+  fileSnapshots.set(fullPath, original);
+  await atomicWriteYaml(fullPath, yaml.dump(data, { lineWidth: -1, noRefs: true }));
+}
+
 export async function writePlanItems(
   items: ContentPlanItem[],
   contentDir: string,
   createdFiles: string[],
   updatedFiles: string[],
   fileSnapshots: Map<string, string | null>,
+  planId: string,
 ): Promise<Array<{ itemId: string; name: string; status: 'success' | 'failed'; error?: string; filePath?: string }>> {
   const itemResults: Array<{ itemId: string; name: string; status: 'success' | 'failed'; error?: string; filePath?: string }> = [];
   const failedIds = new Set<string>();
@@ -46,12 +125,10 @@ export async function writePlanItems(
       const fullPath = path.join(contentDir, filePath);
 
       if (item.action === 'create') {
-        const yamlStr = generateYaml(item);
-        await atomicWriteYaml(fullPath, yamlStr);
+        await writeCreateItem(item, fullPath, filePath, fileSnapshots, planId);
         createdFiles.push(filePath);
-        fileSnapshots.set(fullPath, null);
       } else if (item.action === 'update') {
-        await updateExistingFile(item, fullPath, filePath, updatedFiles, fileSnapshots);
+        await updateExistingFile(item, fullPath, filePath, updatedFiles, fileSnapshots, planId);
       } else {
         throw new Error(`Unsupported plan action: ${item.action}`);
       }
@@ -72,6 +149,7 @@ export async function updateExistingFile(
   filePath: string,
   updatedFiles: string[],
   fileSnapshots: Map<string, string | null>,
+  planId: string,
 ): Promise<void> {
   try {
     await fs.access(fullPath);
@@ -91,7 +169,8 @@ export async function updateExistingFile(
   }
   // Deep-merge known nested keys so updates don't drop existing data. Only the
   // explicitly-merged keys recurse; everything else is overridden by source.
-  const updatedData = deepMergeFields(parsed as Record<string, any>, item.fields);
+  const original = parsed as Record<string, any>;
+  const updatedData = stampProvenance(deepMergeFields(original, item.fields), planId, original);
   const updatedYaml = yaml.dump(updatedData, { lineWidth: -1, noRefs: true });
   await atomicWriteYaml(fullPath, updatedYaml);
   updatedFiles.push(filePath);
@@ -219,7 +298,8 @@ export async function applyLink(
   link: ContentLink,
   items: ContentPlanItem[],
   contentDir: string,
-  fileSnapshots?: Map<string, string | null>,
+  fileSnapshots: Map<string, string | null>,
+  planId: string,
 ): Promise<void> {
   const fromItem = items.find(i => i.id === link.fromItem);
   if (!fromItem) {
@@ -257,10 +337,10 @@ export async function applyLink(
   }
 
   // Snapshot original content for rollback (only if not already snapshotted)
-  if (fileSnapshots && !fileSnapshots.has(targetPath)) {
+  if (!fileSnapshots.has(targetPath)) {
     fileSnapshots.set(targetPath, content);
   }
 
-  const updatedYaml = yaml.dump(data, { lineWidth: -1, noRefs: true });
+  const updatedYaml = yaml.dump(stampProvenance(data, planId, data), { lineWidth: -1, noRefs: true });
   await atomicWriteYaml(targetPath, updatedYaml);
 }

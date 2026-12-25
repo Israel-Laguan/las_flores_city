@@ -100,7 +100,7 @@ Describe  →  AI Proposal  →  Review  →  Approve  →  Stage  →  Migrate 
 | Describe | `/story-builder` step 1 | `POST /admin/story-builder/plan` |
 | Review | `/story-builder` step 2 | Load plan, edit items; revise with the chat panel (`POST /plans/:id/chat`) |
 | Approve | `/story-builder` step 2 | `PUT /plans/:id` with `status: approved` |
-| Stage | `/story-builder` step 3 | `POST /plans/:id/stage` writes YAML + lore stubs + prompt files, validates |
+| Stage | `/story-builder` step 3 | `POST /plans/:id/stage` (plan must be `approved`) writes YAML + lore stubs + prompt files, validates |
 | Migrate | `/story-builder` step 4 | `POST /plans/:id/migrate` upserts to DB |
 | Assets | `/story-builder` step 5 + `/assets` | Generate/assign assets from the plan's `assetNeeds` |
 
@@ -122,6 +122,7 @@ Describe  →  AI Proposal  →  Review  →  Approve  →  Stage  →  Migrate 
 
 ### Safety properties
 
+- **Approve before stage**: only an `approved` plan can write files; each YAML is stamped with `plan_id` and `generated_at`. See [status transitions](../operations/STORY_BUILDER_OPERATIONS.md#6-plan-status-transitions-and-staging-recovery-m54).
 - **Stage before migrate**: YAML is written and validated before any DB mutation.
 - **Atomic rollback**: if staging fails, written files are rolled back using `fileSnapshots`.
 - **Plan versioning**: refinements create new versions linked via `parent_plan_id`.
@@ -129,15 +130,11 @@ Describe  →  AI Proposal  →  Review  →  Approve  →  Stage  →  Migrate 
 
 ### File-driven ingestion (story bible → plan)
 
-The Story Builder path can be driven end-to-end from a long-form markdown brief (e.g. `~/Downloads/posts-compilation-complete.md`) instead of a typed description. The canonical harness is `server/scripts/latency_probe.ts`, which:
-
-1. Resolves the input file from the positional arg / `--input` (argv) > `INPUT_FILE` env > default `~/Downloads/posts-compilation-complete.md`. An unreadable input file is a hard error (the probe exits 1 and never contacts the server). `--description "<text>"` is an explicit alternative that skips the file entirely.
-2. Derives the description from the file's first heading + a body brief. In default mode the brief is truncated to `--max-chars` (default 1200); `--full` (or `FULL_INPUT=1`) sends the entire body. Truncation, when it fires, is logged explicitly.
-3. Logs in (`POST /auth/dev-admin-login`), `POST /admin/story-builder/plan` (LLM mode) to create the plan, then polls `GET /admin/story-builder/plans/:id/generation-status` until the async fill reaches a terminal state — only after that does it `PUT /admin/story-builder/plans/:id` to `verified`, then `DELETE`s the plan on exit.
+To drive the Story Builder from a long-form markdown brief instead of a typed description, use `npm run plan:intake` ([runbook](../operations/STORY_BUILDER_OPERATIONS.md#11-cli-first-plan-intake)).
 
 The LLM pre-fill step calls `ContentPlanService.gatherContext()`, which must match the live schema: scenes are joined to `districts` (the old `scenes.district` column was dropped in migration `033`), and **locations are read from `content/districts/*/locations/*/*.yaml` — there is no `locations` DB table** (see `ContentPlanService.ts`). A mismatch here throws before `stagePlan` writes any files, so the plan goes `failed` and no `content/` folders are produced. This was the root cause of an earlier "no output" ingestion run.
 
-**Big-story behavior**: When the input exceeds `PLAN_OUTLINE_MAX_INPUT_CHARS` (~8–12k chars), a two-pass ingestion kicks in: chunk the description by heading/paragraph windows, extract entity candidates per chunk (parallel, batched), merge/dedupe by normalized name, then run a bounded outline call from the merged roster + a synthesized synopsis. The roster is capped at `LLM_OUTLINE_INITIAL_MAX_ITEMS` entries (default 15); the synopsis is capped at 2,000 characters with entity descriptions truncated to 80 characters each. Every LLM call stays small regardless of story size. Output is capped via `LLM_OUTLINE_MAX_TOKENS` with `finish_reason=length` handling. Verified via `--full` (or `FULL_INPUT=1`) mode in `latency_probe.ts`.
+**Big-story behavior**: When the input exceeds `PLAN_OUTLINE_MAX_INPUT_CHARS` (~8–12k chars), a two-pass ingestion kicks in: chunk the description by heading/paragraph windows, extract entity candidates per chunk (parallel, batched), merge/dedupe by normalized name, then run a bounded outline call from the merged roster + a synthesized synopsis. The roster is capped at `LLM_OUTLINE_INITIAL_MAX_ITEMS` entries (default 15); the synopsis is capped at 2,000 characters with entity descriptions truncated to 80 characters each. Every LLM call stays small regardless of story size. Output is capped via `LLM_OUTLINE_MAX_TOKENS` with `finish_reason=length` handling.
 
 ### Open questions
 

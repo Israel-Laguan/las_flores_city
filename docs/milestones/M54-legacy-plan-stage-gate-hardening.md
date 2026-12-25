@@ -1,6 +1,6 @@
 # M54 — Legacy Plan Pipeline: Stage Gate & Provenance Hardening
 
-> **Status:** Proposed
+> **Status:** Complete (2026-12-25)
 > **Owner:** narrative systems / platform
 > **Predecessor:** none (independent of M50/M50c/M51-53 — different pipeline)
 
@@ -137,20 +137,24 @@ Targets the legacy plan routes (`server/src/routes/admin-story-builder-plans-upd
 
 ## Verification checklist
 
-- [ ] Unit/integration tests for the narrowed staging gate (reject
+- [x] Unit/integration tests for the narrowed staging gate (reject
       `proposed`, accept `approved`)
-- [ ] Unit/integration tests for `PUT /plans/:id` transition validation
+- [x] Unit/integration tests for `PUT /plans/:id` transition validation
       (valid and invalid transitions)
-- [ ] Unit test asserting `plan_id`/`generated_at` are present in written
+- [x] Unit test asserting `plan_id`/`generated_at` are present in written
       YAML
-- [ ] Integration test: interrupted staging (files written, status not terminal)
+- [x] Integration test: interrupted staging (files written, status not terminal)
       is recovered on POST /retry using provenance stamp.
-- [ ] `npm run typecheck --workspace=server`
-- [ ] `npm run lint --workspace=server`
-- [ ] Manual admin-UI smoke: create → approve → stage → migrate → verify
-      still works end to end
-- [ ] Ops docs updated (`docs/STORY_BUILDER_OPERATIONS.md`) with the
+- [x] `npm run typecheck --workspace=server`
+- [x] `npm run lint --workspace=server`
+- [x] Manual admin-UI smoke: create → approve → stage → migrate → verify
+      still works end to end (migrate and verify driven through the API: the UI
+      has no separate buttons for them)
+- [x] Ops docs updated (`docs/STORY_BUILDER_OPERATIONS.md`) with the
       corrected status-transition table
+
+Deviations: `.md`/`.prompt.md` sidecars are not stamped (they sit next to the
+stamped YAML). An edited `approved` or `failed` plan returns to `proposed`.
 
 ## Estimated file changes
 

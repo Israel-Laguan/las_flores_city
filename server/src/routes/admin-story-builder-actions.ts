@@ -52,11 +52,12 @@ adminStoryBuilderActionsRouter.post('/plans/:id/preview', async (req, res) => {
 });
 
 // POST /admin/story-builder/plans/:id/stage — Write YAML + validate (no DB migration)
+// Only an approved plan may write files (M54).
 adminStoryBuilderActionsRouter.post('/plans/:id/stage', async (req: AuthRequest, res) => {
   try {
     const { id } = req.params as Record<string, string>;
 
-    const loaded = await loadPlanForStaging(id, ['proposed', 'approved']);
+    const loaded = await loadPlanForStaging(id, ['approved']);
     if (loaded.error) {
       res.status(loaded.error.status).json({ success: false, error: loaded.error.message, timestamp: new Date().toISOString() });
       return;
@@ -65,7 +66,7 @@ adminStoryBuilderActionsRouter.post('/plans/:id/stage', async (req: AuthRequest,
     const outcome = await runStagingPipeline(loaded.plan, id);
 
     const newStatus = outcome.success ? 'staged' : 'failed';
-    await queryOLTP('UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
+    await queryOLTP(`UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2 AND status = 'staging'`, [newStatus, id]);
 
     emitAdminEvent(
       outcome.success ? 'plan_staged' : 'plan_failed',
@@ -207,7 +208,7 @@ adminStoryBuilderActionsRouter.get('/plans/:id/status', async (req: AuthRequest,
   }
 });
 
-// POST /admin/story-builder/plans/:id/retry — Retry staging for a failed plan
+// POST /admin/story-builder/plans/:id/retry — Retry staging for a failed or interrupted plan
 adminStoryBuilderActionsRouter.post('/plans/:id/retry', async (req: AuthRequest, res) => {
   try {
     const { id } = req.params as Record<string, string>;
@@ -223,12 +224,12 @@ adminStoryBuilderActionsRouter.post('/plans/:id/retry', async (req: AuthRequest,
     const newStatus = outcome.success ? 'staged' : 'failed';
     if (outcome.success) {
       await queryOLTP(
-        'UPDATE planning.plans SET plan_json = $1, status = $2, updated_at = NOW() WHERE id = $3',
+        `UPDATE planning.plans SET plan_json = $1, status = $2, updated_at = NOW() WHERE id = $3 AND status = 'staging'`,
         [loaded.plan, newStatus, id],
       );
     } else {
       await queryOLTP(
-        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
+        `UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2 AND status = 'staging'`,
         [newStatus, id],
       );
     }

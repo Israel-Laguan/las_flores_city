@@ -215,7 +215,7 @@ async function runHarnessStagePublish(
     ['staging', planId],
   );
 
-  const stageResult = await stagePlan(plan);
+  const stageResult = await stagePlan(plan, planId);
   if (!stageResult.success) {
     throw new Error(stageResult.error ?? 'Staging failed');
   }

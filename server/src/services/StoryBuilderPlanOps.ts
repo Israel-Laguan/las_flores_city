@@ -10,6 +10,7 @@ import {
   collectAssetTasks,
   topologicalSort,
   applyLink,
+  isWrittenByPlan,
 } from './StoryBuilderFileWriter.js';
 import { buildValidationErrors } from './StoryBuilderValidation.js';
 import { resolveContentDir, generateLoreStubs } from './StoryBuilderLore.js';
@@ -74,7 +75,7 @@ export async function executePlan(plan: ContentPlan, options?: MigrateContentOpt
   try {
     const { sorted: sortedItems, missingDeps } = topologicalSort(plan.items);
 
-    const itemResults = await writePlanItems(sortedItems, contentDir, createdFiles, updatedFiles, fileSnapshots);
+    const itemResults = await writePlanItems(sortedItems, contentDir, createdFiles, updatedFiles, fileSnapshots, plan.id);
 
     // If any items failed, roll back and report
     const failedItems = itemResults.filter(r => r.status === 'failed');
@@ -93,7 +94,7 @@ export async function executePlan(plan: ContentPlan, options?: MigrateContentOpt
     }
 
     for (const link of plan.links) {
-      await applyLink(link, plan.items, contentDir, fileSnapshots);
+      await applyLink(link, plan.items, contentDir, fileSnapshots, plan.id);
     }
 
     const validationResult = await validateContent(contentDir);
@@ -203,9 +204,10 @@ export async function previewPlan(plan: ContentPlan): Promise<PreviewResult> {
 
 /**
  * Returns a list of human-readable conflict errors for any `create` item whose
- * target file already exists on disk. `create` must never overwrite a file.
+ * target file already exists on disk. `create` must never overwrite a file,
+ * except one this same plan wrote earlier (M54: interrupted or retried staging).
  */
-export async function checkCreateConflicts(plan: ContentPlan, contentDir: string): Promise<string[]> {
+export async function checkCreateConflicts(plan: ContentPlan, contentDir: string, planId: string = plan.id): Promise<string[]> {
   const errors: string[] = [];
   for (const item of plan.items) {
     if (item.action !== 'create') continue;
@@ -213,6 +215,7 @@ export async function checkCreateConflicts(plan: ContentPlan, contentDir: string
     const fullPath = path.join(contentDir, filePath);
     try {
       await fs.access(fullPath);
+      if (await isWrittenByPlan(fullPath, planId, item.id)) continue;
       errors.push(`Item "${item.name}" (${item.type}:${item.slug}) targets existing file: ${filePath}`);
     } catch (err: any) {
       if (err.code !== 'ENOENT') {
@@ -305,7 +308,11 @@ export async function emitLoreDelta(
   }
 }
 
-export async function stagePlan(plan: ContentPlan): Promise<StagingResult> {
+/**
+ * Write and validate a plan's files. `planId` is stamped into the YAML: pass the
+ * planning.plans row id whenever there is a row (`plan.id` is client-editable).
+ */
+export async function stagePlan(plan: ContentPlan, planId: string = plan.id): Promise<StagingResult> {
   const createdFiles: string[] = [];
   const updatedFiles: string[] = [];
   const fileSnapshots = new Map<string, string | null>();
@@ -318,7 +325,7 @@ export async function stagePlan(plan: ContentPlan): Promise<StagingResult> {
 
   try {
     if (!isScaffolded && !isTemplateReplay) {
-      const conflicts = await checkCreateConflicts(plan, contentDir);
+      const conflicts = await checkCreateConflicts(plan, contentDir, planId);
       if (conflicts.length > 0) {
         return {
           success: false,
@@ -337,7 +344,7 @@ export async function stagePlan(plan: ContentPlan): Promise<StagingResult> {
     let itemResults: Array<{ itemId: string; name: string; status: 'success' | 'failed' | 'skipped'; error?: string; filePath?: string }> = [];
 
     if (!isScaffolded) {
-      const writeResults = await writePlanItems(sortedItems, contentDir, createdFiles, updatedFiles, fileSnapshots);
+      const writeResults = await writePlanItems(sortedItems, contentDir, createdFiles, updatedFiles, fileSnapshots, planId);
       itemResults = writeResults;
 
       const failedItems = itemResults.filter(r => r.status === 'failed');
@@ -363,7 +370,7 @@ export async function stagePlan(plan: ContentPlan): Promise<StagingResult> {
     }
 
     for (const link of plan.links) {
-      await applyLink(link, plan.items, contentDir, fileSnapshots);
+      await applyLink(link, plan.items, contentDir, fileSnapshots, planId);
     }
 
     const validationResult = await validateContent(contentDir);

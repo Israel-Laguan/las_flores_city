@@ -64,6 +64,16 @@ describe('checkCreateConflicts', () => {
     expect(errors[0]).toContain('characters/diego/char_diego.yaml');
   });
 
+  it('allows a file this plan wrote, but not one another plan wrote', async () => {
+    const fullPath = path.join(contentDir, 'characters', 'diego', 'char_diego.yaml');
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
+    await fs.writeFile(fullPath, `id: ${makeItem().id}\nname: Diego\nplan_id: mine\n`, 'utf-8');
+
+    const plan: any = { id: 'client-supplied', items: [makeItem()] };
+    expect(await checkCreateConflicts(plan, contentDir, 'mine')).toHaveLength(0);
+    expect(await checkCreateConflicts(plan, contentDir, 'theirs')).toHaveLength(1);
+  });
+
   it('ignores update items targeting existing files', async () => {
     const fullPath = path.join(contentDir, 'characters', 'diego', 'char_diego.yaml');
     await fs.mkdir(path.dirname(fullPath), { recursive: true });

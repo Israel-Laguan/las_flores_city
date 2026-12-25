@@ -596,36 +596,48 @@ If litellm is not responding:
 
 ---
 
-## 6. Story Bible Ingestion Probe
+## 6. Plan Status Transitions and Staging Recovery (M54)
 
-### Input File
+Nothing is written under `content/` until a plan is `approved`. Each transition has one owner:
 
-`~/Downloads/posts-compilation-complete.md` — 1k-line story bible for "Real Heroism in Latam" (character Graciela Ramírez, family members, South American city scenes). Reuse as the canonical input for any future end-to-end authoring or latency tests. Do not move into `content/` or `docs/`.
+| From → to | Owner |
+|---|---|
+| `draft` → `proposed` | `PUT /plans/:id` |
+| `proposed` → `approved` | `PUT /plans/:id` (the Approve button) |
+| `proposed` → `rejected` | `PUT /plans/:id` with `status: rejected`, or `plan:reject` |
+| `approved` → `staging` → `staged` or `failed` | `POST /plans/:id/stage` |
+| `failed` → `staging` → `staged` or `failed` | `POST /plans/:id/retry` |
+| `staged` → `migrating` → `migrated` or `failed` | `POST /plans/:id/migrate` |
+| `proposed` → … → `verified` or `failed` | `POST /plans/:id/approve-and-solidify` (background job) |
 
-### Running the Probe
+`PUT` answers `409 Invalid status transition` for any other change. Leaving out `status` saves the plan
+without moving it, except that an edited `approved` or `failed` plan goes back to `proposed`: new content
+needs a new approval. On the manual path `POST /plans/:id/verify` stores its report
+but leaves the status at `migrated`; only the solidify job sets `verified`.
+
+### Provenance
+
+Every entity YAML written by a plan carries `plan_id` (the `planning.plans` row id) and `generated_at`. To
+trace a file that was staged but never migrated:
 
 ```bash
-# Server must be running and migrated
-podman exec las-flores-server wget -qO- http://localhost:3000/health   # expect {"success":true}
-
-# Run the end-to-end probe against the story bible (argv form)
-npx tsx server/scripts/latency_probe.ts ~/Downloads/posts-compilation-complete.md \
-  --full --server http://localhost:3000
-
-# Env form still supported (and the file defaults to ~/Downloads/posts-compilation-complete.md):
-# INPUT_FILE=~/Downloads/posts-compilation-complete.md SERVER_URL=http://localhost:3000 \
-#   npx tsx server/scripts/latency_probe.ts
-# FULL_INPUT=1 sends the whole body (same as --full). BRIEF_MAX_CHARS controls default truncation.
-
-# After probe completes, check the host's content/ directory:
-# ls -la content/characters/graciela_ramirez/
-# ls -la content/scenes/central_plaza/
+grep -rn "^plan_id: <plan-uuid>" content/
 ```
 
-Exit codes: `0` = probe completed, `1` = runtime/probe failure (including an
-unreadable input file — there is no silent fallback description), `2` = bad CLI
-usage (`--help` prints usage and exits `0`). `--description "<text>"` runs the
-probe without any story-bible file.
+`generated_at` stays the same when the same plan rewrites its own file, so re-staging does not force a
+re-migration. The `.md` and `.prompt.md` files are not stamped; they belong to the YAML in the same folder.
+Deleting a plan does not delete the files it staged.
+
+### Interrupted staging
+
+If the server dies while a plan is `staging`, call `POST /plans/:id/retry` (or `/stage`) again:
+
+- It answers `409` until 10 minutes after the plan's last activity, and for as long as a solidify job is
+  running it (interrupted jobs resume by themselves when the intake-worker starts).
+- Files this plan wrote for the same item are merged, so published asset URLs and hand edits survive. Changed
+  plan fields are applied; renaming the item, or removing a field or link from the plan, is not.
+- Any other file at the same path is a conflict: staging fails and the file is untouched. This includes a
+  graph-authored plan approved again after its files were staged, because each export creates new item ids.
 
 ---
 

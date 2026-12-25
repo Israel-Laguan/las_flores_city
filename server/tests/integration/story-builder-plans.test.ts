@@ -239,6 +239,63 @@ describe('PUT /admin/story-builder/plans/:id', () => {
   });
 });
 
+describe('PUT /admin/story-builder/plans/:id status transitions (M54)', () => {
+  const app = makeApp();
+
+  const put = (from: string, status?: string) => {
+    mockQueryOLTP.mockReset();
+    mockQueryOLTP.mockResolvedValueOnce({
+      rows: [{ status: from, updated_at: '2026-09-06T00:00:00.000Z' }],
+      rowCount: 1, command: 'SELECT', oid: 0, fields: [],
+    }).mockResolvedValueOnce({
+      rows: [{ id: TEST_PLAN_ID }],
+      rowCount: 1, command: 'UPDATE', oid: 0, fields: [],
+    });
+    return request(app)
+      .put(`/admin/story-builder/plans/${TEST_PLAN_ID}`)
+      .send({ plan: MOCK_PLAN, status });
+  };
+
+  test.each([
+    ['draft', 'proposed'],
+    ['proposed', 'approved'],
+    ['approved', 'approved'],
+  ])('allows %s → %s', async (from, to) => {
+    const res = await put(from, to);
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe(to);
+  });
+
+  test.each([
+    ['proposed', 'verified'],
+    ['proposed', 'failed'],
+    ['proposed', 'staging'],
+    ['proposed', 'bogus'],
+    ['approved', 'proposed'],
+    ['approved', 'staged'],
+    ['staging', 'approved'],
+    ['failed', 'approved'],
+    ['migrated', 'verified'],
+    ['rejected', 'approved'],
+  ])('rejects %s → %s without writing', async (from, to) => {
+    const res = await put(from, to);
+    expect(res.status).toBe(409);
+    expect(mockQueryOLTP).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['proposed', 'proposed'],
+    ['staging', 'staging'],
+    // Edited content must be approved again before /stage or /retry can write it.
+    ['approved', 'proposed'],
+    ['failed', 'proposed'],
+  ])('a save without status leaves a %s plan %s', async (from, to) => {
+    const res = await put(from);
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe(to);
+  });
+});
+
 describe('DELETE /admin/story-builder/plans/:id', () => {
   const app = makeApp();
 

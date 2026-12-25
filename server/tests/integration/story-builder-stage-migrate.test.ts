@@ -198,7 +198,7 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
   test('rejects staging a draft plan', async () => {
     mockLoadPlanForStaging.mockResolvedValueOnce({
       plan: null as any,
-      error: { status: 400, message: 'Plan must be proposed or approved before staging. Current status: draft' },
+      error: { status: 400, message: 'Plan must be approved before staging. Current status: draft' },
     });
 
     const res = await request(app)
@@ -206,7 +206,8 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(res.body.error).toMatch(/proposed or approved/);
+    expect(res.body.error).toMatch(/must be approved/);
+    expect(mockLoadPlanForStaging).toHaveBeenCalledWith(TEST_PLAN_ID, ['approved']);
   });
 
   test('stages a valid plan and updates status', async () => {
