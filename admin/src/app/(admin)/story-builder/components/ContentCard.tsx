@@ -60,7 +60,7 @@ interface ContentCardProps {
   planId?: string | null;
   disabled?: boolean;
   onRegenerateLore?: (itemId: string) => void;
-  onFieldChange: (index: number, field: string, value: string) => void;
+  onFieldChange: (index: number, field: string, value: string | number) => void;
   onRemove: (index: number) => void;
   onAssetPathRemove?: (index: number, key: string) => void;
   onDependsOnChange?: (index: number, dependsOn: string[]) => void;
@@ -302,7 +302,8 @@ export default function ContentCard({ item, index, allItems = [], planId, disabl
   const assetPaths = item.fields.asset_paths as Record<string, string> | undefined;
 
   function handleFieldChange(field: FieldDefinition, value: string) {
-    onFieldChange(index, field.key, value);
+    const isNumber = field.numeric && value.trim() !== '' && Number.isFinite(Number(value));
+    onFieldChange(index, field.key, isNumber ? Number(value) : value);
   }
 
   return (

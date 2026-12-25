@@ -36,7 +36,7 @@ import {
   findEdgeMapping,
 } from '@las-flores/shared';
 import { queryOLTP, queryContent, withOLTPTransaction } from '@las-flores/infra';
-import { uuidv4 } from '@las-flores/shared';
+import { isUuid, uuidv4 } from '@las-flores/shared';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as yaml from 'js-yaml';
@@ -46,6 +46,8 @@ import { emitAdminEvent } from './AdminEventEmitter.js';
 import { contentPlanService } from './ContentPlanService.js';
 import { resolveContentDir } from './StoryBuilderLore.js';
 import { applyDelta, applyDeltaEdge, getDeltasForPlan, getDeltaEdgesForPlan, clearDeltasForPlan, countDeltasForPlan, partitionDeltas, partitionDeltaEdges, deltaKey, normalizeKeyComponent, resolveEdgeTargetNameValue } from './GraphDeltaService.js';
+import { addAuthoredItems, deepMergeObjects } from './PlanRebuild.js';
+import { PlanStatusError } from './errors.js';
 import { isNeo4jEnabled, runNeo4jTransaction, runNeo4jQuery } from './Neo4jClient.js';
 import { reviewUrl } from '../planIntakeCore.js';
 import { EntityResolutionService } from './EntityResolutionService.js';
@@ -312,26 +314,6 @@ function slugify(value: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
-/** Deep-merge object-valued fields; arrays and scalars replace the existing value. */
-function deepMergeObjects(
-  base: Record<string, any>,
-  override: Record<string, any>,
-): Record<string, any> {
-  const result: Record<string, any> = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    const existing = result[key];
-    if (
-      value && typeof value === 'object' && !Array.isArray(value) &&
-      existing && typeof existing === 'object' && !Array.isArray(existing)
-    ) {
-      result[key] = deepMergeObjects(existing, value);
-    } else {
-      result[key] = value;
-    }
-  }
-  return result;
-}
-
 /** Find a base entity in the context by nodeType and nodeId. */
 function findBaseEntity(context: ExistingContentContext, nodeType: string, nodeId: string): Record<string, any> | null {
   const typeToContextKey: Record<string, string> = {
@@ -526,7 +508,9 @@ async function resolveCanonicalSlugsForDeltas(
 
   const slugByKey = new Map<string, string>();
   const unresolved = new Set<string>();
-  for (const [nodeType, ids] of byType) {
+  for (const [nodeType, allIds] of byType) {
+    // The id columns are UUIDs, so any other id would fail the query for the whole type.
+    const ids = allIds.filter(isUuid);
     if (nodeType === 'Location' || ids.length === 0) continue;
     const meta = CANONICAL_SLUG_QUERY[nodeType];
     // A type with no slug query (and no Location handling) cannot be resolved or
@@ -1184,7 +1168,12 @@ export class GraphIntakeService {
     existingGraph: { deltas: GraphDelta[]; edges: GraphDeltaEdge[] },
     description: string,
   ): Promise<{ filteredDeltas: GraphDelta[]; filteredEdges: GraphDeltaEdge[] }> {
-    const preflightDeltas = [...existingGraph.deltas, ...resolvedDeltas];
+    // As in applyDelta: changing an entity this plan adds is still an ADD.
+    const added = new Set(existingGraph.deltas.filter((d) => d.op === 'ADD').map((d) => deltaKey(d.nodeType, d.nodeId)));
+    const preflightDeltas = [
+      ...existingGraph.deltas,
+      ...resolvedDeltas.map((d) => (d.op === 'MODIFY' && added.has(deltaKey(d.nodeType, d.nodeId)) ? { ...d, op: 'ADD' as const } : d)),
+    ];
     const preflightEdges: GraphDeltaEdge[] = [...existingGraph.edges, ...proposal.deltaEdges];
     const preflight = await synthesizePlanFromDeltas(planId, description, preflightDeltas, preflightEdges, await this.gatherContext());
     const excludedKeys = new Set(
@@ -1229,8 +1218,8 @@ export class GraphIntakeService {
     await withOLTPTransaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
-      const confirm = await client.query<{ status: string }>(
-        'SELECT status FROM planning.plans WHERE id = $1 FOR UPDATE',
+      const confirm = await client.query<{ status: string; plan_json: unknown }>(
+        'SELECT status, plan_json FROM planning.plans WHERE id = $1 FOR UPDATE',
         [planId],
       );
       if (confirm.rows.length === 0) {
@@ -1256,6 +1245,17 @@ export class GraphIntakeService {
           `[graph-intake] amended plan ${planId} snapshot failed schema validation: ` +
           (parsedPlan.success ? '' : parsedPlan.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')),
         );
+      }
+      const stored = ContentPlanSchema.safeParse(confirm.rows[0].plan_json);
+      if (planJson && stored.success) {
+        try {
+          planJson = addAuthoredItems(planJson, stored.data);
+        } catch (err) {
+          if (!(err instanceof PlanStatusError)) throw err;
+          // Keep the stored snapshot; approval reports the same problem to the author.
+          console.warn(`[graph-intake] amended plan ${planId} snapshot not refreshed: ${err.message}`);
+          planJson = null;
+        }
       }
 
       // Capture the row's `xmin`, the canonical `plan_json`, and the monotonic
@@ -1294,8 +1294,10 @@ export class GraphIntakeService {
     await withOLTPTransaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
+      // NO KEY: the annotations below are inserted on another connection, and their
+      // foreign key to this row would wait forever on a plain FOR UPDATE.
       const confirm = await client.query<{ status: string; xmin: string; plan_json: unknown; graph_revision: number | null }>(
-        'SELECT status, (xmin::text) AS xmin, plan_json, graph_revision FROM planning.plans WHERE id = $1 FOR UPDATE',
+        'SELECT status, (xmin::text) AS xmin, plan_json, graph_revision FROM planning.plans WHERE id = $1 FOR NO KEY UPDATE',
         [planId],
       );
       if (confirm.rows.length === 0) {
@@ -1785,8 +1787,8 @@ export class GraphIntakeService {
    * to consume graph-based plans.
    */
   async synthesizeLegacyPlan(planId: string): Promise<ContentPlan | null> {
-    const result = await queryOLTP<{ description: string }>(
-      'SELECT description FROM planning.plans WHERE id = $1',
+    const result = await queryOLTP<{ description: string; plan_json: unknown }>(
+      'SELECT description, plan_json FROM planning.plans WHERE id = $1',
       [planId],
     );
 
@@ -1804,7 +1806,9 @@ export class GraphIntakeService {
     // discarded here: this is a read-only re-synthesis of an already-persisted
     // plan, and the notes were recorded as annotations at intake/amend time.
     const parsed = ContentPlanSchema.safeParse(synthesized.plan);
-    return parsed.success ? parsed.data : null;
+    if (!parsed.success) return null;
+    const stored = ContentPlanSchema.safeParse(result.rows[0].plan_json);
+    return stored.success ? addAuthoredItems(parsed.data, stored.data) : parsed.data;
   }
 
   /**

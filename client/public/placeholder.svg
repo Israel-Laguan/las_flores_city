@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Image not available yet">
+  <rect width="320" height="200" fill="#0f172a"/>
+  <path d="M100 140l40-45 28 30 20-20 32 35z" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="196" cy="76" r="10" fill="none" stroke="#22d3ee" stroke-width="3"/>
+  <text x="160" y="172" fill="#94a3b8" font-family="monospace" font-size="13" text-anchor="middle">NO SIGNAL</text>
+</svg>

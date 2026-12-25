@@ -146,3 +146,17 @@ describe('ContentCard lore regeneration', () => {
     expect(screen.queryByText('Regenerate')).not.toBeInTheDocument();
   });
 });
+
+describe('ContentCard numeric fields', () => {
+  it('reports a number once the text is one, so validation does not get a string', () => {
+    const onFieldChange = vi.fn();
+    const item = createItem({ type: 'gig', fields: {} });
+    render(<ContentCard item={item} index={0} onFieldChange={onFieldChange} onRemove={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText('1 to 48');
+    fireEvent.change(input, { target: { value: '12' } });
+    expect(onFieldChange).toHaveBeenLastCalledWith(0, 'time_block_cost', 12);
+    fireEvent.change(input, { target: { value: 'soon' } });
+    expect(onFieldChange).toHaveBeenLastCalledWith(0, 'time_block_cost', 'soon');
+  });
+});

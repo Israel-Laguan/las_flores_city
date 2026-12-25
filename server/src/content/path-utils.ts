@@ -10,11 +10,11 @@ export function extractContentIds(contentType: ContentType, data: Record<string,
       }
       return (data as { id?: string }).id ? [(data as { id: string }).id] : [];
     case 'vault':
-      return ((data.vault_items as Array<{ id: string }>) || []).map((item) => item.id);
+      return ((data.vault_items as Array<{ id: string }>) || [data as { id: string }]).map((item) => item.id);
     case 'gig':
       return ((data.gigs as Array<{ id: string }>) || [data as { id: string }]).map((item) => item.id);
     case 'shop_item':
-      return ((data.shop_items as Array<{ id: string }>) || []).map((item) => item.id);
+      return ((data.shop_items as Array<{ id: string }>) || [data as { id: string }]).map((item) => item.id);
     case 'district':
       // district rows are matched by slug (created by migrations 034/035)
       return (data as { slug?: string }).slug ? [(data as { slug: string }).slug] : [];

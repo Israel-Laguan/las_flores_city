@@ -23,7 +23,7 @@ import { closeRedis } from '@las-flores/infra';
 import { GraphDeltaSchema, GraphDeltaEdgeSchema } from '@las-flores/shared';
 import { ChatService, ChatDeltaValidationError, ChatGraphDisabledError } from '../../src/services/ChatService.js';
 import { MockProvider } from '../../src/services/MockProvider.js';
-import { getDeltasForPlan } from '../../src/services/GraphDeltaService.js';
+import { getDeltaEdgesForPlan, getDeltasForPlan } from '../../src/services/GraphDeltaService.js';
 import { isNeo4jEnabled, verifyNeo4j, closeNeo4j, runNeo4jQuery } from '../../src/services/Neo4jClient.js';
 import { ensureGraphConstraints, upsertContentNode } from '../../src/services/GraphBaseService.js';
 import { aiCritiqueService } from '../../src/services/AICritiqueService.js';
@@ -206,20 +206,17 @@ describe('chat-apply-delta run (Neo4j-backed, optional)', () => {
     expect(result.mergedView.nodes.some((n) => n.nodeId === CHAR_ID && n.planId === TEST_PLAN_ID)).toBe(true);
   });
 
-  it('rejects a valid node delta + invalid trailing edge atomically (no partial write)', async () => {
+  it('keeps a valid node delta and drops an edge with a missing target, reporting it', async () => {
     if (!neo4jLive) return;
     await cleanupNeo4j();
     await upsertContentNode({ nodeType: 'Character', nodeId: CHAR_ID, name: canonicName });
-    // The preceding Neo4j-backed test marks this annotation 'addressed'; reset
-    // it so the failure path below actually validates the absence of the
-    // 'addressed' side-effect from a rejected request.
+    // The preceding Neo4j-backed test marks this annotation 'addressed'.
     await queryOLTP(`UPDATE planning.critique_annotations SET status = 'open' WHERE id = $1`, [ANNOTATION_ID]);
 
     // Valid MODIFY delta for an existing canonical node…
     const goodDelta = validDelta();
     // …plus an edge whose target does not exist (no canonical :Content, no
-    // :ContentDelta of the same plan) — preflight must catch this before any
-    // delta is written.
+    // :ContentDelta of the same plan).
     const badEdge = GraphDeltaEdgeSchema.parse({
       planId: TEST_PLAN_ID,
       sourceNodeType: 'Character',
@@ -229,14 +226,18 @@ describe('chat-apply-delta run (Neo4j-backed, optional)', () => {
       type: 'SET_IN',
     });
 
-    await expect(service.applyDeltas(TEST_PLAN_ID, [goodDelta], [badEdge], ANNOTATION_ID))
-      .rejects.toThrow();
+    const result = await service.applyDeltas(TEST_PLAN_ID, [goodDelta], [badEdge], ANNOTATION_ID);
+    expect(result).toMatchObject({
+      appliedCount: 1,
+      appliedEdgeCount: 0,
+      diagnostics: [{ kind: 'dangling_edge_target', nodeType: 'Scene', nodeId: badEdge.targetNodeId }],
+    });
 
-    // No delta was persisted — the proposal did not partially apply.
-    expect(await getDeltasForPlan(TEST_PLAN_ID)).toHaveLength(0);
-    // The conflict was NOT marked addressed (the request failed).
+    expect(await getDeltasForPlan(TEST_PLAN_ID)).toHaveLength(1);
+    expect(await getDeltaEdgesForPlan(TEST_PLAN_ID)).toHaveLength(0);
+    // Part of the reply landed, so the conflict counts as answered.
     const ann = await queryOLTP<{ status: string }>(`SELECT status FROM planning.critique_annotations WHERE id = $1`, [ANNOTATION_ID]);
-    expect(ann.rows[0].status).toBe('open');
+    expect(ann.rows[0].status).toBe('addressed');
   });
 
   it('exposes related deltaEdges in the review queue (getReviewQueue)', async () => {

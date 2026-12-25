@@ -4,6 +4,8 @@ export interface FieldDefinition {
   placeholder?: string;
   multiline?: boolean;
   maxLength?: number;
+  /** Stored as a number: content validation rejects numeric strings. */
+  numeric?: boolean;
 }
 
 export const FIELD_DEFINITIONS: Record<string, FieldDefinition[]> = {
@@ -51,18 +53,23 @@ export const FIELD_DEFINITIONS: Record<string, FieldDefinition[]> = {
   shop_item: [
     { label: 'Name', key: 'name', placeholder: 'Item name' },
     { label: 'Description', key: 'description', multiline: true, maxLength: 500 },
-    { label: 'Price', key: 'price', placeholder: 'e.g. 100' },
-    { label: 'Currency', key: 'currency', placeholder: 'e.g. credits' },
+    { label: 'Item Type', key: 'item_type', placeholder: 'ui_theme, avatar_border or character_skin' },
+    { label: 'Price', key: 'price', placeholder: 'e.g. 100', numeric: true },
+    { label: 'Currency', key: 'currency_type', placeholder: 'credits or gold_credits' },
+    { label: 'Image URL', key: 'asset_url', placeholder: 'Leave empty to use a placeholder image' },
   ],
   gig: [
     { label: 'Name', key: 'name', placeholder: 'Gig name' },
     { label: 'Description', key: 'description', multiline: true, maxLength: 1000 },
-    { label: 'Reward', key: 'reward', placeholder: 'e.g. 500 credits' },
+    { label: 'Time Block Cost', key: 'time_block_cost', placeholder: '1 to 48', numeric: true },
+    { label: 'Credit Payout', key: 'credit_payout', placeholder: 'e.g. 80', numeric: true },
   ],
   vault: [
     { label: 'Name', key: 'name', placeholder: 'Vault item name' },
     { label: 'Description', key: 'description', multiline: true, maxLength: 500 },
-    { label: 'Item Type', key: 'item_type', placeholder: 'e.g. clue, memento, premium_cg' },
+    { label: 'Item Type', key: 'item_type', placeholder: 'clue, memento or premium_cg' },
+    { label: 'Thumbnail URL', key: 'thumbnail_url', placeholder: 'Leave empty to use a placeholder image' },
+    { label: 'Media Path', key: 'media_path', placeholder: 'e.g. /vault/item.png; may be empty at first' },
   ],
   overlay: [
     { label: 'Name', key: 'name', placeholder: 'Overlay name' },
@@ -71,6 +78,7 @@ export const FIELD_DEFINITIONS: Record<string, FieldDefinition[]> = {
   ],
   story_beat: [
     { label: 'Description', key: 'description', multiline: true, maxLength: 500 },
+    { label: 'Order', key: 'metadata.order', placeholder: 'Whole number no other beat uses', numeric: true },
   ],
   map_tile: [
     { label: 'Terrain Type', key: 'terrain_type', placeholder: 'e.g. street, building, park' },
