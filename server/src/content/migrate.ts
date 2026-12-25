@@ -58,7 +58,7 @@ async function calculateChecksum(filePath: string): Promise<string> {
 
 async function isTargetContentPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
   const expected = contentType === 'map_tile'
-    ? ((data.tiles as unknown[]) ?? []).length
+    ? new Set(((data.tiles as Array<{ x: number; y: number }>) ?? []).map((t) => `${t.x}:${t.y}`)).size
     : extractContentIds(contentType, data).length;
   return expected > 0 && (await findExistingContent(contentType, data)).length === expected;
 }
@@ -295,7 +295,7 @@ export async function migrateContent(
     console.log('🔓 Temporarily dropping dialogue_trees FK constraints...');
     await dropDialogueTreeFKConstraints();
 
-    const recorded = options?.recordCanon ? new Set<string>() : undefined;
+    const tracker = options?.recordCanon ? { recorded: new Set<string>(), applied: result.appliedMigrations } : undefined;
     try {
       for (const file of allFiles) {
         if (!getContentTypeFromPath(file)) continue;
@@ -310,13 +310,14 @@ export async function migrateContent(
           }
 
           console.log(`📦 Processing: ${path.relative(contentDir, file)}`);
-          const migration = await processContentFile(file, recorded);
+          const migration = await processContentFile(file, tracker);
+          // Before the log write: the rows are already changed even if that fails.
+          result.appliedMigrations.push(migration);
 
           const logContentId = migration.contentId.split(',')[0];
           await recordMigration(file, contentDir, checksum, migration.contentType, logContentId);
 
           result.filesProcessed++;
-          result.appliedMigrations.push(migration);
 
           console.log(`✅ Applied: ${migration.contentType} - ${migration.contentId}`);
         } catch (error: any) {

@@ -234,8 +234,8 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
       const table = SNAPSHOT_TABLE_BY_TYPE[entityType];
       if (!table) continue; // not snapshot-able; nothing to restore generically
       // Two files of one patch can touch the same entity: only its first revision follows the prior state.
-      if (seen.has(entityId)) continue;
-      seen.add(entityId);
+      if (seen.has(`${entityType}:${entityId}`)) continue;
+      seen.add(`${entityType}:${entityId}`);
 
       // Checked before any prior revision: an entity deleted earlier and created again has old ones.
       if (ops.some((op) => op.op === 'create' && op.entityType === entityType && op.entityId === entityId)) {
@@ -359,6 +359,17 @@ export async function recordBaselineRevisions(contentType: string, entityIds: st
     LEFT JOIN LATERAL (SELECT revision_number, content_snapshot FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
     WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM to_jsonb(t)`, [contentType, entityIds]);
+}
+
+/** The subset of `entityIds` that has no canon revision or differs from its latest one. */
+export async function findChangedSinceBaseline(contentType: string, entityIds: string[]): Promise<string[]> {
+  const table = SNAPSHOT_TABLE_BY_TYPE[contentType];
+  if (!table) return [];
+  const result = await queryOLTP<{ id: string }>(`SELECT t.id FROM ${table} t
+    LEFT JOIN LATERAL (SELECT content_snapshot FROM planning.canon_revisions
+      WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
+    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM to_jsonb(t)`, [contentType, entityIds]);
+  return result.rows.map((row) => row.id);
 }
 
 /**

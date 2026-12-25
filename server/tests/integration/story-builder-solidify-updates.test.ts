@@ -251,9 +251,54 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
       `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
       [DISTRICT_ID, DISTRICT],
     );
-    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'old'), tile(1, 'old')] });
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'old'), tile(1, 'old'), tile(1, 'old')] });
     expect(await migrateContent(contentDir)).toMatchObject({ errors: [], filesProcessed: 1 });
     expect(await migrateContent(contentDir)).toMatchObject({ errors: [], filesProcessed: 0 });
+  });
+
+  test.each(['existing', 'new'])('rolls back what a file wrote to a %s scene before it failed', async (kind) => {
+    const sceneFile = 'scenes/solidify_upd_scene/scene_solidify_upd_scene.yaml';
+    const scene = (description: string, npcs: string[]) => ({
+      id: SCENE_ID, name: 'Upd Scene', description, district: DISTRICT, metadata: { npcs },
+    });
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    if (kind === 'existing') {
+      await writeYaml(sceneFile, scene('Old.', []));
+      expect((await migrateContent(contentDir)).errors).toEqual([]);
+    }
+    // The scene row is written first; linking an NPC that does not exist then fails.
+    await writeYaml(sceneFile, scene('Changed.', [NEW_ID]));
+    await seedPlan(plan([]), 'staged');
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: false });
+    const description = async () => (await one('SELECT description FROM scenes WHERE id = $1', SCENE_ID))?.description;
+    expect(await description()).toBe('Changed.');
+
+    await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
+    expect(await description()).toBe(kind === 'existing' ? 'Old.' : undefined);
+  });
+
+  test('two content types sharing an id are both restored', async () => {
+    // Same UUID for a character and an overlay: revisions are kept per type and id.
+    await queryOLTP(
+      `INSERT INTO dialogue_overlays (id, name, target_tree_id, nodes) VALUES ($1, 'Old', $2, '{}')`,
+      [CHAR_ID, DIALOGUE_ID],
+    );
+    const overlay = {
+      id: CHAR_ID, name: 'Changed', target_tree_id: DIALOGUE_ID,
+      nodes: { extra: { id: 'extra', type: 'narrator', text: 'Extra line.', is_end: true } },
+    };
+    await writeYaml('overlays/solidify_upd_overlay/overlay_solidify_upd_overlay.yaml', overlay);
+    await writeYaml('characters/solidify_upd_clerk/char_solidify_upd_clerk.yaml', { ...character(CHAR_ID, 'Upd Clerk'), title: 'Changed' });
+    await seedPlan(plan([]), 'staged');
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    const overlayName = async () => (await one('SELECT name FROM dialogue_overlays WHERE id = $1', CHAR_ID)).name;
+    expect([await title(), await overlayName()]).toEqual(['Changed', 'Changed']);
+
+    await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
+    expect([await title(), await overlayName()]).toEqual(['Old title', 'Old']);
   });
 
   test('unlinks the NPCs the patch added to a scene, and keeps the earlier ones', async () => {

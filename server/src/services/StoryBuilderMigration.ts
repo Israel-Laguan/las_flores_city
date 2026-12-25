@@ -32,7 +32,7 @@ async function recordPlanCanon(planId: string, result: ContentMigrationResult, u
       planId,
       title: `Migrate plan ${planId}${result.success ? '' : ' (partial)'}`,
       description: `Snapshot canon produced by content migration for plan ${planId}`
-        + (result.success ? '' : ` (partial — migration failed after ${applied.length} file(s) succeeded)`),
+        + (result.success ? '' : ` (partial — migration failed after ${result.filesProcessed} file(s) succeeded)`),
       userId,
       appliedMigrations: applied,
     });

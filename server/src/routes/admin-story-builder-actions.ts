@@ -239,12 +239,17 @@ adminStoryBuilderActionsRouter.post('/plans/:id/verify', async (req: AuthRequest
   try {
     const { id } = req.params as Record<string, string>;
 
+    // A late report must not replace the report or the harness block of a newer run.
+    const before = await queryOLTP<{ revision: string }>(
+      'SELECT updated_at::text AS revision FROM planning.plans WHERE id = $1',
+      [id],
+    );
     const report = await verifyPlan(id);
 
-    // Only while still migrated: a late report must not replace the harness block of a newer run.
     const updateResult = await queryOLTP(
-      `UPDATE planning.plans SET verification_report = $1, updated_at = NOW() WHERE id = $2 AND status = 'migrated'`,
-      [JSON.stringify(report), id],
+      `UPDATE planning.plans SET verification_report = $1, updated_at = NOW()
+        WHERE id = $2 AND status = 'migrated' AND updated_at::text = $3`,
+      [JSON.stringify(report), id, before.rows[0]?.revision],
     );
 
     if (updateResult.rowCount === 0) {

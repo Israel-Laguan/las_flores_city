@@ -19,7 +19,7 @@ import {
   upsertStoryBeat,
 } from './content-upserts.js';
 import { extractContentIds, getContentTypeFromPath } from './path-utils.js';
-import { recordBaselineRevisions } from '../services/RevisionService.js';
+import { findChangedSinceBaseline, recordBaselineRevisions } from '../services/RevisionService.js';
 
 const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
   character: 'characters',
@@ -265,11 +265,18 @@ export async function processStoryBeatData(data: any): Promise<string> {
   return slugs.join(',');
 }
 
+export interface CanonTracker {
+  /** `type:id` of every entity the run has seen. */
+  recorded: Set<string>;
+  /** Receives the rows a file had already written when it failed. */
+  applied: AppliedMigration[];
+}
+
 /**
- * Pass `recorded`, one set per run, to store each existing row as a canon revision before its first
+ * Pass a `tracker`, one per run, to store each existing row as a canon revision before its first
  * change. A later file touching the same row must not store the run's own output as its prior state.
  */
-export async function processContentFile(filePath: string, recorded?: Set<string>): Promise<AppliedMigration> {
+export async function processContentFile(filePath: string, tracker?: CanonTracker): Promise<AppliedMigration> {
   const contentType = getContentTypeFromPath(filePath);
   if (!contentType) throw new Error(`Could not determine content type from path: ${filePath}`);
 
@@ -278,35 +285,59 @@ export async function processContentFile(filePath: string, recorded?: Set<string
   if (!data) throw new Error(`Invalid ${contentType} data: content is empty`);
 
   const existingIds = await findExistingContent(contentType, data);
-  if (recorded) await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(id)));
+  if (tracker) {
+    const { recorded } = tracker;
+    await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(`${contentType}:${id}`)));
+    for (const id of existingIds) recorded.add(`${contentType}:${id}`);
+  }
+
+  const describe = (ids: string[]): AppliedMigration => {
+    const createdIds = ids.filter((id) => !existingIds.includes(id));
+    return {
+      filePath: path.relative(process.cwd(), filePath),
+      contentType,
+      contentId: ids.join(','),
+      action: ids.length > 0 && createdIds.length === ids.length ? 'created' : 'updated',
+      createdIds,
+    };
+  };
 
   let contentId: string;
-
-  switch (contentType) {
-    case 'character': contentId = await processCharacterData(data, filePath); break;
-    case 'dialogue': contentId = await processDialogueData(data); break;
-    case 'overlay': contentId = await processOverlayData(data); break;
-    case 'scene': contentId = await processSceneData(data); break;
-    case 'gig': contentId = await processGigData(data); break;
-    case 'vault': contentId = await processVaultData(data); break;
-    case 'mission': contentId = await processMissionData(data); break;
-    case 'story': contentId = await processStoryData(data); break;
-    case 'shop_item': contentId = await processShopItemData(data); break;
-    case 'location': contentId = await processLocationData(data); break;
-    case 'district': contentId = await processDistrictData(data); break;
-    case 'map_tile': contentId = await processMapTileData(data); break;
-    case 'story_beat': contentId = await processStoryBeatData(data); break;
-    default: throw new Error(`Unsupported content type: ${contentType}`);
+  try {
+    contentId = await writeContent(contentType, data, filePath);
+  } catch (error) {
+    // The upserts are not one transaction: report what was written, or a rollback would miss it.
+    if (tracker) {
+      try {
+        const changed = await findChangedSinceBaseline(contentType, await findExistingContent(contentType, data));
+        if (changed.length > 0) tracker.applied.push(describe(changed));
+      } catch (err: any) {
+        console.warn(`[revision] Could not find what ${filePath} wrote before failing:`, err?.message);
+      }
+    }
+    throw error;
   }
 
   const ids = contentId.split(',').filter(Boolean);
-  const createdIds = ids.filter((id) => !existingIds.includes(id));
-  for (const id of [...existingIds, ...ids]) recorded?.add(id);
-  return {
-    filePath: path.relative(process.cwd(), filePath),
-    contentType,
-    contentId,
-    action: ids.length > 0 && createdIds.length === ids.length ? 'created' : 'updated',
-    createdIds,
-  };
+  for (const id of ids) tracker?.recorded.add(`${contentType}:${id}`);
+  return describe(ids);
+}
+
+async function writeContent(contentType: ContentType, data: any, filePath: string): Promise<string> {
+  switch (contentType) {
+    case 'character': return processCharacterData(data, filePath);
+    case 'dialogue': return processDialogueData(data);
+    case 'overlay': return processOverlayData(data);
+    case 'scene': return processSceneData(data);
+    case 'gig': return processGigData(data);
+    case 'vault': return processVaultData(data);
+    case 'mission': return processMissionData(data);
+    case 'story': return processStoryData(data);
+    case 'shop_item': return processShopItemData(data);
+    case 'location': return processLocationData(data);
+    case 'district': return processDistrictData(data);
+    case 'map_tile': return processMapTileData(data);
+    case 'story_beat': return processStoryBeatData(data);
+    default: throw new Error(`Unsupported content type: ${contentType}`);
+  }
 }

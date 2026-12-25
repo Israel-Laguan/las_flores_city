@@ -54,6 +54,24 @@ describe('useEditor saves', () => {
     expect(editor.current.dirty).toBe(true);
   });
 
+  it('ignores a second save while one is running, and keeps text typed meanwhile unsaved', async () => {
+    let finish!: (value: unknown) => void;
+    putResult = () => new Promise((resolve) => { finish = resolve; });
+    const editor = await openFile();
+    act(() => editor.current.handleContentChange('name: Y'));
+    act(() => { void editor.current.handleSave(); });
+    act(() => editor.current.handleContentChange('name: Later'));
+    act(() => { void editor.current.handleSave(); });
+    expect(sentVersions).toEqual(['v1']);
+
+    await act(async () => finish({ success: true, data: { version: 'v2' } }));
+    expect(editor.current.dirty).toBe(true);
+    putResult = async () => ({ success: true, data: { version: 'v3' } });
+    await act(async () => { await editor.current.handleSave(); });
+    expect(sentVersions).toEqual(['v1', 'v2']);
+    expect(editor.current.dirty).toBe(false);
+  });
+
   it('does not edit or save the previous file while the next one loads', async () => {
     const editor = await openFile();
     let loaded!: (value: unknown) => void;

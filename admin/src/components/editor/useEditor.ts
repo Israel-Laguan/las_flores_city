@@ -31,6 +31,8 @@ export function useEditor() {
   // The loaded file's version; null until the selected file has loaded, which blocks edits. Replaced
   // on every load, so a save still in flight cannot change the next file's state.
   const baseRef = useRef<{ version: string } | null>(null);
+  const contentRef = useRef('');
+  const savingRef = useRef(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -90,7 +92,9 @@ export function useEditor() {
 
   const handleSave = useCallback(async () => {
     const base = baseRef.current;
-    if (!selectedPath || !dirty || !base) return;
+    // Ctrl+S skips the disabled button: a second save would send the version the first one replaces.
+    if (!selectedPath || !dirty || !base || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true); setSaveError(null); setSaveSuccess(false);
     try {
       const data = await adminFetch<{ success: boolean; data?: { version: string }; error?: string }>(
@@ -98,13 +102,14 @@ export function useEditor() {
       );
       if (data.success && data.data) base.version = data.data.version;
       if (baseRef.current !== base) return; // another file was opened meanwhile
-      if (data.success) { setOriginalContent(fileContent); setDirty(false); setSaveSuccess(true); setTimeout(() => setSaveSuccess(false), 3000); }
+      if (data.success) { setOriginalContent(fileContent); setDirty(contentRef.current !== fileContent); setSaveSuccess(true); setTimeout(() => setSaveSuccess(false), 3000); }
       else { setSaveError(data.error || 'Save failed'); }
-    } catch (err: any) { if (baseRef.current === base) setSaveError(err?.payload?.error || 'Save request failed'); } finally { setSaving(false); }
+    } catch (err: any) { if (baseRef.current === base) setSaveError(err?.payload?.error || 'Save request failed'); } finally { savingRef.current = false; setSaving(false); }
   }, [selectedPath, dirty, fileContent]);
 
   const handleContentChange = (value: string) => {
     if (!baseRef.current) return;
+    contentRef.current = value;
     setFileContent(value); setDirty(value !== originalContent); setSaveSuccess(false);
   };
 
