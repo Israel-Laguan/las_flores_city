@@ -7,15 +7,29 @@
 // eslint max-lines budget.
 // ============================================================
 
-import { ContentPlanSchema, type VerificationReport } from '@las-flores/shared';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import * as yaml from 'js-yaml';
+import { ContentPlanSchema, type ContentPlanItem, type VerificationReport } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
 import { migrateContent } from '../content/migrate.js';
+import { extractContentIds } from '../content/path-utils.js';
+import { resolveFilePath } from './ContentSkeletonGenerator.js';
 import { resolveContentDir } from './StoryBuilderLore.js';
 import { verifyPlanCrossReferences } from './PlanVerificationService.js';
-import { recordMigrationCanon } from './RevisionService.js';
+import { recordBaselineRevisions, recordMigrationCanon } from './RevisionService.js';
 import { conflictDetector } from './ConflictDetector.js';
 import { PlanNotFoundError, PlanStatusError } from './errors.js';
 import type { MigrationResult } from './StoryBuilderOrchestrator.js';
+
+/** Keep the pre-migration state of the entities a plan updates, so a rollback can restore it. */
+async function recordUpdateBaselines(items: ContentPlanItem[], contentDir: string): Promise<void> {
+  for (const item of items) {
+    if (item.action !== 'update') continue;
+    const data = yaml.load(await fs.readFile(path.join(contentDir, resolveFilePath(item)), 'utf-8'));
+    await recordBaselineRevisions(item.type, extractContentIds(item.type, data as Record<string, unknown>));
+  }
+}
 
 /**
  * Migrate a staged/approved plan to the database. Takes ownership of the
@@ -52,6 +66,9 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
     }
 
     const contentDir = resolveContentDir();
+
+    // Not best-effort: without a baseline, rolling back this plan would delete the updated entities.
+    await recordUpdateBaselines(result.rows[0].plan_json?.items ?? [], contentDir);
 
     const migrationResult = await migrateContent(contentDir, files);
 

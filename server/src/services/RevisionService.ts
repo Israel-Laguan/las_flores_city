@@ -308,6 +308,18 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
   emitAdminEvent('patch_rolled_back', { patchId, restored }, planId ?? undefined, userId);
   return { patchId, restored };
 }
+
+/**
+ * Store the current rows as revision 1 of entities that have no revision yet. Call before
+ * changing existing canon: rollbackPatch deletes an entity that has no prior revision.
+ */
+export async function recordBaselineRevisions(contentType: string, entityIds: string[]): Promise<void> {
+  const table = SNAPSHOT_TABLE_BY_TYPE[contentType];
+  if (!table) return;
+  await queryOLTP(`INSERT INTO planning.canon_revisions (entity_type, entity_id, revision_number, content_snapshot)
+    SELECT $1, t.id, 1, to_jsonb(t) FROM ${table} t WHERE t.id = ANY($2::uuid[]) ON CONFLICT DO NOTHING`, [contentType, entityIds]);
+}
+
 /**
  * Record canon changes produced by a successful `migrateContent`. Creates a
  * `patches` row (status `applied`) plus one `planning.canon_revisions` row per

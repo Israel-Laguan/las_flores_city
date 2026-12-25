@@ -1,0 +1,178 @@
+/**
+ * Integration test — Approve & Solidify migrates every file the plan wrote:
+ * created, updated, and existing files changed only by a link.
+ *
+ * Real OLTP rows and real file writes. Isolation: private UUIDs, a temp content dir
+ * via a process.cwd spy (re-created per test because restoreMocks strips it), rows
+ * removed in afterAll. Dialogue publishing, compiling and snapshots need MinIO (and
+ * compiling covers every tree in the shared DB), so those are stubbed.
+ */
+import { describe, test, expect, beforeAll, afterAll, beforeEach, jest } from '@jest/globals';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import * as yaml from 'js-yaml';
+import { queryOLTP } from '@las-flores/infra';
+
+jest.mock('../../src/services/AdminEventEmitter.js', () => ({ emitAdminEvent: jest.fn() }));
+jest.mock('../../src/content/compiler.js', () => ({
+  compileAllDialogueTrees: async () => ({ trees: 0, chunks: 0, failed: 0 }),
+}));
+jest.mock('../../src/services/ContentPublishService.js', () => ({
+  publishDialogueTree: async () => 'http://minio/solidify_upd_dialogue.json',
+}));
+jest.mock('../../src/services/SnapshotService.js', () => ({
+  buildSnapshotsForAllTrees: async () => ({ totalTrees: 0, totalSnapshots: 0, errors: [] }),
+}));
+
+import { migrateContent } from '../../src/content/migrate.js';
+import { rollbackPatch } from '../../src/services/RevisionService.js';
+import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
+import { stagePlan } from '../../src/services/StoryBuilderPlanOps.js';
+
+// Dedicated synthetic UUIDs (collision-avoidance): used by no other suite.
+const PLAN_ID = 'e5500000-0000-4000-8000-0000000000a1';
+const CHAR_ID = 'e5500000-0000-4000-8000-0000000000a2';
+const LINKED_ID = 'e5500000-0000-4000-8000-0000000000a3';
+const DIALOGUE_ID = 'e5500000-0000-4000-8000-0000000000a4';
+const STRAY_ID = 'e5500000-0000-4000-8000-0000000000a5';
+const NEW_ID = 'e5500000-0000-4000-8000-0000000000a7';
+const JOB_ID = 'e5500000-0000-4000-8000-0000000000a6';
+
+const base = { assetNeeds: [], dependsOn: [] };
+const updateCharacter = {
+  ...base, id: CHAR_ID, type: 'character', action: 'update', name: 'Upd Clerk', slug: 'solidify_upd_clerk',
+  fields: { title: 'New title' },
+};
+// No fields: only the link below changes this file.
+const linkedCharacter = {
+  ...base, id: LINKED_ID, type: 'character', action: 'update', name: 'Upd Linked', slug: 'solidify_upd_linked', fields: {},
+};
+const existingDialogue = {
+  ...base, id: DIALOGUE_ID, type: 'dialogue', action: 'update', name: 'Upd Talk', slug: 'solidify_upd_talk', fields: {},
+};
+const createCharacter = {
+  ...base, id: NEW_ID, type: 'character', action: 'create', name: 'Upd New', slug: 'solidify_upd_new',
+  fields: {
+    title: 'Created', description: 'Fixture character.',
+    metadata: { type: 'human', role: 'npc', faction: 'none', personality: 'calm' },
+  },
+};
+const plan = (items: unknown[], links: unknown[] = []): any => ({
+  id: PLAN_ID, description: 'Solidify updates fixture', status: 'approved', items, links,
+});
+const mixedPlan = plan(
+  [updateCharacter, linkedCharacter, existingDialogue, createCharacter],
+  [{ fromItem: LINKED_ID, toItem: DIALOGUE_ID, field: 'available_dialogues', action: 'add' }],
+);
+
+let tmpDir: string;
+let contentDir: string;
+
+async function cleanRows(): Promise<void> {
+  const ids = [CHAR_ID, LINKED_ID, DIALOGUE_ID, STRAY_ID, NEW_ID];
+  await queryOLTP('DELETE FROM planning.canon_revisions WHERE entity_id = ANY($1::uuid[])', [ids]);
+  await queryOLTP('DELETE FROM planning.patches WHERE plan_id = $1', [PLAN_ID]);
+  await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [PLAN_ID]);
+  await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [PLAN_ID]);
+  await queryOLTP('DELETE FROM dialogue_trees WHERE id = $1', [DIALOGUE_ID]);
+  await queryOLTP('DELETE FROM characters WHERE id = ANY($1::uuid[])', [ids]);
+  await queryOLTP(`DELETE FROM migration_log WHERE file_path LIKE '%solidify_upd_%'`);
+}
+
+async function writeYaml(rel: string, data: Record<string, unknown>): Promise<void> {
+  const file = path.join(contentDir, rel);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, yaml.dump(data), 'utf-8');
+}
+
+const character = (id: string, name: string) => ({
+  id, name, title: 'Old title', description: 'Fixture character.',
+  metadata: { type: 'human', role: 'npc', faction: 'none', personality: 'calm' },
+});
+
+async function seedPlan(planJson: unknown, status: string): Promise<void> {
+  await queryOLTP(
+    `INSERT INTO planning.plans (id, description, plan_json, status) VALUES ($1, 'Solidify updates fixture', $2::jsonb, $3)`,
+    [PLAN_ID, JSON.stringify(planJson), status],
+  );
+}
+
+const one = async (sql: string, id: string) => (await queryOLTP<any>(sql, [id])).rows[0];
+const planStatus = async () => (await one('SELECT status FROM planning.plans WHERE id = $1', PLAN_ID)).status;
+const title = async () => (await one('SELECT title FROM characters WHERE id = $1', CHAR_ID))?.title;
+const linkedDialogues = async () =>
+  (await one('SELECT available_dialogues FROM characters WHERE id = $1', LINKED_ID))?.available_dialogues;
+
+beforeAll(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'solidify-upd-'));
+  contentDir = path.join(tmpDir, 'content');
+});
+
+afterAll(async () => {
+  await cleanRows();
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+beforeEach(async () => {
+  jest.spyOn(process, 'cwd').mockReturnValue(path.join(tmpDir, 'server'));
+  await fs.rm(contentDir, { recursive: true, force: true });
+  await cleanRows();
+  // Existing canon, migrated the way boot does it: rows, but no canon revisions.
+  await writeYaml('characters/solidify_upd_clerk/char_solidify_upd_clerk.yaml', character(CHAR_ID, 'Upd Clerk'));
+  await writeYaml('characters/solidify_upd_linked/char_solidify_upd_linked.yaml', character(LINKED_ID, 'Upd Linked'));
+  await writeYaml('dialogues/solidify_upd_talk/dialogue_solidify_upd_talk.yaml', {
+    id: DIALOGUE_ID, name: 'Upd Talk', description: 'Fixture dialogue.', start_node_id: 'start',
+    nodes: { start: { id: 'start', type: 'narrator', text: 'Fixture line.', is_end: true } },
+  });
+  expect((await migrateContent(contentDir)).errors).toEqual([]);
+});
+
+describe('Approve & Solidify migrates every file the plan wrote', () => {
+  test('created, updated and link-only files all reach the database', async () => {
+    await seedPlan(mixedPlan, 'pending');
+    await runSolidify(PLAN_ID);
+
+    expect(await planStatus()).toBe('verified');
+    expect(await one('SELECT title FROM characters WHERE id = $1', NEW_ID)).toEqual({ title: 'Created' });
+    expect(await title()).toBe('New title');
+    expect(await linkedDialogues()).toEqual([DIALOGUE_ID]);
+  });
+
+  test('a resumed run migrates updates too', async () => {
+    await seedPlan(mixedPlan, 'failed');
+    const stage = await stagePlan(mixedPlan, PLAN_ID);
+    expect(stage).toMatchObject({ success: true, validationErrors: [] });
+    await queryOLTP(
+      `INSERT INTO planning.job_runs (id, plan_id, job_type, status, committed_stages, partial_result)
+       VALUES ($1, $2, 'solidify', 'running', '["harness","staging","publish","staged"]'::jsonb, $3::jsonb)`,
+      [JOB_ID, PLAN_ID, JSON.stringify({ stage, publish: { success: true, published: [], errors: [] } })],
+    );
+    await runSolidify(PLAN_ID, undefined, JOB_ID);
+
+    expect(await planStatus()).toBe('verified');
+    expect(await title()).toBe('New title');
+    expect(await linkedDialogues()).toEqual([DIALOGUE_ID]);
+  });
+
+  test('an update-only plan migrates its own file and nothing else', async () => {
+    await writeYaml('characters/solidify_upd_stray/char_solidify_upd_stray.yaml', character(STRAY_ID, 'Upd Stray'));
+    await seedPlan(plan([updateCharacter]), 'pending');
+    await runSolidify(PLAN_ID);
+
+    expect(await planStatus()).toBe('verified');
+    expect(await title()).toBe('New title');
+    expect(await one('SELECT id FROM characters WHERE id = $1', STRAY_ID)).toBeUndefined();
+  });
+
+  test('rolling back the plan restores updated entities and removes created ones', async () => {
+    await seedPlan(mixedPlan, 'pending');
+    await runSolidify(PLAN_ID);
+    const patch = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    await rollbackPatch(patch.id);
+
+    expect(await title()).toBe('Old title');
+    expect(await linkedDialogues()).toEqual([]);
+    expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+  });
+});
