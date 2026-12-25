@@ -46,7 +46,8 @@ import { emitAdminEvent } from './AdminEventEmitter.js';
 import { contentPlanService } from './ContentPlanService.js';
 import { resolveContentDir } from './StoryBuilderLore.js';
 import { applyDelta, applyDeltaEdge, getDeltasForPlan, getDeltaEdgesForPlan, clearDeltasForPlan, countDeltasForPlan, partitionDeltas, partitionDeltaEdges, deltaKey, normalizeKeyComponent, resolveEdgeTargetNameValue } from './GraphDeltaService.js';
-import { carryOverNonGraphItems, GraphExportError } from './GraphExporter.js';
+import { addAuthoredItems, deepMergeObjects } from './PlanRebuild.js';
+import { PlanStatusError } from './errors.js';
 import { isNeo4jEnabled, runNeo4jTransaction, runNeo4jQuery } from './Neo4jClient.js';
 import { reviewUrl } from '../planIntakeCore.js';
 import { EntityResolutionService } from './EntityResolutionService.js';
@@ -311,26 +312,6 @@ function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9_]+/g, '_')
     .replace(/^_+|_+$/g, '');
-}
-
-/** Deep-merge object-valued fields; arrays and scalars replace the existing value. */
-function deepMergeObjects(
-  base: Record<string, any>,
-  override: Record<string, any>,
-): Record<string, any> {
-  const result: Record<string, any> = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    const existing = result[key];
-    if (
-      value && typeof value === 'object' && !Array.isArray(value) &&
-      existing && typeof existing === 'object' && !Array.isArray(existing)
-    ) {
-      result[key] = deepMergeObjects(existing, value);
-    } else {
-      result[key] = value;
-    }
-  }
-  return result;
 }
 
 /** Find a base entity in the context by nodeType and nodeId. */
@@ -1261,9 +1242,9 @@ export class GraphIntakeService {
       const stored = ContentPlanSchema.safeParse(confirm.rows[0].plan_json);
       if (planJson && stored.success) {
         try {
-          planJson = carryOverNonGraphItems(planJson, stored.data);
+          planJson = addAuthoredItems(planJson, stored.data);
         } catch (err) {
-          if (!(err instanceof GraphExportError)) throw err;
+          if (!(err instanceof PlanStatusError)) throw err;
           // Keep the stored snapshot; approval reports the same problem to the author.
           console.warn(`[graph-intake] amended plan ${planId} snapshot not refreshed: ${err.message}`);
           planJson = null;

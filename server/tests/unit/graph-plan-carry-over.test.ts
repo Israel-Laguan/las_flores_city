@@ -1,7 +1,7 @@
 /**
  * A plan stored without the graph can later get graph deltas (chat, lore
- * regeneration). Approving or amending it then rebuilds `plan_json` from the
- * graph, which has no node type for gigs, vault items, shop items and beats.
+ * regeneration). Approving or amending it then rebuilds `plan_json` from those
+ * deltas, which know nothing about the author's other items.
  *
  * Runs the real approve, amend and export code; only Neo4j, Postgres and the LLM are stubbed.
  * Collision-avoidance: dedicated synthetic UUIDs (see AGENTS.md).
@@ -23,6 +23,7 @@ const ID = {
 
 let mockStored: any;
 let mockWritten: any[] = [];
+let mockDeltas: any[] = [];
 const mockDelta = {
   id: 'e4400000-0000-4000-8000-000000000020', planId: PLAN_ID, nodeType: 'Character', nodeId: CHARACTER_ID, op: 'MODIFY',
   fields: { name: 'Mara', description: 'Edited in chat' }, createdAt: '2026-08-15T00:00:00.000Z',
@@ -30,7 +31,7 @@ const mockDelta = {
 
 jest.mock('@las-flores/infra', () => {
   const query = async (text: string, params: any[] = []) => {
-    if (/UPDATE planning\.plans SET .*plan_json = /.test(text)) {
+    if (/UPDATE planning\.plans\s+SET .*plan_json = /.test(text)) {
       mockWritten.push(params.find((p) => p?.items));
       return { rows: [{ xmin: '1', plan_json: mockStored, graph_revision: 1 }], rowCount: 1 };
     }
@@ -59,7 +60,7 @@ jest.mock('../../src/services/Neo4jClient.js', () => ({
 }));
 jest.mock('../../src/services/GraphDeltaService.js', () => ({
   ...(jest.requireActual('../../src/services/GraphDeltaService.js') as object),
-  getDeltasForPlan: jest.fn(async () => [mockDelta]),
+  getDeltasForPlan: jest.fn(async () => mockDeltas),
   getDeltaEdgesForPlan: jest.fn(async () => []),
   buildPlanRevisionFromDeltasAndEdges: jest.fn(() => REVISION),
   getPlanDeltaRevisionWithEdges: jest.fn(async () => REVISION),
@@ -80,14 +81,15 @@ jest.mock('../../src/services/ChatService.js', () => ({
 
 import { approveAndSolidifyPlan } from '../../src/services/StoryBuilderOrchestrator.js';
 import { GraphIntakeService } from '../../src/services/GraphIntakeService.js';
+import { savePlan } from '../../src/services/PlanSaveService.js';
 
 const item = (type: keyof typeof ID, over: Record<string, unknown> = {}) => ({
   id: ID[type], type, action: 'create', name: `New ${type}`, slug: `new_${type}`, fields: { description: 'd' },
   assetNeeds: [], dependsOn: [], ...over,
 });
 const link = (fromItem: string, toItem: string) => ({ fromItem, toItem, field: 'x', action: 'set' });
-const store = (items: unknown[], links: unknown[] = []) => {
-  mockStored = { id: PLAN_ID, description: 'd', status: 'proposed', items, links };
+const store = (items: unknown[], links: unknown[] = [], _meta?: unknown) => {
+  mockStored = { id: PLAN_ID, description: 'd', status: 'proposed', items, links, _meta };
 };
 // The graph's copy of this item gets a new id on every export.
 const MARA = item('character', { action: 'update', name: 'Mara', slug: 'mara', entity_id: CHARACTER_ID });
@@ -95,7 +97,15 @@ const MARA = item('character', { action: 'update', name: 'Mara', slug: 'mara', e
 const approve = () => approveAndSolidifyPlan(PLAN_ID);
 const amend = () => new GraphIntakeService().amendPlanWithInstruction(PLAN_ID, 'Make Mara taller');
 
-beforeEach(() => { mockWritten = []; });
+const types = (plan: any) => plan.items.map((i: any) => i.type);
+// How graph intake marks the snapshots it writes.
+const GRAPH_BUILT = { scaffolded_at: '2026-08-15T00:00:00.000Z' };
+const LEO = {
+  ...mockDelta, id: 'e4400000-0000-4000-8000-000000000021', nodeId: 'e4400000-0000-4000-8000-000000000004', op: 'ADD',
+  fields: { name: 'Leo', slug: 'leo' },
+};
+
+beforeEach(() => { mockWritten = []; mockDeltas = [mockDelta]; });
 
 describe.each([['approving', approve], ['amending', amend]])('%s a plan that has graph deltas', (_name, run) => {
   it('keeps the items the graph has no node type for, with their links and dependencies', async () => {
@@ -117,8 +127,77 @@ describe.each([['approving', approve], ['amending', amend]])('%s a plan that has
   });
 });
 
-describe('a kept item that needs an item the graph does not hold', () => {
-  beforeEach(() => store([MARA, item('scene'), item('gig')], [link(ID.gig, ID.scene)]));
+describe.each([['approving', approve], ['amending', amend]])('%s a plan the author wrote', (_name, run) => {
+  it('keeps characters and scenes that have no graph delta', async () => {
+    store([MARA, item('scene'), item('character', { id: ID.gig })], [link(ID.scene, ID.gig)]);
+    await run();
+    expect(types(mockWritten[0])).toEqual(['character', 'scene', 'character']);
+    expect(mockWritten[0].links).toEqual([link(ID.scene, ID.gig)]);
+  });
+
+  it('applies a delta on top of the author\'s own edits to that item', async () => {
+    const assetNeeds = [{ promptType: 'portrait', targetField: 'asset_paths.portrait', status: 'pending' }];
+    store([{ ...MARA, fields: { title: 'Boss', description: 'old', metadata: { age: 40 } }, assetNeeds, dependsOn: [ID.scene] }, item('scene')]);
+    mockDeltas = [{ ...mockDelta, fields: { ...mockDelta.fields, metadata: { mood: 'calm' } } }];
+    await run();
+    expect(mockWritten[0].items[0]).toMatchObject({
+      fields: { title: 'Boss', description: 'Edited in chat', metadata: { age: 40, mood: 'calm' } }, assetNeeds, dependsOn: [ID.scene],
+    });
+  });
+});
+
+describe('graph changes the author discards', () => {
+  it('stay discarded in a plan the graph built', async () => {
+    store([MARA, item('scene')], [], GRAPH_BUILT);
+    await approve();
+    expect(types(mockWritten[0])).toEqual(['character']);
+  });
+
+  it('stay discarded in a plan the author wrote and then amended', async () => {
+    store([MARA, item('scene')]);
+    mockDeltas = [mockDelta, LEO];
+    await amend();
+    expect(mockWritten[0].items.map((i: any) => i.name)).toEqual(['Mara', 'Leo', 'New scene']);
+
+    // The edit to Mara is discarded; Leo remains.
+    mockStored = mockWritten[0];
+    mockDeltas = [LEO];
+    await approve();
+    const [leo, ...authored] = mockWritten[1].items;
+    expect(leo.name).toBe('Leo');
+    expect(authored).toEqual([MARA, item('scene')]);
+
+    // Discarding Leo instead removes only Leo.
+    mockStored = mockWritten[0];
+    mockDeltas = [mockDelta];
+    await approve();
+    expect(mockWritten[2].items.map((i: any) => i.name)).toEqual(['Mara', 'New scene']);
+  });
+
+  it('keeps the draft picked for an author\'s item when a failed plan is approved again', async () => {
+    store([MARA, item('scene')]);
+    await approve();
+    const failed = mockWritten[0];
+    failed.items[1].fields.asset_paths = { background: 'picked.png' };
+    mockStored = failed;
+    await approve();
+    expect(mockWritten[1].items[1].fields.asset_paths).toEqual({ background: 'picked.png' });
+  });
+});
+
+describe('saving a plan the graph once rebuilt', () => {
+  it('makes everything in it the author\'s', async () => {
+    store([MARA], [], GRAPH_BUILT);
+    const edited = { ...mockStored, items: [MARA, item('scene')] };
+    await savePlan(PLAN_ID, { status: 'proposed', plan_json: mockStored, updated_at: 't' }, edited);
+    mockStored = mockWritten[0];
+    await approve();
+    expect(types(mockWritten[1])).toEqual(['character', 'scene']);
+  });
+});
+
+describe('a gig that needs a discarded scene', () => {
+  beforeEach(() => store([MARA, item('scene'), item('gig')], [link(ID.gig, ID.scene)], GRAPH_BUILT));
 
   it('blocks approval and names both', async () => {
     await expect(approve()).rejects.toMatchObject({

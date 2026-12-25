@@ -26,7 +26,6 @@ import {
   type ContentLink,
   type GraphDelta,
   type GraphDeltaEdge,
-  CONTENT_TYPE_TO_NODE_TYPE,
   NODE_TYPE_TO_CONTENT_TYPE,
   findEdgeMapping,
   UNSUPPORTED_EDGE_TYPES,
@@ -348,41 +347,6 @@ function resolveEdgeLinks(
     }
   }
   return links;
-}
-
-/**
- * Add the stored plan's items whose type the graph cannot hold (gig, vault, shop
- * item, story beat, …) to a plan rebuilt from the graph, with their links.
- * Throws `GraphExportError` when one needs an item the rebuilt plan lacks.
- */
-export function carryOverNonGraphItems(graphPlan: ContentPlan, stored: ContentPlan): ContentPlan {
-  const carried = stored.items.filter((i) => !CONTENT_TYPE_TO_NODE_TYPE[i.type]);
-  if (carried.length === 0) return graphPlan;
-  const carriedIds = new Set(carried.map((i) => i.id));
-
-  // The rebuild gives items new ids, so match the ones it holds by identity.
-  const newId = (id: string, neededBy: string): string => {
-    if (carriedIds.has(id)) return id;
-    const old = stored.items.find((i) => i.id === id);
-    const match = graphPlan.items.find((i) => i.id === id || (old && i.type === old.type
-      && (i.slug === old.slug || (old.entity_id !== undefined && i.entity_id === old.entity_id))));
-    if (!match) {
-      throw new GraphExportError(`"${neededBy}" is linked to "${old?.name ?? id}", which is not among this plan's graph changes and would be lost. Add it to the graph, or discard the plan's graph changes, then retry.`);
-    }
-    return match.id;
-  };
-  const nameOf = (id: string) => stored.items.find((i) => i.id === id)?.name ?? id;
-
-  return {
-    ...graphPlan,
-    items: [...graphPlan.items, ...carried.map((i) => ({ ...i, dependsOn: i.dependsOn.map((d) => newId(d, i.name)) }))],
-    links: [
-      ...graphPlan.links,
-      ...stored.links
-        .filter((l) => carriedIds.has(l.fromItem) || carriedIds.has(l.toItem))
-        .map((l) => ({ ...l, fromItem: newId(l.fromItem, nameOf(l.toItem)), toItem: newId(l.toItem, nameOf(l.fromItem)) })),
-    ],
-  };
 }
 
 /** Build the export payload for one plan. Throws `GraphExportError` on a block. */
