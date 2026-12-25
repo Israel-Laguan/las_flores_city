@@ -46,6 +46,7 @@ import { emitAdminEvent } from './AdminEventEmitter.js';
 import { contentPlanService } from './ContentPlanService.js';
 import { resolveContentDir } from './StoryBuilderLore.js';
 import { applyDelta, applyDeltaEdge, getDeltasForPlan, getDeltaEdgesForPlan, clearDeltasForPlan, countDeltasForPlan, partitionDeltas, partitionDeltaEdges, deltaKey, normalizeKeyComponent, resolveEdgeTargetNameValue } from './GraphDeltaService.js';
+import { carryOverNonGraphItems, GraphExportError } from './GraphExporter.js';
 import { isNeo4jEnabled, runNeo4jTransaction, runNeo4jQuery } from './Neo4jClient.js';
 import { reviewUrl } from '../planIntakeCore.js';
 import { EntityResolutionService } from './EntityResolutionService.js';
@@ -1229,8 +1230,8 @@ export class GraphIntakeService {
     await withOLTPTransaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
-      const confirm = await client.query<{ status: string }>(
-        'SELECT status FROM planning.plans WHERE id = $1 FOR UPDATE',
+      const confirm = await client.query<{ status: string; plan_json: unknown }>(
+        'SELECT status, plan_json FROM planning.plans WHERE id = $1 FOR UPDATE',
         [planId],
       );
       if (confirm.rows.length === 0) {
@@ -1256,6 +1257,17 @@ export class GraphIntakeService {
           `[graph-intake] amended plan ${planId} snapshot failed schema validation: ` +
           (parsedPlan.success ? '' : parsedPlan.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')),
         );
+      }
+      const stored = ContentPlanSchema.safeParse(confirm.rows[0].plan_json);
+      if (planJson && stored.success) {
+        try {
+          planJson = carryOverNonGraphItems(planJson, stored.data);
+        } catch (err) {
+          if (!(err instanceof GraphExportError)) throw err;
+          // Keep the stored snapshot; approval reports the same problem to the author.
+          console.warn(`[graph-intake] amended plan ${planId} snapshot not refreshed: ${err.message}`);
+          planJson = null;
+        }
       }
 
       // Capture the row's `xmin`, the canonical `plan_json`, and the monotonic
