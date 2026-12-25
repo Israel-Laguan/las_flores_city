@@ -25,9 +25,12 @@ jest.mock('../../src/content/migrate.js', () => ({
   migrateContent: jest.fn(),
 }));
 
+// closeMigrationPatch runs for real; only what it reads and writes is mocked.
 jest.mock('../../src/services/RevisionService.js', () => ({
   recordMigrationCanon: jest.fn(async () => 'patch-partial-00000000-0000-4000-8000-000000000001'),
+  findChangedSinceBaseline: jest.fn(async (_type: string, ids: string[]) => ids),
 }));
+jest.mock('../../src/content/upsert.js', () => ({ findExistingContent: jest.fn(async () => []) }));
 
 jest.mock('../../src/services/StoryBuilderLore.js', () => ({
   resolveContentDir: jest.fn(() => '/tmp/content'),
@@ -52,6 +55,8 @@ const USER_ID = 'b9f2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c7f';
 const CHAR_ID = 'b1a2b3c4-0000-4000-8000-0000000000aa';
 const SCENE_ID = 'b1a2b3c4-0000-4000-8000-0000000000bb';
 
+const OPEN_PATCH_ID = 'b1a2b3c4-0000-4000-8000-0000000000cc';
+
 const PLAN_ROW = { plan_json: { id: PLAN_ID, status: 'staged' }, status: 'staged' };
 
 function selectPlanRow() {
@@ -68,6 +73,13 @@ function updateStatus(status: string) {
 
 /** Like the real migrateContent, hands the result to the recorder before returning it. */
 function migrateReturns(result: any) {
+  // The patch opened before the first write lists what the run could touch.
+  const ops = result.appliedMigrations.filter((m: any) => m.action !== 'skipped').map((m: any) => ({
+    entityType: m.contentType, entityId: m.contentId, op: m.action === 'created' ? 'create' : 'update',
+  }));
+  mockQueryOLTP.mockResolvedValueOnce({
+    rows: [{ id: OPEN_PATCH_ID, patch_json: { ops, tileFiles: [] } }], rowCount: 1, command: 'SELECT', oid: 0, fields: [],
+  });
   mockMigrateContent.mockImplementationOnce(async (_dir, _files, options) => {
     await options?.recordCanon?.(result);
     return result;
@@ -108,6 +120,7 @@ describe('migrateStagedPlan — partial-failure audit coverage', () => {
     // 2) recordMigrationCanon is called despite the failure.
     expect(mockRecord).toHaveBeenCalledTimes(1);
     const callArg = mockRecord.mock.calls[0][0];
+    expect(callArg.patchId).toBe(OPEN_PATCH_ID);
     expect(callArg.planId).toBe(PLAN_ID);
     expect(callArg.userId).toBe(USER_ID);
     // Applied only includes created/updated, not skipped.

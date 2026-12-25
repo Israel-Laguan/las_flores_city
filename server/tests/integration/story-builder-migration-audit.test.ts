@@ -28,9 +28,14 @@ import { migrateContent } from '../../src/content/migrate.js';
 
 const { Pool } = pg;
 
-/** Like the real migrateContent, hands the result to the recorder before returning it. */
+/** Like the real migrateContent: announces what it will write, writes it, then hands over the result. */
 function migrateReturns(result: Awaited<ReturnType<typeof migrateContent>>) {
   (migrateContent as jest.MockedFunction<typeof migrateContent>).mockImplementationOnce(async (_dir, _files, options) => {
+    const pending = result.appliedMigrations.filter((m) => m.action !== 'skipped');
+    await options?.openCanon?.(pending.map(({ contentType, contentId, action }) => ({
+      contentType, data: { id: contentId }, existingIds: action === 'created' ? [] : [contentId],
+    })));
+    await pool.query(`UPDATE scenes SET description = 'changed' WHERE id = ANY($1::uuid[])`, [pending.map((m) => m.contentId)]);
     await options?.recordCanon?.(result);
     return result;
   });

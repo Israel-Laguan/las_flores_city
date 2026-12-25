@@ -26,7 +26,8 @@ jest.mock('../../src/services/SnapshotService.js', () => ({
 }));
 
 import { migrateContent } from '../../src/content/migrate.js';
-import { listRevisions, recordMigrationCanon, rollbackPatch } from '../../src/services/RevisionService.js';
+import { openMigrationPatch } from '../../src/services/MigrationPatchService.js';
+import { listRevisions, recordMigrationCanon, rejectPatch, rollbackPatch } from '../../src/services/RevisionService.js';
 import { migrateStagedPlan } from '../../src/services/StoryBuilderMigration.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
 import { stagePlan } from '../../src/services/StoryBuilderPlanOps.js';
@@ -229,6 +230,44 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(result.skipped).toEqual([]);
   });
 
+  test.each(['before its first write', 'after its last write'])('can be rolled back when the server died %s', async (moment) => {
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'old')] });
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'new'), tile(1, 'new')] });
+    await seedPlan(mixedPlan, 'staged');
+    expect(await stagePlan(mixedPlan, PLAN_ID)).toMatchObject({ success: true });
+
+    const died = await migrateContent(contentDir, undefined, {
+      openCanon: async (pending) => {
+        await openMigrationPatch(PLAN_ID, pending);
+        if (moment === 'before its first write') throw new Error('server died');
+      },
+      // No recordCanon: the run never got there.
+    });
+    expect(died.success).toBe(moment === 'after its last write');
+    // On restart, the boot migration runs before the plan's job resumes.
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    expect([await title(), await tiles()]).toEqual(['New title', [{ x: 0, terrain_type: 'new' }, { x: 1, terrain_type: 'new' }]]);
+
+    const open = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    await expect(rejectPatch(open.id, 'no')).rejects.toThrow(/interrupted/);
+
+    const resumed = await migrateStagedPlan(PLAN_ID);
+    expect(resumed).toMatchObject({ success: true, migrationResult: { filesProcessed: 0 } });
+    const patches = (await queryOLTP<any>('SELECT id, status FROM planning.patches WHERE plan_id = $1', [PLAN_ID])).rows;
+    expect(patches).toEqual([{ id: open.id, status: 'applied' }]);
+
+    expect((await rollbackPatch(patches[0].id)).skipped).toEqual([]);
+    expect(await title()).toBe('Old title');
+    expect(await linkedDialogues()).toEqual([]);
+    expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+    expect(await tiles()).toEqual([{ x: 0, terrain_type: 'old' }]);
+  });
+
   test('two files of one run touching the same tile still count as one create', async () => {
     await queryOLTP(
       `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
@@ -354,7 +393,7 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(await description()).toBe('From the location file.');
     for (const type of ['scene', 'location']) {
       expect((await listRevisions(type, SCENE_ID)).map((r) => [r.entityType, r.revisionNumber]))
-        .toEqual([['location', 5], ['scene', 1], ['scene', 2], ['scene', 3]]);
+        .toEqual([['location', 5], ['scene', 1], ['scene', 2]]);
     }
 
     const result = await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);

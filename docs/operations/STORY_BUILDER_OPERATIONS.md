@@ -658,6 +658,26 @@ a Postgres advisory lock on the plan, which disappears with the process, so ther
 - Exception: plans created from a template (`_meta.template_replay`) skip the conflict check and overwrite
   whatever is at their target path, including another plan's file.
 
+### Edits after staging
+
+Migrating a plan publishes its files as they are on disk at that moment, not as staging wrote them. This is
+intended: `content/` is the source of truth, asset publishing changes staged files on purpose, and a server
+restart publishes any changed file anyway. An edit made after staging becomes part of the plan's patch, so
+rolling the patch back undoes it in the database too. To review what will be published, run `git diff content/`.
+
+### Interrupted migration
+
+Before its first write, a migration stores a `proposed` patch that lists every entity it may create or change,
+with the current rows as baselines. When it ends, the patch becomes `applied` and can be rolled back. If the
+server dies in between, the patch stays `proposed` and can't be rejected or rolled back until the plan is
+migrated again. A solidify job resumes by itself and completes it, also when the restart already published the
+plan's remaining files. A manual `/migrate` does not resume: the plan stays at `migrating`. Set it back, then
+call `/migrate` again:
+
+```sql
+UPDATE planning.plans SET status = 'staged' WHERE id = '<plan-uuid>' AND status = 'migrating';
+```
+
 ### Concurrent writes to one YAML
 
 Staging, asset publishing, promotion, asset assignment, draft selection, the content linker and the content

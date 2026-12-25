@@ -59,13 +59,19 @@ function snapshotSql(table: string): string {
     : 'to_jsonb(t)';
 }
 
+export function isSnapshotable(contentType: string): boolean {
+  return SNAPSHOT_TABLE_BY_TYPE[contentType] !== undefined;
+}
+
 export interface MigrationPatchInput {
+  /** The open patch of this migration, if it has one; otherwise a new patch is created. */
+  patchId?: string;
   planId: string;
   title: string;
   description?: string;
   userId?: string;
   /** contentType + contentId pairs from `migrateContent().appliedMigrations`. */
-  appliedMigrations: Array<{ contentType: string; contentId: string; action: string; createdIds?: string[] }>;
+  appliedMigrations: Array<{ contentType: string; contentId: string; action: string }>;
 }
 
 /**
@@ -191,13 +197,18 @@ export async function applyPatch(patchId: string, userId?: string): Promise<void
 export async function rejectPatch(patchId: string, conflictReason: string, userId?: string): Promise<void> {
   await withOLTPTransaction(async (client) => {
     const exec = (text: string, params: any[]): Promise<pg.QueryResult> => client.query(text, params);
-    const load = await exec('SELECT status FROM planning.patches WHERE id = $1 FOR UPDATE', [patchId]);
+    const load = await exec(
+      `SELECT status, patch_json ? 'tileFiles' AS migrating FROM planning.patches WHERE id = $1 FOR UPDATE`, [patchId]);
     if (load.rows.length === 0) throw new PatchNotFoundError(patchId);
     // Only a `proposed` patch may be rejected. Rejecting an `applied` patch
     // would strand its planning.canon_revisions in an unreachable state (rollback only
     // accepts `applied`), so restrict the transition here.
     if (load.rows[0].status !== 'proposed') {
       throw new PatchStatusError(`Only proposed patches can be rejected. Current: ${load.rows[0].status}`);
+    }
+    // Opened by openMigrationPatch: without it, what the migration wrote could not be rolled back.
+    if (load.rows[0].migrating) {
+      throw new PatchStatusError('This patch belongs to a migration that is running or was interrupted. Migrate the plan again to finish it.');
     }
     await exec(
       `UPDATE planning.patches
@@ -393,7 +404,7 @@ export async function findChangedSinceBaseline(contentType: string, entityIds: s
  * must not fail the whole migration.
  */
 export async function recordMigrationCanon(input: MigrationPatchInput): Promise<string> {
-  const patchId = uuidv4();
+  const patchId = input.patchId ?? uuidv4();
   const ops: PatchOp[] = [];
 
   await withOLTPTransaction(async (client) => {
@@ -401,7 +412,9 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
     await exec(
       `INSERT INTO planning.patches
          (id, plan_id, title, description, patch_json, status, applied_by, applied_at, created_by)
-       VALUES ($1, $2, $3, $4, $5::jsonb, 'applied', $6, NOW(), $7)`,
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'applied', $6, NOW(), $7)
+       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description,
+         status = EXCLUDED.status, applied_by = EXCLUDED.applied_by, applied_at = EXCLUDED.applied_at`,
       [
         patchId,
         input.planId || null,
@@ -432,7 +445,7 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
         const op: PatchOp = {
           entityType,
           entityId,
-          op: m.action === 'created' || m.createdIds?.includes(entityId) ? 'create' : 'update',
+          op: m.action === 'created' ? 'create' : 'update',
           after: after.snapshot,
         };
         ops.push(op);
