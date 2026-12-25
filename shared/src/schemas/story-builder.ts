@@ -113,6 +113,8 @@ const ContentPlanMetaSchema = z.object({
   // M28: a one-shot revision identity stamped when the graph exporter emits a
   // ContentPlan, so re-approves after drift resync produce a distinct plan_json.
   plan_revision: zodUuid().optional(),
+  // The author's own items and links, kept when the graph rebuilds the plan (see PlanRebuild).
+  authored: z.object({ items: z.array(ContentPlanItemSchema), links: z.array(ContentLinkSchema) }).optional(),
 }).optional();
 
 export const ContentPlanSchema = z.object({

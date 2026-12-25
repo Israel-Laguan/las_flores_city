@@ -147,9 +147,9 @@ const TODO_FIELDS: Record<string, string[]> = {
   dialogue: ['description'],
   mission: ['description'],
   overlay: ['description'],
-  vault: ['description'],
-  gig: ['description', 'reward'],
-  shop_item: ['description'],
+  vault: ['description', 'item_type'],
+  gig: ['description', 'time_block_cost', 'credit_payout'],
+  shop_item: ['description', 'item_type'],
 };
 
 function addTodoFields(item: ContentPlanItem): boolean {

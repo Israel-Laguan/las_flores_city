@@ -41,13 +41,13 @@ ${CONTENT_TYPES.join(', ')}
 - dialogue: name, description, lore_path
 - overlay: name, description, target_tree_id, modifications, lore_path
 - mission: title, description, lore_path
-- story: name, description, beats
-- shop_item: name, description, price, currency
+- story: name, description, beats (array of { slug, label, order, description })
+- shop_item: name, description, item_type (ui_theme, avatar_border or character_skin), price (integer), currency_type (credits or gold_credits), asset_url (optional; never invent one)
 - location: name, description, district, tags, history, daytime, nightlife, lore_path
 - map_tile: district_id, x, y, terrain_type
-- story_beat: id, description
-- gig: name, description, reward
-- vault: name, description, item_type
+- story_beat: name, description, metadata.order (integer no other beat uses)
+- gig: name, description, time_block_cost (integer 1-48), credit_payout (integer, at least 1)
+- vault: name, description, item_type (clue, memento or premium_cg), thumbnail_url and media_path (optional; never invent them)
 
 ## Existing content (avoid duplicates)
 - Characters: ${e.chars}
@@ -132,13 +132,13 @@ ${CONTENT_TYPES.join(', ')}
 - dialogue: name, description, lore_path
 - overlay: name, description, target_tree_id, modifications, lore_path
 - mission: title, description, lore_path
-- story: name, description, beats
-- shop_item: name, description, price, currency
+- story: name, description, beats (array of { slug, label, order, description })
+- shop_item: name, description, item_type (ui_theme, avatar_border or character_skin), price (integer), currency_type (credits or gold_credits), asset_url (optional; never invent one)
 - location: name, description, district, tags, history, daytime, nightlife, lore_path
 - map_tile: district_id, x, y, terrain_type
-- story_beat: id, description
-- gig: name, description, reward
-- vault: name, description, item_type
+- story_beat: name, description, metadata.order (integer no other beat uses)
+- gig: name, description, time_block_cost (integer 1-48), credit_payout (integer, at least 1)
+- vault: name, description, item_type (clue, memento or premium_cg), thumbnail_url and media_path (optional; never invent them)
 
 ## Existing content (avoid duplicates)
 - Characters: ${existingChars}
@@ -214,13 +214,13 @@ ${CONTENT_TYPES.join(', ')}
 - dialogue: name, description, lore_path
 - overlay: name, description, target_tree_id, modifications, lore_path
 - mission: title, description, lore_path
-- story: name, description, beats
-- shop_item: name, description, price, currency
+- story: name, description, beats (array of { slug, label, order, description })
+- shop_item: name, description, item_type (ui_theme, avatar_border or character_skin), price (integer), currency_type (credits or gold_credits), asset_url (optional; never invent one)
 - location: name, description, district, tags, history, daytime, nightlife, lore_path
 - map_tile: district_id, x, y, terrain_type
-- story_beat: id, description
-- gig: name, description, reward
-- vault: name, description, item_type
+- story_beat: name, description, metadata.order (integer no other beat uses)
+- gig: name, description, time_block_cost (integer 1-48), credit_payout (integer, at least 1)
+- vault: name, description, item_type (clue, memento or premium_cg), thumbnail_url and media_path (optional; never invent them)
 
 ## Existing content (avoid duplicates)
 - Characters: ${e.chars}
@@ -277,13 +277,13 @@ ${CONTENT_TYPES.join(', ')}
 - dialogue: name, description, lore_path
 - overlay: name, description, target_tree_id, modifications, lore_path
 - mission: title, description, lore_path
-- story: name, description, beats
-- shop_item: name, description, price, currency
+- story: name, description, beats (array of { slug, label, order, description })
+- shop_item: name, description, item_type (ui_theme, avatar_border or character_skin), price (integer), currency_type (credits or gold_credits), asset_url (optional; never invent one)
 - location: name, description, district, tags, history, daytime, nightlife, lore_path
 - map_tile: district_id, x, y, terrain_type
-- story_beat: id, description
-- gig: name, description, reward
-- vault: name, description, item_type
+- story_beat: name, description, metadata.order (integer no other beat uses)
+- gig: name, description, time_block_cost (integer 1-48), credit_payout (integer, at least 1)
+- vault: name, description, item_type (clue, memento or premium_cg), thumbnail_url and media_path (optional; never invent them)
 
 ## Existing content (avoid duplicates)
 - Characters: ${e.chars}

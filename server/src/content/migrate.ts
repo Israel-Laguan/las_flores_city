@@ -65,7 +65,7 @@ async function isTargetContentPresent(contentType: ContentType, data: Record<str
 
 async function areContentReferencesPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
   if (contentType === 'vault') {
-    const items = (data.vault_items as Array<{ id: string; mission_id?: string }>) || [];
+    const items = (data.vault_items as Array<{ id: string; mission_id?: string }>) || [data as { id: string; mission_id?: string }];
 
     for (const item of items) {
       if (!item.mission_id) {

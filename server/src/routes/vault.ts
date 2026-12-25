@@ -82,6 +82,7 @@ vaultRouter.get('/media/:itemId', authMiddleware, async (req: AuthRequest, res: 
     const query = `
       SELECT
         v.media_path,
+        v.thumbnail_url,
         v.item_type,
         v.requires_signed_url,
         ue.is_nsfw_unlocked
@@ -92,6 +93,7 @@ vaultRouter.get('/media/:itemId', authMiddleware, async (req: AuthRequest, res: 
     `;
     const { rows } = await queryOLTP<{
       media_path: string;
+      thumbnail_url: string;
       item_type: string;
       requires_signed_url: boolean;
       is_nsfw_unlocked: boolean | null;
@@ -105,7 +107,7 @@ vaultRouter.get('/media/:itemId', authMiddleware, async (req: AuthRequest, res: 
       });
     }
 
-    const { media_path, item_type, requires_signed_url, is_nsfw_unlocked } = rows[0];
+    const { media_path, thumbnail_url, item_type, requires_signed_url, is_nsfw_unlocked } = rows[0];
 
     if (item_type === 'premium_cg' && !is_nsfw_unlocked) {
       return res.status(403).json({
@@ -116,7 +118,8 @@ vaultRouter.get('/media/:itemId', authMiddleware, async (req: AuthRequest, res: 
     }
 
     const shouldSign = requires_signed_url || item_type === 'premium_cg';
-    const url = shouldSign
+    // No media authored yet: show the thumbnail, which is the placeholder image if that is missing too.
+    const url = !media_path ? thumbnail_url : shouldSign
       ? MediaSigner.generateSecureUrl(media_path)
       : `${process.env.CDN_BASE_URL || ''}${media_path.startsWith('/') ? media_path : `/${media_path}`}`;
 

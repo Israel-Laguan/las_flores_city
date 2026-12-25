@@ -13,6 +13,7 @@ import {
 } from '../../src/services/Neo4jClient.js';
 import { clearDeltasForPlan, getDeltasForPlan, getDeltaEdgesForPlan } from '../../src/services/GraphDeltaService.js';
 import { ensureGraphConstraints } from '../../src/services/GraphBaseService.js';
+import { exportContentPlan } from '../../src/services/GraphExporter.js';
 import { adminStoryBuilderRouter } from '../../src/routes/admin-story-builder.js';
 import { seedAliases, pruneOrphanAliases, loadSeedAliases } from '../../src/services/GraphAliasService.js';
 import { EntityResolutionService } from '../../src/services/EntityResolutionService.js';
@@ -373,16 +374,15 @@ describe('M50 graph-intake alias + resolution integration', () => {
 
   test('EntityResolutionService resolves curated aliases against the live graph', async () => {
     if (!neo4jLive) return;
-    const svc = new EntityResolutionService(new Neo4jCandidateSource());
+    const source = new Neo4jCandidateSource();
+    const svc = new EntityResolutionService(source);
+    const canon = await source.listCandidates();
     const aliases = await loadSeedAliases();
     expect(aliases.length).toBeGreaterThan(0);
     for (const a of aliases) {
+      // seedAliases skips an alias whose target is not in this graph.
+      if (!canon.some((c) => c.nodeType === a.nodeType && c.name === a.targetName)) continue;
       const block = await svc.resolve(a.alias, { targetNodeType: a.nodeType });
-      // A curated alias that seedAliases linked must match its target. Skip the
-      // rare case where the target node is absent from this graph (e.g. a
-      // district not yet seeded), but otherwise the alias must resolve to it.
-      if (block.status === 'unresolved' && block.candidates.length === 0) continue;
-      expect(block.candidates.length).toBeGreaterThan(0);
       expect(block.candidates.map((c) => c.name)).toContain(a.targetName);
     }
   });
@@ -568,7 +568,7 @@ describe('fail-open graph intake (unresolvable references)', () => {
     expect(annotation!.type).toBe('suggestion');
   }, 30000);
 
-  test('a fully resolvable plan produces no notes', async () => {
+  test('a fully resolvable plan produces no notes about references', async () => {
     if (!neo4jLive) return;
     const result = await intakeWith(
       [
@@ -587,7 +587,9 @@ describe('fail-open graph intake (unresolvable references)', () => {
 
     // An ADD with no references and no edges has nothing to resolve, so the
     // fail-open machinery must stay silent rather than inventing notes.
-    expect(result.notes).toEqual([]);
+    // Notes about the plan as a whole (M50c) are separate, and always include the mock provider's.
+    const aboutThePlan = ['duplicate_entity', 'ungrounded_plan', 'mock_provider'];
+    expect(result.notes.filter((n: IntakeNote) => !aboutThePlan.includes(n.kind ?? ''))).toEqual([]);
     expect(await getDeltasForPlan(result.planId)).toHaveLength(1);
   }, 30000);
 });
@@ -655,14 +657,14 @@ describe('GraphIntakeService.amendPlanWithInstruction — unscoped free-form ame
     }
   }, 30000);
 
-  test('a free-form instruction remakes a plan-local entity in place (MERGE, deltaCount unchanged)', async () => {
+  test.each(['Character', 'Location'])('a free-form instruction remakes a plan-local %s in place (MERGE, deltaCount unchanged)', async (nodeType) => {
     if (!neo4jLive) return;
     const result = await intakeWith(
       [
         {
           id: DIEGO_ADD,
           planId: '',
-          nodeType: 'Character',
+          nodeType,
           nodeId: DIEGO_SLUG,
           op: 'ADD',
           fields: { name: 'Diego el Mock', role: 'bartender' },
@@ -684,10 +686,19 @@ describe('GraphIntakeService.amendPlanWithInstruction — unscoped free-form ame
         deltas: [{
           id: 'd3200012-0000-4000-8000-000000000012',
           planId: result.planId,
-          nodeType: 'Character',
+          nodeType,
           nodeId: DIEGO_SLUG,
           op: 'MODIFY',
           fields: { name: 'Diego el Mock', role: 'bouncer' },
+          createdAt: new Date().toISOString(),
+        }, {
+          // An id the model made up is skipped with a note, not an error for the whole reply.
+          id: 'd3200013-0000-4000-8000-000000000013',
+          planId: result.planId,
+          nodeType: 'Character',
+          nodeId: 'nobody',
+          op: 'MODIFY',
+          fields: { name: 'Nobody' },
           createdAt: new Date().toISOString(),
         }],
         deltaEdges: [],
@@ -702,13 +713,16 @@ describe('GraphIntakeService.amendPlanWithInstruction — unscoped free-form ame
       );
 
       expect(amend.appliedCount).toBe(1);
+      expect(amend.notes).toContainEqual(expect.objectContaining({ kind: 'missing_base_node', nodeId: 'nobody' }));
       // Remake merges in place — no duplicate delta created (AC2).
       expect(amend.deltaCount).toBe(1);
       const deltas = await getDeltasForPlan(result.planId);
       expect(deltas).toHaveLength(1);
       expect(deltas[0].nodeId).toBe(DIEGO_SLUG);
-      expect(deltas[0].op).toBe('MODIFY');
       expect(deltas[0].fields.role).toBe('bouncer');
+      // Diego is still new to the game, so the plan must keep creating him.
+      expect(deltas[0].op).toBe('ADD');
+      expect((await exportContentPlan(result.planId, 'd')).items).toMatchObject([{ action: 'create', slug: DIEGO_SLUG }]);
     } finally {
       chatService.chatService.propose = originalPropose;
     }
