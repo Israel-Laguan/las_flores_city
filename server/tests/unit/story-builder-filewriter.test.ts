@@ -176,6 +176,18 @@ describe('provenance stamp (M54)', () => {
     expect(cleared.nodes.start.text).toBe('TODO: Add dialogue text');
   });
 
+  it('re-staging a dialogue with authored nodes applies them, not `text`', async () => {
+    const rel = 'dialogues/intro/dialogue_intro.yaml';
+    const item = (line: string) => baseItem({
+      type: 'dialogue', action: 'create', name: 'Intro', slug: 'intro', filePath: rel,
+      fields: { text: 'Summary', nodes: { start: { id: 'start', type: 'narrator', text: line, is_end: true } } },
+    });
+    await stage(item('Hello'));
+    await stage(item('Hello again'));
+    const { nodes } = yaml.load(await fs.readFile(path.join(contentDir, rel), 'utf-8')) as any;
+    expect(nodes.start.text).toBe('Hello again');
+  });
+
   it('recognizes its own district file, which has no id', async () => {
     const rel = 'districts/harbor/district_harbor.yaml';
     const item = baseItem({ type: 'district', action: 'create', name: 'Harbor', slug: 'harbor', filePath: rel });

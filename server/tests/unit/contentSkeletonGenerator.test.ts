@@ -1,5 +1,7 @@
 /* eslint-disable max-lines-per-function */
 import { generateYaml, resolveFilePath } from '../../src/services/ContentSkeletonGenerator.js';
+import * as yaml from 'js-yaml';
+import { findPlaceholderPaths } from '../../src/content/placeholders.js';
 import type { ContentPlanItem } from '@las-flores/shared';
 
 const createItem = (overrides: Partial<ContentPlanItem> = {}): ContentPlanItem => ({
@@ -40,6 +42,18 @@ describe('ContentSkeletonGenerator', () => {
       expect(result).toContain('start_node_id: start');
       expect(result).toContain('nodes:');
       expect(result).toContain('Hello there!');
+    });
+
+    it('makes a text-only dialogue one ending node, with no placeholder ending', () => {
+      const item = createItem({ type: 'dialogue', fields: { description: 'd', text: 'Hello there!' } });
+      const data = yaml.load(generateYaml(item)) as any;
+      expect(data.nodes).toEqual({ start: { id: 'start', type: 'narrator', text: 'Hello there!', is_end: true } });
+      expect(findPlaceholderPaths(data)).toEqual([]);
+    });
+
+    it('still writes a placeholder for a dialogue with no text and no nodes', () => {
+      const item = createItem({ type: 'dialogue', fields: { description: 'd' } });
+      expect(findPlaceholderPaths(yaml.load(generateYaml(item)))).toEqual(['nodes.start.text']);
     });
 
     it('should generate valid scene YAML', () => {

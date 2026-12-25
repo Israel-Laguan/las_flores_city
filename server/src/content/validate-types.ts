@@ -77,6 +77,10 @@ export function validateContentByType(type: ContentType, data: any): ValidationR
         YAMLDialogueSchema.parse(data);
         const cycleErrors = detectCycles(data.nodes || {});
         errors.push(...cycleErrors);
+        // The compiler throws on this only after the tree row is written, so catch it here.
+        if (!Object.hasOwn(data.nodes, data.start_node_id)) {
+          errors.push({ message: `start_node_id "${data.start_node_id}" is not in nodes`, severity: 'error' });
+        }
         break;
       case 'overlay':
         YAMLOverlaySchema.parse(data);

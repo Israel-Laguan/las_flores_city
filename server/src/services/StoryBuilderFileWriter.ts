@@ -84,7 +84,7 @@ async function writeCreateItem(
     // Re-staging: merge like an update, so published asset URLs and hand edits
     // made since the first write survive.
     const fields = templatedFields(item.fields, generated);
-    if (item.type === 'dialogue' && item.fields.text !== undefined) {
+    if (item.type === 'dialogue' && !item.fields.nodes && item.fields.text !== undefined) {
       // The template writes `text` into the start node; keep the other nodes. Take the
       // generated value, so clearing the text gives the same placeholder as a first write.
       const { nodes } = yaml.load(await fs.readFile(fullPath, 'utf-8')) as Record<string, any>;
