@@ -8,6 +8,7 @@ import { migrateContent } from '../content/migrate.js';
 import { queryOLTP } from '@las-flores/infra';
 import { computeContentDiff } from './utils/contentDiff.js';
 import { resolveContentDir, validateContentPath } from './admin-content.helpers.js';
+import { withContentFileLock } from '../services/ContentFileLock.js';
 import { invalidateContentResolverCache } from './admin-content-resolver.js';
 import { adminContentTreeRouter } from './admin-content.tree.js';
 
@@ -292,8 +293,10 @@ adminContentRouter.put('/file', async (req, res) => {
 
     // Step 4: atomic write via unique .tmp then rename (unique per request to avoid races)
     const tmpPath = `${resolvedPath}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`;
-    await fs.promises.writeFile(tmpPath, content, 'utf-8');
-    await fs.promises.rename(tmpPath, resolvedPath);
+    await withContentFileLock(resolvedPath, async () => {
+      await fs.promises.writeFile(tmpPath, content, 'utf-8');
+      await fs.promises.rename(tmpPath, resolvedPath);
+    });
 
     // Step 5: stat the written file and return metadata
     const stat = await fs.promises.stat(resolvedPath);

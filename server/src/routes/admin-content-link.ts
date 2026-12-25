@@ -4,6 +4,7 @@ import path from 'node:path';
 import * as jsYaml from 'js-yaml';
 import { authAndAdminMiddleware } from '../middleware/adminAuth.js';
 import { validateContentPath, resolveContentDir } from './admin-content.helpers.js';
+import { withContentFileLock } from '../services/ContentFileLock.js';
 import { invalidateContentResolverCache } from './admin-content-resolver.js';
 
 export const adminContentLinkRouter = express.Router();
@@ -76,14 +77,15 @@ adminContentLinkRouter.post('/link', async (req, res) => {
   const absolutePath = path.resolve(resolveContentDir(), contentPath);
 
   try {
-    const raw = await fs.promises.readFile(absolutePath, 'utf-8');
-    const data = jsYaml.load(raw) as Record<string, unknown>;
-    const mutated = applyLinkAction(data, fieldPath, action, value);
-    if (!mutated) {
+    const newYaml = await withContentFileLock(absolutePath, async () => {
+      const raw = await fs.promises.readFile(absolutePath, 'utf-8');
+      const data = jsYaml.load(raw) as Record<string, unknown>;
+      return applyLinkAction(data, fieldPath, action, value) ? writeLinkedYaml(absolutePath, data) : null;
+    });
+    if (newYaml === null) {
       res.status(400).json({ success: false, error: `No change: field path "${fieldPath}" not found or invalid for action "${action}"`, timestamp: new Date().toISOString() });
       return;
     }
-    const newYaml = await writeLinkedYaml(absolutePath, data);
 
     // Invalidate the by-id resolver cache so detail pages see the fresh YAML.
     await invalidateContentResolverCache();
