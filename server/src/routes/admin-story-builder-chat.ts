@@ -2,6 +2,7 @@ import express from 'express';
 import type { AuthRequest } from '../middleware/auth.js';
 import { ChatMessageSchema, ChatModeSchema, type ChatMessage } from '@las-flores/shared';
 import { emitAdminEvent } from '../services/AdminEventEmitter.js';
+import { isPlanStatusError } from '../services/errors.js';
 import { chatService, ChatDeltaValidationError, ChatGraphDisabledError, ChatAnnotationNotFoundError } from '../services/ChatService.js';
 
 // ============================================================
@@ -131,7 +132,7 @@ adminStoryBuilderChatRouter.post('/plans/:id/chat/discard-delta', async (req: Au
     res.json({ success: true, data: { discarded: { nodeType, nodeId } }, timestamp: new Date().toISOString() });
   } catch (error: any) {
     console.error('[story-builder] POST /plans/:id/chat/discard-delta error:', error);
-    res.status(500).json({ success: false, error: error.message || 'Failed to discard delta', timestamp: new Date().toISOString() });
+    res.status(isPlanStatusError(error) ? 409 : 500).json({ success: false, error: error.message || 'Failed to discard delta', timestamp: new Date().toISOString() });
   }
 });
 

@@ -24,6 +24,8 @@ const ID = {
 let mockStored: any;
 let mockWritten: any[] = [];
 let mockDeltas: any[] = [];
+let mockGraphDown = false;
+let mockStatus = 'proposed';
 const mockDelta = {
   id: 'e4400000-0000-4000-8000-000000000020', planId: PLAN_ID, nodeType: 'Character', nodeId: CHARACTER_ID, op: 'MODIFY',
   fields: { name: 'Mara', description: 'Edited in chat' }, createdAt: '2026-08-15T00:00:00.000Z',
@@ -36,7 +38,7 @@ jest.mock('@las-flores/infra', () => {
       return { rows: [{ xmin: '1', plan_json: mockStored, graph_revision: 1 }], rowCount: 1 };
     }
     if (/(FROM|UPDATE) planning\.plans/.test(text)) {
-      return { rows: [{ status: 'proposed', description: 'd', plan_json: mockStored, xmin: '1', graph_revision: 1 }] };
+      return { rows: [{ status: mockStatus, description: 'd', plan_json: mockStored, xmin: '1', graph_revision: 1 }] };
     }
     if (text.includes('FROM characters')) return { rows: [{ id: CHARACTER_ID, name: 'Mara', slug: 'mara' }] };
     return { rows: [] };
@@ -62,6 +64,10 @@ jest.mock('../../src/services/GraphDeltaService.js', () => ({
   ...(jest.requireActual('../../src/services/GraphDeltaService.js') as object),
   getDeltasForPlan: jest.fn(async () => mockDeltas),
   getDeltaEdgesForPlan: jest.fn(async () => []),
+  removeDelta: jest.fn(async (_plan: string, nodeType: string, nodeId: string) => {
+    if (mockGraphDown) throw new Error('graph down');
+    mockDeltas = mockDeltas.filter((d) => d.nodeType !== nodeType || d.nodeId !== nodeId);
+  }),
   buildPlanRevisionFromDeltasAndEdges: jest.fn(() => REVISION),
   getPlanDeltaRevisionWithEdges: jest.fn(async () => REVISION),
 }));
@@ -97,6 +103,10 @@ const MARA = item('character', { action: 'update', name: 'Mara', slug: 'mara', e
 const approve = () => approveAndSolidifyPlan(PLAN_ID);
 const amend = () => new GraphIntakeService().amendPlanWithInstruction(PLAN_ID, 'Make Mara taller');
 
+const discard = (delta: any) => {
+  const { ChatService } = jest.requireActual('../../src/services/ChatService.js') as typeof import('../../src/services/ChatService.js');
+  return new ChatService().discardDelta(PLAN_ID, delta.nodeType, delta.nodeId);
+};
 const types = (plan: any) => plan.items.map((i: any) => i.type);
 // How graph intake marks the snapshots it writes.
 const GRAPH_BUILT = { scaffolded_at: '2026-08-15T00:00:00.000Z' };
@@ -105,7 +115,7 @@ const LEO = {
   fields: { name: 'Leo', slug: 'leo' },
 };
 
-beforeEach(() => { mockWritten = []; mockDeltas = [mockDelta]; });
+beforeEach(() => { mockWritten = []; mockDeltas = [mockDelta]; mockGraphDown = false; mockStatus = 'proposed'; });
 
 describe.each([['approving', approve], ['amending', amend]])('%s a plan that has graph deltas', (_name, run) => {
   it('keeps the items the graph has no node type for, with their links and dependencies', async () => {
@@ -182,6 +192,71 @@ describe('graph changes the author discards', () => {
     mockStored = failed;
     await approve();
     expect(mockWritten[1].items[1].fields.asset_paths).toEqual({ background: 'picked.png' });
+  });
+});
+
+describe('discarding the last graph change', () => {
+  const names = (plan: any) => plan.items.map((i: any) => i.name);
+
+  it('leaves the author\'s items as they were', async () => {
+    store([MARA, item('scene')], [link(ID.scene, ID.character)]);
+    const original = mockStored;
+    mockDeltas = [mockDelta, LEO];
+    await amend();
+    mockStored = mockWritten[0];
+    mockWritten = [];
+
+    await discard(LEO);
+    expect(mockWritten).toEqual([]); // approval still rebuilds the plan from what is left
+    await discard(mockDelta);
+    expect(mockWritten[0]).toMatchObject({ items: original.items, links: original.links, status: 'proposed' });
+    expect(mockDeltas).toEqual([]);
+  });
+
+  it('empties a plan the graph built, but keeps a gig and drops its link to a discarded scene', async () => {
+    store([MARA, item('scene'), item('gig', { dependsOn: [ID.scene] })], [link(ID.gig, ID.scene)], GRAPH_BUILT);
+    await discard(mockDelta);
+    expect(mockWritten[0]).toMatchObject({ items: [item('gig')], links: [] });
+  });
+
+  it('needs a new approval when the plan had one', async () => {
+    mockStatus = 'failed';
+    store([MARA], [], GRAPH_BUILT);
+    await discard(mockDelta);
+    expect(mockWritten[0].status).toBe('proposed');
+  });
+
+  it('is refused while a run is using the plan', async () => {
+    mockStatus = 'staging';
+    store([MARA], [], GRAPH_BUILT);
+    await expect(discard(mockDelta)).rejects.toMatchObject({ name: 'PlanStatusError' });
+    expect(mockDeltas).toEqual([mockDelta]);
+  });
+
+  it('can be repeated when the graph fails', async () => {
+    store([MARA, item('scene')]);
+    mockGraphDown = true;
+    await expect(discard(mockDelta)).rejects.toThrow('graph down');
+    await approve();
+    expect(names(mockWritten.at(-1))).toEqual(['Mara', 'New scene']);
+  });
+
+  it.each([
+    ['the plan is already live', 'verified', GRAPH_BUILT, mockDelta],
+    ['the change was only proposed, never applied', 'proposed', GRAPH_BUILT, LEO],
+    ['the graph never rebuilt the plan', 'proposed', undefined, mockDelta],
+  ])('leaves the stored plan alone when %s', async (_case, status, meta, delta) => {
+    mockStatus = status;
+    store([MARA], [], meta);
+    await discard(delta);
+    expect(mockWritten).toEqual([]);
+  });
+});
+
+describe('the plan shown after a chat change', () => {
+  it('includes the author\'s items', async () => {
+    store([MARA, item('scene')]);
+    expect(types(await new GraphIntakeService().synthesizeLegacyPlan(PLAN_ID))).toEqual(['character', 'scene']);
   });
 });
 

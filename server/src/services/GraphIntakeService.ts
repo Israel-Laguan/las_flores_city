@@ -1778,8 +1778,8 @@ export class GraphIntakeService {
    * to consume graph-based plans.
    */
   async synthesizeLegacyPlan(planId: string): Promise<ContentPlan | null> {
-    const result = await queryOLTP<{ description: string }>(
-      'SELECT description FROM planning.plans WHERE id = $1',
+    const result = await queryOLTP<{ description: string; plan_json: unknown }>(
+      'SELECT description, plan_json FROM planning.plans WHERE id = $1',
       [planId],
     );
 
@@ -1797,7 +1797,9 @@ export class GraphIntakeService {
     // discarded here: this is a read-only re-synthesis of an already-persisted
     // plan, and the notes were recorded as annotations at intake/amend time.
     const parsed = ContentPlanSchema.safeParse(synthesized.plan);
-    return parsed.success ? parsed.data : null;
+    if (!parsed.success) return null;
+    const stored = ContentPlanSchema.safeParse(result.rows[0].plan_json);
+    return stored.success ? addAuthoredItems(parsed.data, stored.data) : parsed.data;
   }
 
   /**

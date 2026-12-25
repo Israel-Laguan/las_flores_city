@@ -19,14 +19,17 @@
 //   - getReviewQueue() — global `needs_review`: open annotations ∪ all deltas.
 // ============================================================
 
-import { GraphDeltaSchema, GraphDeltaEdgeSchema, type ConflictChatContext, type CritiqueAnnotation, type GraphDelta, type GraphDeltaEdge, type IntakeDiagnostic, type ReviewQueueItem, type ChatMessage } from '@las-flores/shared';
+import { ContentPlanSchema, GraphDeltaSchema, GraphDeltaEdgeSchema, type ConflictChatContext, type CritiqueAnnotation, type GraphDelta, type GraphDeltaEdge, type IntakeDiagnostic, type ReviewQueueItem, type ChatMessage } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
 import { createLLMProvider } from './LLMService.js';
 import { buildMergedRevision } from './GraphMerger.js';
-import { applyDelta, applyDeltaEdge, removeDelta, getAllDeltas, getDeltaEdgesForPlans, partitionDeltas, partitionDeltaEdges, deltaKey } from './GraphDeltaService.js';
+import { applyDelta, applyDeltaEdge, removeDelta, getAllDeltas, getDeltasForPlan, getDeltaEdgesForPlans, partitionDeltas, partitionDeltaEdges, deltaKey } from './GraphDeltaService.js';
 import { aiCritiqueService, type AICritiqueService } from './AICritiqueService.js';
 import { postgresNeighborhoodProvider, neo4jNeighborhoodProvider, type NeighborhoodProvider } from './NeighborhoodProvider.js';
 import { isNeo4jEnabled, runNeo4jTransaction } from './Neo4jClient.js';
+import { withoutGraphChanges } from './PlanRebuild.js';
+import { loadStoredPlan, savePlan } from './PlanSaveService.js';
+import { PlanStatusError } from './errors.js';
 import type { LLMProvider, ExistingContentContext, LLMUsage } from './types/LLMTypes.js';
 
 /** Delta-validation gate failed (route → 400). */
@@ -275,7 +278,29 @@ export class ChatService {
 
   /** "[Keep existing]" — decline a proposed delta, base graph untouched. */
   async discardDelta(planId: string, nodeType: string, nodeId: string): Promise<void> {
+    const key = deltaKey(nodeType, nodeId);
+    const deltas = await getDeltasForPlan(planId);
+    if (deltas.length > 0 && deltas.every((d) => deltaKey(d.nodeType, d.nodeId) === key)) {
+      // Save first: if the graph write then fails, the change is still there to discard again.
+      await this.dropGraphChangesFromStoredPlan(planId);
+    }
     await removeDelta(planId, nodeType, nodeId);
+  }
+
+  /**
+   * Approval rebuilds a plan from its deltas, but uses `plan_json` as it is once none
+   * are left, so the last discard must take the graph's changes out of it. Approval
+   * cannot do this itself: a commit or a graph reset also leaves a plan without deltas.
+   */
+  private async dropGraphChangesFromStoredPlan(planId: string): Promise<void> {
+    const stored = await loadStoredPlan(planId);
+    const plan = ContentPlanSchema.safeParse(stored?.plan_json);
+    // Migrated content is live, so its plan stays as a record of what was applied.
+    if (!stored || !plan.success || ['migrated', 'verified', 'rejected'].includes(stored.status)) return;
+    const next = withoutGraphChanges(plan.data);
+    if (next === plan.data) return;
+    const saved = await savePlan(planId, stored, next);
+    if (saved.error) throw new PlanStatusError(saved.error.message);
   }
 
   /** Global `needs_review` queue: open annotations ∪ all deltas. */

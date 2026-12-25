@@ -90,3 +90,16 @@ export function addAuthoredItems(graphPlan: ContentPlan, stored: ContentPlan): C
   }));
   return { ...graphPlan, items, links: [...graphPlan.links, ...links], _meta: { ...graphPlan._meta, authored } };
 }
+
+/** The plan as it stands with every graph change discarded, or the same object if the graph never rebuilt it. */
+export function withoutGraphChanges(stored: ContentPlan): ContentPlan {
+  if (!isGraphBuilt(stored) && !stored._meta?.authored) return stored;
+  const { items, links } = authoredPart(stored);
+  const ids = new Set(items.map((i) => i.id));
+  // Discarding an item also discards what linked to it.
+  const authored: AuthoredPart = {
+    items: items.map((i) => ({ ...i, dependsOn: i.dependsOn.filter((id) => ids.has(id)) })),
+    links: links.filter((l) => ids.has(l.fromItem) && ids.has(l.toItem)),
+  };
+  return addAuthoredItems({ ...stored, items: [], links: [] }, { ...stored, _meta: { ...stored._meta, authored } });
+}
