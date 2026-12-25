@@ -8,29 +8,13 @@ import type { ContentType } from '@las-flores/shared';
 import { oltpPool, queryOLTP } from '@las-flores/infra';
 import { invalidatePattern } from '@las-flores/infra';
 import { validateContent } from './validate.js';
-import { processContentFile } from './upsert.js';
+import { findExistingIds, processContentFile } from './upsert.js';
 import { compileAllDialogueTrees } from './compiler.js';
 import { extractContentIds, getContentTypeFromPath, getProcessingOrder } from './path-utils.js';
 import { ZERO_UUID } from './uuid-utils.js';
 import { buildSnapshotsForAllTrees } from '../services/SnapshotService.js';
 
 export { extractContentIds };
-
-const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
-  character: 'characters',
-  dialogue: 'dialogue_trees',
-  overlay: 'dialogue_overlays',
-  scene: 'scenes',
-  location: 'scenes',
-  district: 'districts',
-  gig: 'gigs',
-  mission: 'mysteries',
-  story: 'story_beats',
-  vault: 'vault_items',
-  shop_item: 'shop_items',
-  map_tile: 'map_tiles',
-  story_beat: 'story_beats',
-};
 
 export interface MigrationResult {
   success: boolean;
@@ -45,7 +29,10 @@ export interface AppliedMigration {
   filePath: string;
   contentType: ContentType;
   contentId: string;
+  /** 'created' only when every entity in the file was new; see `createdIds` for mixed files. */
   action: 'created' | 'updated' | 'skipped';
+  /** The ids in `contentId` that had no row before this migration. */
+  createdIds?: string[];
 }
 
 export interface MigrateContentOptions {
@@ -56,6 +43,8 @@ export interface MigrateContentOptions {
    * exercise doesn't pay for all canon trees.
    */
   dialogueTreeIds?: readonly string[];
+  /** Store each existing row as a canon revision before overwriting it, so a patch rollback can restore it. */
+  recordBaselines?: boolean;
 }
 
 async function calculateChecksum(filePath: string): Promise<string> {
@@ -68,23 +57,7 @@ async function isTargetContentPresent(contentType: ContentType, ids: string[]): 
     return false;
   }
 
-  // story_beat and story (beats-based) use slug as PK (not UUID) — check by slug count
-  // district rows (migrations 034/035) are likewise keyed by slug
-  if (contentType === 'story_beat' || contentType === 'story' || contentType === 'district') {
-    const slugs = ids; // for story_beat/story, ids array holds slugs (comma-joined, split by caller)
-    const result = await queryOLTP<{ count: number }>(
-      `SELECT COUNT(*)::int AS count FROM ${CONTENT_TYPE_TABLE[contentType]} WHERE slug = ANY($1::text[])`,
-      [slugs]
-    );
-    return result.rows[0].count === slugs.length;
-  }
-
-  const table = CONTENT_TYPE_TABLE[contentType];
-  const result = await queryOLTP<{ count: number }>(
-    `SELECT COUNT(*)::int AS count FROM ${table} WHERE id = ANY($1::uuid[])`,
-    [ids]
-  );
-  return result.rows[0].count === ids.length;
+  return (await findExistingIds(contentType, ids)).length === ids.length;
 }
 
 async function areContentReferencesPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
@@ -334,7 +307,7 @@ export async function migrateContent(
           }
 
           console.log(`📦 Processing: ${path.relative(contentDir, file)}`);
-          const migration = await processContentFile(file);
+          const migration = await processContentFile(file, options?.recordBaselines);
 
           const logContentId = migration.contentId.split(',')[0];
           await recordMigration(file, contentDir, checksum, migration.contentType, logContentId);

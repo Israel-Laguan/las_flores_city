@@ -27,6 +27,7 @@ jest.mock('../../src/services/SnapshotService.js', () => ({
 
 import { migrateContent } from '../../src/content/migrate.js';
 import { rollbackPatch } from '../../src/services/RevisionService.js';
+import { migrateStagedPlan } from '../../src/services/StoryBuilderMigration.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
 import { stagePlan } from '../../src/services/StoryBuilderPlanOps.js';
 
@@ -38,6 +39,8 @@ const DIALOGUE_ID = 'e5500000-0000-4000-8000-0000000000a4';
 const STRAY_ID = 'e5500000-0000-4000-8000-0000000000a5';
 const NEW_ID = 'e5500000-0000-4000-8000-0000000000a7';
 const JOB_ID = 'e5500000-0000-4000-8000-0000000000a6';
+const DISTRICT_ID = 'e5500000-0000-4000-8000-0000000000a8';
+const DISTRICT = 'Solidify Upd District';
 
 const base = { assetNeeds: [], dependsOn: [] };
 const updateCharacter = {
@@ -71,12 +74,19 @@ let contentDir: string;
 
 async function cleanRows(): Promise<void> {
   const ids = [CHAR_ID, LINKED_ID, DIALOGUE_ID, STRAY_ID, NEW_ID];
-  await queryOLTP('DELETE FROM planning.canon_revisions WHERE entity_id = ANY($1::uuid[])', [ids]);
+  await queryOLTP('DELETE FROM planning.canon_revisions WHERE entity_id = ANY($1::uuid[]) OR plan_id = $2', [ids, PLAN_ID]);
   await queryOLTP('DELETE FROM planning.patches WHERE plan_id = $1', [PLAN_ID]);
   await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [PLAN_ID]);
   await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [PLAN_ID]);
   await queryOLTP('DELETE FROM dialogue_trees WHERE id = $1', [DIALOGUE_ID]);
   await queryOLTP('DELETE FROM characters WHERE id = ANY($1::uuid[])', [ids]);
+  await queryOLTP(
+    `DELETE FROM planning.canon_revisions
+      WHERE entity_type = 'map_tile' AND entity_id IN (SELECT id FROM map_tiles WHERE district_id = $1)`,
+    [DISTRICT_ID],
+  );
+  await queryOLTP('DELETE FROM map_tiles WHERE district_id = $1', [DISTRICT_ID]);
+  await queryOLTP('DELETE FROM districts WHERE id = $1', [DISTRICT_ID]);
   await queryOLTP(`DELETE FROM migration_log WHERE file_path LIKE '%solidify_upd_%'`);
 }
 
@@ -174,5 +184,62 @@ describe('Approve & Solidify migrates every file the plan wrote', () => {
     expect(await title()).toBe('Old title');
     expect(await linkedDialogues()).toEqual([]);
     expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+  });
+});
+
+// POST /plans/:id/migrate passes no file list, so it migrates every changed file.
+describe('Rolling back a manual migrate of the whole content dir', () => {
+  const strayFile = 'characters/solidify_upd_stray/char_solidify_upd_stray.yaml';
+  const mapFile = 'maps/solidify_upd_map/map_solidify_upd_map.yaml';
+  const tile = (x: number, terrain_type: string) => ({ x, y: 0, terrain_type, rotation: 0, is_flipped: false });
+  const tiles = async () => (await queryOLTP<any>(
+    'SELECT x, terrain_type FROM map_tiles WHERE district_id = $1 ORDER BY x', [DISTRICT_ID],
+  )).rows;
+
+  test('restores entities outside the plan and removes only rows the migration inserted', async () => {
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    await writeYaml(strayFile, character(STRAY_ID, 'Upd Stray'));
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'old')] });
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+
+    // Edited on disk since the last migration, by someone other than the plan.
+    await writeYaml(strayFile, { ...character(STRAY_ID, 'Upd Stray'), title: 'Edited title' });
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'new'), tile(1, 'new')] });
+    const createPlan = plan([createCharacter]);
+    await seedPlan(createPlan, 'staged');
+    expect(await stagePlan(createPlan, PLAN_ID)).toMatchObject({ success: true });
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+
+    const strayTitle = () => one('SELECT title FROM characters WHERE id = $1', STRAY_ID);
+    expect(await strayTitle()).toEqual({ title: 'Edited title' });
+    expect(await tiles()).toEqual([{ x: 0, terrain_type: 'new' }, { x: 1, terrain_type: 'new' }]);
+
+    const patch = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    const result = await rollbackPatch(patch.id);
+
+    expect(await strayTitle()).toEqual({ title: 'Old title' });
+    expect(await tiles()).toEqual([{ x: 0, terrain_type: 'old' }]);
+    expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
+    expect(result.skipped).toEqual([]);
+  });
+
+  test('restores the state right before the patch, not an older revision', async () => {
+    await seedPlan(plan([updateCharacter]), 'pending');
+    await runSolidify(PLAN_ID);
+    const clerkFile = 'characters/solidify_upd_clerk/char_solidify_upd_clerk.yaml';
+    // A boot migration changes the character after its last revision.
+    await writeYaml(clerkFile, { ...character(CHAR_ID, 'Upd Clerk'), title: 'Boot title' });
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    await writeYaml(clerkFile, { ...character(CHAR_ID, 'Upd Clerk'), title: 'Later title' });
+    await queryOLTP(`UPDATE planning.plans SET status = 'staged' WHERE id = $1`, [PLAN_ID]);
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    expect(await title()).toBe('Later title');
+
+    const patch = await one('SELECT id FROM planning.patches WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 1', PLAN_ID);
+    await rollbackPatch(patch.id);
+    expect(await title()).toBe('Boot title');
   });
 });

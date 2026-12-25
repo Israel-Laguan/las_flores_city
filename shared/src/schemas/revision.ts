@@ -71,5 +71,7 @@ export const RollbackResultSchema = z.object({
     entityId: zodUuid(),
     toRevision: z.number().int().positive().nullable(),
   })),
+  /** Left untouched: no prior revision, and the patch did not record creating them. */
+  skipped: z.array(z.object({ entityType: z.string(), entityId: zodUuid() })),
 });
 export type RollbackResult = z.infer<typeof RollbackResultSchema>;
