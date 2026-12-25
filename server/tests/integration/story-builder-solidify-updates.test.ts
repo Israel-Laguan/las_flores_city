@@ -310,18 +310,51 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
       `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
       [DISTRICT_ID, DISTRICT],
     );
-    await writeYaml(sceneFile, scene([CHAR_ID]));
-    expect((await migrateContent(contentDir)).errors).toEqual([]);
-    await writeYaml(sceneFile, scene([CHAR_ID, LINKED_ID]));
+    await queryOLTP(`INSERT INTO characters (id, name, description) VALUES ($1, 'Upd Stray', 'Fixture.')`, [STRAY_ID]);
+    // LINKED_ID leaves the YAML in the second run, but its link stays: the patch must not claim it.
+    for (const npcs of [[CHAR_ID, LINKED_ID], [CHAR_ID]]) {
+      await writeYaml(sceneFile, scene(npcs));
+      expect((await migrateContent(contentDir)).errors).toEqual([]);
+    }
+    await writeYaml(sceneFile, scene([CHAR_ID, LINKED_ID, STRAY_ID]));
     await seedPlan(plan([]), 'staged');
     expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
     const npcs = async () => (await queryOLTP<any>(
       'SELECT character_id FROM scene_characters WHERE scene_id = $1 ORDER BY character_id', [SCENE_ID],
     )).rows.map((row) => row.character_id);
-    expect(await npcs()).toEqual([CHAR_ID, LINKED_ID]);
+    expect(await npcs()).toEqual([CHAR_ID, LINKED_ID, STRAY_ID]);
 
     await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
-    expect(await npcs()).toEqual([CHAR_ID]);
+    expect(await npcs()).toEqual([CHAR_ID, LINKED_ID]);
+  });
+
+  test('a scene and a location file with the same id share one history', async () => {
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    const shared = { id: SCENE_ID, name: 'Upd Scene', district: DISTRICT };
+    const sceneFile = 'scenes/solidify_upd_scene/scene_solidify_upd_scene.yaml';
+    await writeYaml(sceneFile, { ...shared, description: 'Old.' });
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    // Older location history, so that location revisions would be handled last if kept apart.
+    await queryOLTP(
+      `INSERT INTO planning.canon_revisions (entity_type, entity_id, revision_number, content_snapshot) VALUES ('location', $1, 5, '{}')`,
+      [SCENE_ID],
+    );
+
+    await writeYaml(sceneFile, { ...shared, description: 'From the scene file.' });
+    await writeYaml('districts/solidify_upd/locations/solidify_upd_place/location_solidify_upd_place.yaml', {
+      ...shared, type: 'location', description: 'From the location file.',
+    });
+    await seedPlan(plan([]), 'staged');
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    const description = async () => (await one('SELECT description FROM scenes WHERE id = $1', SCENE_ID)).description;
+    expect(await description()).toBe('From the location file.');
+
+    const result = await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
+    expect(await description()).toBe('Old.');
+    expect(result.restored).toHaveLength(1);
   });
 
   test.each([['dialogue', DIALOGUE_ID], ['overlay', OVERLAY_ID]])(

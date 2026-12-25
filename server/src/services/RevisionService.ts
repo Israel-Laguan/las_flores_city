@@ -46,6 +46,19 @@ const SNAPSHOT_TABLE_BY_TYPE: Record<string, string | undefined> = {
   map_tile: 'map_tiles',
 };
 
+/** Locations are rows of `scenes`, so both types share one history; other types keep their own. */
+export function canonType(contentType: string): string {
+  return contentType === 'location' ? 'scene' : contentType;
+}
+
+/** Snapshot of row `t`. A scene's includes its NPC links, which its migration also writes. */
+function snapshotSql(table: string): string {
+  return table === 'scenes'
+    ? `(to_jsonb(t) || jsonb_build_object('_npc_links', ARRAY(
+        SELECT character_id FROM scene_characters WHERE scene_id = t.id ORDER BY character_id)))`
+    : 'to_jsonb(t)';
+}
+
 export interface MigrationPatchInput {
   planId: string;
   title: string;
@@ -75,7 +88,7 @@ async function readSnapshot(
   await exec(`SAVEPOINT ${savepoint}`, []);
   try {
     const result = await exec(
-      `SELECT row_to_json(t) AS snapshot FROM ${table} t WHERE t.id = $1::uuid`,
+      `SELECT ${snapshotSql(table)} AS snapshot FROM ${table} t WHERE t.id = $1::uuid`,
       [entityId],
     );
     await exec(`RELEASE SAVEPOINT ${savepoint}`, []);
@@ -152,12 +165,12 @@ export async function applyPatch(patchId: string, userId?: string): Promise<void
       // keep using the live snapshot; ops with no recoverable state are skipped.
       const snapshot = after ? after.snapshot : (op.op === 'delete' ? op.before : undefined);
       if (snapshot === undefined) continue;
-      const rev = await nextRevisionNumber(op.entityType, op.entityId, exec);
+      const rev = await nextRevisionNumber(canonType(op.entityType), op.entityId, exec);
       await exec(
         `INSERT INTO planning.canon_revisions
            (entity_type, entity_id, revision_number, content_snapshot, applied_patch_id, created_by)
          VALUES ($1, $2::uuid, $3, $4::jsonb, $5, $6)`,
-        [op.entityType, op.entityId, rev, JSON.stringify(snapshot), patchId, userId || null],
+        [canonType(op.entityType), op.entityId, rev, JSON.stringify(snapshot), patchId, userId || null],
       );
     }
 
@@ -234,11 +247,12 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
       const table = SNAPSHOT_TABLE_BY_TYPE[entityType];
       if (!table) continue; // not snapshot-able; nothing to restore generically
       // Two files of one patch can touch the same entity: only its first revision follows the prior state.
-      if (seen.has(`${entityType}:${entityId}`)) continue;
-      seen.add(`${entityType}:${entityId}`);
+      const key = `${canonType(entityType)}:${entityId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
 
       // Checked before any prior revision: an entity deleted earlier and created again has old ones.
-      if (ops.some((op) => op.op === 'create' && op.entityType === entityType && op.entityId === entityId)) {
+      if (ops.some((op) => op.op === 'create' && `${canonType(op.entityType)}:${op.entityId}` === key)) {
         await exec(`DELETE FROM ${table} WHERE id = $1::uuid`, [entityId]);
         restored.push({ entityType, entityId, toRevision: null });
         if (entityType === 'overlay') changedTreeIds.add(revRow.content_snapshot.target_tree_id);
@@ -315,10 +329,10 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
         changedTreeIds.add(priorSnapshot.target_tree_id);
         changedTreeIds.add(revRow.content_snapshot.target_tree_id);
       }
-      if (entityType === 'scene') {
-        // Migrating a scene links its new NPCs in scene_characters, which the snapshot does not cover.
-        const priorNpcs: string[] = priorSnapshot.metadata?.npcs ?? [];
-        const addedNpcs = (revRow.content_snapshot.metadata?.npcs ?? []).filter((id: string) => !priorNpcs.includes(id));
+      // Only links missing before the patch and present after it. Older snapshots do not list links.
+      const priorLinks: string[] | undefined = priorSnapshot._npc_links;
+      if (priorLinks) {
+        const addedNpcs = (revRow.content_snapshot._npc_links ?? []).filter((id: string) => !priorLinks.includes(id));
         await exec('DELETE FROM scene_characters WHERE scene_id = $1::uuid AND character_id = ANY($2::uuid[])', [entityId, addedNpcs]);
       }
     }
@@ -355,10 +369,10 @@ export async function recordBaselineRevisions(contentType: string, entityIds: st
   const table = SNAPSHOT_TABLE_BY_TYPE[contentType];
   if (!table) return;
   await queryOLTP(`INSERT INTO planning.canon_revisions (entity_type, entity_id, revision_number, content_snapshot)
-    SELECT $1, t.id, COALESCE(r.revision_number, 0) + 1, to_jsonb(t) FROM ${table} t
+    SELECT $1, t.id, COALESCE(r.revision_number, 0) + 1, ${snapshotSql(table)} FROM ${table} t
     LEFT JOIN LATERAL (SELECT revision_number, content_snapshot FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
-    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM to_jsonb(t)`, [contentType, entityIds]);
+    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)}`, [canonType(contentType), entityIds]);
 }
 
 /** The subset of `entityIds` that has no canon revision or differs from its latest one. */
@@ -368,7 +382,7 @@ export async function findChangedSinceBaseline(contentType: string, entityIds: s
   const result = await queryOLTP<{ id: string }>(`SELECT t.id FROM ${table} t
     LEFT JOIN LATERAL (SELECT content_snapshot FROM planning.canon_revisions
       WHERE entity_type = $1 AND entity_id = t.id ORDER BY revision_number DESC LIMIT 1) r ON true
-    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM to_jsonb(t)`, [contentType, entityIds]);
+    WHERE t.id = ANY($2::uuid[]) AND r.content_snapshot IS DISTINCT FROM ${snapshotSql(table)}`, [canonType(contentType), entityIds]);
   return result.rows.map((row) => row.id);
 }
 
@@ -403,6 +417,7 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
       if (m.action === 'skipped') continue;
       const table = SNAPSHOT_TABLE_BY_TYPE[m.contentType];
       if (!table) continue;
+      const entityType = canonType(m.contentType);
 
       // A single content FILE can migrate multiple entities; migrate.ts joins
       // their ids into a comma-separated `contentId`. Split and record one
@@ -415,19 +430,19 @@ export async function recordMigrationCanon(input: MigrationPatchInput): Promise<
         if (!after) continue;
 
         const op: PatchOp = {
-          entityType: m.contentType,
+          entityType,
           entityId,
           op: m.action === 'created' || m.createdIds?.includes(entityId) ? 'create' : 'update',
           after: after.snapshot,
         };
         ops.push(op);
 
-        const rev = await nextRevisionNumber(m.contentType, entityId, exec);
+        const rev = await nextRevisionNumber(entityType, entityId, exec);
         await exec(
           `INSERT INTO planning.canon_revisions
              (entity_type, entity_id, revision_number, content_snapshot, applied_patch_id, plan_id, created_by)
            VALUES ($1, $2::uuid, $3, $4::jsonb, $5, $6, $7)`,
-          [m.contentType, entityId, rev, JSON.stringify(after.snapshot), patchId, input.planId || null, input.userId || null],
+          [entityType, entityId, rev, JSON.stringify(after.snapshot), patchId, input.planId || null, input.userId || null],
         );
       }
     }

@@ -19,7 +19,7 @@ import {
   upsertStoryBeat,
 } from './content-upserts.js';
 import { extractContentIds, getContentTypeFromPath } from './path-utils.js';
-import { findChangedSinceBaseline, recordBaselineRevisions } from '../services/RevisionService.js';
+import { canonType, findChangedSinceBaseline, recordBaselineRevisions } from '../services/RevisionService.js';
 
 const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
   character: 'characters',
@@ -284,11 +284,12 @@ export async function processContentFile(filePath: string, tracker?: CanonTracke
   const data = yaml.load(content) as any;
   if (!data) throw new Error(`Invalid ${contentType} data: content is empty`);
 
+  const canonKey = (id: string) => `${canonType(contentType)}:${id}`;
   const existingIds = await findExistingContent(contentType, data);
   if (tracker) {
     const { recorded } = tracker;
-    await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(`${contentType}:${id}`)));
-    for (const id of existingIds) recorded.add(`${contentType}:${id}`);
+    await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(canonKey(id))));
+    for (const id of existingIds) recorded.add(canonKey(id));
   }
 
   const describe = (ids: string[]): AppliedMigration => {
@@ -319,7 +320,7 @@ export async function processContentFile(filePath: string, tracker?: CanonTracke
   }
 
   const ids = contentId.split(',').filter(Boolean);
-  for (const id of ids) tracker?.recorded.add(`${contentType}:${id}`);
+  for (const id of ids) tracker?.recorded.add(canonKey(id));
   return describe(ids);
 }
 

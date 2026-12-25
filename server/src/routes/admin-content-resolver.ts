@@ -26,7 +26,8 @@ adminContentResolverRouter.use(authAndAdminMiddleware);
 
 // ---------------------------------------------------------------------------
 // Content resolver cache via shared Redis layer (per AGENTS.md hard constraints).
-// 30-second TTL. Invalidated on any content write via invalidateContentResolverCache().
+// Caches only which file holds an id (30-second TTL). The file itself is read every time: a cached
+// copy could be older than the file, and its `version` would make the next save fail.
 // ---------------------------------------------------------------------------
 
 /** Exported so the write routes (PUT /file, POST /link) can invalidate stale entries. */
@@ -80,6 +81,29 @@ interface ResolvedContent {
   version: string;
 }
 
+/** The entity in one file, or null if the file is missing, unparseable or holds another entity. */
+async function readContentFile(type: string, id: string, relPath: string): Promise<ResolvedContent | null> {
+  const config = TYPE_CONFIG[type];
+  try {
+    const raw = await fs.promises.readFile(path.resolve(resolveContentDir(), relPath), 'utf-8');
+    const parsed = jsYaml.load(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    // Root-level id first (e.g. character, scene, overlay, dialogue, beats-based story, location)
+    if (parsed[config.idKey ?? 'id'] === id) {
+      return { path: relPath, yaml: parsed, version: contentVersion(raw) };
+    }
+    // Then nested arrays (e.g. missions[], vault_items[])
+    for (const key of config.idArrays ?? []) {
+      const items = parsed[key];
+      const item = Array.isArray(items) ? items.find((entry) => entry?.id === id) : undefined;
+      if (item) return { path: relPath, yaml: item, version: contentVersion(raw) };
+    }
+  } catch {
+    // Skip unreadable files rather than failing the whole request.
+  }
+  return null;
+}
+
 async function findContentFile(
   type: string,
   id: string,
@@ -118,32 +142,8 @@ async function findContentFile(
   }
 
   for (const relPath of candidates) {
-    const absolutePath = path.resolve(contentDir, relPath);
-    try {
-      const raw = await fs.promises.readFile(absolutePath, 'utf-8');
-      const parsed = jsYaml.load(raw);
-      if (parsed && typeof parsed === 'object') {
-        // Check root-level id first (e.g. character, scene, overlay, dialogue, beats-based story, location)
-        if ((parsed as Record<string, unknown>)[config.idKey ?? 'id'] === id) {
-          return { path: relPath, yaml: parsed, version: contentVersion(raw) };
-        }
-        // Check nested arrays (e.g. missions[], vault_items[])
-        if (config.idArrays) {
-          for (const key of config.idArrays) {
-            const arr = (parsed as Record<string, unknown>)[key];
-            if (Array.isArray(arr)) {
-              for (const item of arr) {
-                if (item && typeof item === 'object' && (item as { id?: unknown }).id === id) {
-                  return { path: relPath, yaml: item, version: contentVersion(raw) };
-                }
-              }
-            }
-          }
-        }
-      }
-    } catch {
-      // Skip unparseable files rather than failing the whole request.
-    }
+    const found = await readContentFile(type, id, relPath);
+    if (found) return found;
   }
 
   return null;
@@ -174,9 +174,9 @@ adminContentResolverRouter.get('/by-id', async (req, res) => {
     return;
   }
 
-  // v2: entries cached before `version` was added would make the next save fail.
-  const key = `content-resolver:v2:${type}:${id}`;
-  const cached = await getCache<ResolvedContent>(key);
+  const key = `content-resolver:path:${type}:${id}`;
+  const cachedPath = await getCache<string>(key);
+  const cached = cachedPath && await readContentFile(type, id, cachedPath);
   if (cached) {
     res.json({
       success: true,
@@ -207,7 +207,7 @@ adminContentResolverRouter.get('/by-id', async (req, res) => {
       return;
     }
 
-    await setCache(key, found, 30);
+    await setCache(key, found.path, 30);
 
     res.json({
       success: true,
