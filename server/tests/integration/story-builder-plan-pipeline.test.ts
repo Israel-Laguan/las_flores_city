@@ -30,6 +30,7 @@ import {
 } from '../../src/services/PlanTemplateBuilders.js';
 import type { ContentPlan, DialogueNode } from '@las-flores/shared';
 import { executePlan } from '../../src/services/StoryBuilderPlanOps.js';
+import { approveAndSolidifyPlan } from '../../src/services/StoryBuilderOrchestrator.js';
 import { generateLoreStubs } from '../../src/services/StoryBuilderLore.js';
 import { verifyPlanCrossReferences } from '../../src/services/PlanVerificationService.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
@@ -48,6 +49,9 @@ const NEW_ITEM_IDS = {
   shop_item: 'e4300000-0000-4000-8000-0000000000b4',
   story_beat: 'e4300000-0000-4000-8000-0000000000b5',
 } as const;
+// A plan approved through the real route, which edits the gig above and adds this one.
+const APPROVED_PLAN_ID = 'e4300000-0000-4000-8000-0000000000c1';
+const SECOND_GIG_ID = 'e4300000-0000-4000-8000-0000000000c2';
 const BEAT_SLUG = 'm43_pipeline_story_beat';
 const DISTRICT_NAME = 'M43 Pipeline Fixture District';
 
@@ -128,7 +132,12 @@ async function clearDbState(): Promise<void> {
   const treeIds = [FIXTURE_TREE_ID, NEW_ITEM_IDS.dialogue];
   await oltpPool.query(`DELETE FROM dialogue_chunks WHERE tree_id = ANY($1::uuid[])`, [treeIds]);
   await oltpPool.query(`DELETE FROM dialogue_trees WHERE id = ANY($1::uuid[])`, [treeIds]);
-  await oltpPool.query(`DELETE FROM gigs WHERE id = $1::uuid`, [NEW_ITEM_IDS.gig]);
+  const gigIds = [NEW_ITEM_IDS.gig, SECOND_GIG_ID];
+  await oltpPool.query(`DELETE FROM gigs WHERE id = ANY($1::uuid[])`, [gigIds]);
+  await oltpPool.query(`DELETE FROM planning.canon_revisions WHERE entity_id = ANY($1::uuid[])`, [gigIds]);
+  await oltpPool.query(`DELETE FROM planning.admin_events WHERE plan_id = $1::uuid`, [APPROVED_PLAN_ID]);
+  await oltpPool.query(`DELETE FROM planning.patches WHERE plan_id = $1::uuid`, [APPROVED_PLAN_ID]);
+  await oltpPool.query(`DELETE FROM planning.plans WHERE id = $1::uuid`, [APPROVED_PLAN_ID]);
   await oltpPool.query(`DELETE FROM vault_items WHERE id = $1::uuid`, [NEW_ITEM_IDS.vault]);
   await oltpPool.query(`DELETE FROM shop_items WHERE id = $1::uuid`, [NEW_ITEM_IDS.shop_item]);
   await oltpPool.query(`DELETE FROM story_beats WHERE slug = $1`, [BEAT_SLUG]);
@@ -307,6 +316,38 @@ describe('plan → file write → migrateContent → verification (mission + loc
     // Unchanged files are skipped, so the single-item file shape is recognised on the way back in.
     const again = await executePlan(plan, { dialogueTreeIds: [NEW_ITEM_IDS.dialogue] });
     expect(again.migrationResult).toMatchObject({ success: true, filesProcessed: 0 });
+  }, 60000);
+
+  test('approving a plan that both edits and creates publishes the edit too', async () => {
+    const gig = (id: string, slug: string, over: object) => ({
+      id, type: 'gig', action: 'create', name: `M43 Pipeline ${slug}`, slug: `m43_pipeline_${slug}`,
+      fields: { description: 'Second job', time_block_cost: 4, credit_payout: 80 }, assetNeeds: [], dependsOn: [], ...over,
+    });
+    const plan = {
+      id: APPROVED_PLAN_ID, description: 'M43 mixed plan', status: 'proposed', links: [],
+      items: [
+        gig(NEW_ITEM_IDS.gig, 'gig', { action: 'update', fields: { credit_payout: 95 } }),
+        gig(SECOND_GIG_ID, 'gig_two', {}),
+      ],
+    };
+    await oltpPool.query(
+      `INSERT INTO planning.plans (id, description, plan_json, status) VALUES ($1, $2, $3, 'proposed')`,
+      [APPROVED_PLAN_ID, plan.description, plan],
+    );
+
+    await approveAndSolidifyPlan(APPROVED_PLAN_ID);
+    const status = async () =>
+      (await oltpPool.query('SELECT status FROM planning.plans WHERE id = $1', [APPROVED_PLAN_ID])).rows[0].status;
+    const deadline = Date.now() + 30000;
+    while (!['verified', 'failed'].includes(await status()) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(await status()).toBe('verified');
+
+    const gigs = await oltpPool.query('SELECT credit_payout FROM gigs WHERE id = ANY($1::uuid[]) ORDER BY id', [
+      [NEW_ITEM_IDS.gig, SECOND_GIG_ID],
+    ]);
+    expect(gigs.rows).toEqual([{ credit_payout: 95 }, { credit_payout: 80 }]);
   }, 60000);
 
   test('an invalid plan fails validation WITHOUT mutating canon', async () => {

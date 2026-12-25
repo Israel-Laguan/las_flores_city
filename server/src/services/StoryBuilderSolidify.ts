@@ -290,7 +290,9 @@ async function runMigrationStage(
   if (jobId) await updateJobRun(jobId, { status: 'running', stage: 'migrating' });
   await setJobStatus(planId, { status: 'migrating', stage: state.stageResult, publish: state.publishResult }, runToken);
 
-  const migrationResult = await migrateStagedPlan(planId, undefined, state.stageResult?.createdFiles, userId);
+  // Every item's file, not just the created ones: edits and link changes must reach the DB too.
+  const files = state.stageResult?.itemResults?.flatMap((r) => r.filePath ?? []);
+  const migrationResult = await migrateStagedPlan(planId, undefined, files, userId);
   await setJobStatus(planId, { status: 'migrating', stage: state.stageResult, publish: state.publishResult, migration: migrationResult }, runToken);
 
   if (!migrationResult.success) {
