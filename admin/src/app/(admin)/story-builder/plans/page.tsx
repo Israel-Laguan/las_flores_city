@@ -11,6 +11,9 @@ import {
   retryPlan,
   verifyPlan,
   stagePlan,
+  approvePlan,
+  isGraphAuthoredPlan,
+  loadPlanFromDb,
   approveAndSolidify,
   createPlanFromTemplate,
   type ListPlansFilters,
@@ -253,7 +256,7 @@ function QuickActions({
       break;
     case 'approved':
     case 'proposed':
-      buttons.push({ label: 'Stage', action: 'stage' });
+      buttons.push(plan.status === 'approved' ? { label: 'Stage', action: 'stage' } : { label: 'Approve', action: 'approve' });
       buttons.push({ label: 'Approve & Solidify', action: 'solidify', className: 'btn--success' });
       break;
   }
@@ -538,6 +541,14 @@ export default function StoryBuilderPlans() {
         case 'verify':
           result = await verifyPlan(id);
           break;
+        case 'approve': {
+          if (await isGraphAuthoredPlan(id)) {
+            throw new Error('Graph-authored plans are approved with Approve & Solidify');
+          }
+          const loaded = await loadPlanFromDb(id);
+          result = loaded.success && loaded.data ? await approvePlan(id, loaded.data.plan_json, loaded.data.revision) : loaded;
+          break;
+        }
         case 'stage':
           result = await stagePlan(id);
           break;

@@ -239,6 +239,86 @@ describe('PUT /admin/story-builder/plans/:id', () => {
   });
 });
 
+describe('PUT /admin/story-builder/plans/:id status transitions (M54)', () => {
+  const app = makeApp();
+
+  const REVISION = '2026-09-06 00:00:00.123456+00';
+  const EDITED_PLAN = { ...MOCK_PLAN, description: 'Edited after review' };
+
+  const put = (from: string, body: Record<string, unknown> = {}) => {
+    mockQueryOLTP.mockReset();
+    mockQueryOLTP.mockResolvedValueOnce({
+      rows: [{ status: from, plan_json: { ...MOCK_PLAN, status: from }, updated_at: REVISION }],
+      rowCount: 1, command: 'SELECT', oid: 0, fields: [],
+    }).mockResolvedValueOnce({
+      rows: [{ id: TEST_PLAN_ID }],
+      rowCount: 1, command: 'UPDATE', oid: 0, fields: [],
+    });
+    return request(app)
+      .put(`/admin/story-builder/plans/${TEST_PLAN_ID}`)
+      .send({ plan: MOCK_PLAN, ...body });
+  };
+
+  test.each([
+    ['draft', 'proposed'],
+    ['proposed', 'approved'],
+    ['approved', 'approved'],
+  ])('allows %s → %s', async (from, to) => {
+    const res = await put(from, { status: to });
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe(to);
+  });
+
+  test.each([
+    ['proposed', 'verified'],
+    ['proposed', 'failed'],
+    ['proposed', 'staging'],
+    ['proposed', 'bogus'],
+    ['approved', 'proposed'],
+    ['approved', 'staged'],
+    ['failed', 'approved'],
+    ['failed', 'failed'],
+    ['migrated', 'verified'],
+    ['rejected', 'approved'],
+  ])('rejects %s → %s without writing', async (from, to) => {
+    const res = await put(from, { status: to });
+    expect(res.status).toBe(409);
+    expect(mockQueryOLTP).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['pending', 'staging', 'migrating', 'verifying'])('rejects any edit of a %s plan', async (from) => {
+    const res = await put(from);
+    expect(res.status).toBe(409);
+    expect(mockQueryOLTP).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['draft', 'proposed', 'approved', 'staged', 'failed'])('saving unchanged content keeps a %s plan %s', async (from) => {
+    const res = await put(from);
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe(from);
+  });
+
+  test.each([
+    ['approved', {}],
+    ['approved', { status: null }],
+    ['approved', { status: 'approved' }],
+    ['staged', {}],
+    ['migrated', {}],
+    ['failed', {}],
+  ])('editing a %s plan (%j) sends it back to proposed', async (from, body) => {
+    const res = await put(from, { plan: EDITED_PLAN, ...body });
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('proposed');
+  });
+
+  test('rejects an approval based on an outdated revision', async () => {
+    const stale = await put('proposed', { status: 'approved', revision: '2026-09-05 00:00:00+00' });
+    expect(stale.status).toBe(409);
+    expect(mockQueryOLTP).toHaveBeenCalledTimes(1);
+    expect((await put('proposed', { status: 'approved', revision: REVISION })).status).toBe(200);
+  });
+});
+
 describe('DELETE /admin/story-builder/plans/:id', () => {
   const app = makeApp();
 

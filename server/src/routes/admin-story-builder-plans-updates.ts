@@ -1,7 +1,7 @@
 import express from 'express';
 import type { AuthRequest } from '../middleware/auth.js';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
-import { queryOLTP } from '@las-flores/infra';
+import { loadStoredPlan, savePlan } from '../services/PlanSaveService.js';
 import { isNeo4jEnabled } from '../services/Neo4jClient.js';
 import { getDeltasForPlan } from '../services/GraphDeltaService.js';
 import { GraphIntakeService, GraphIntakeValidationError } from '../services/GraphIntakeService.js';
@@ -12,37 +12,27 @@ export const adminStoryBuilderPlansUpdatesRouter = express.Router();
 adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, res) => {
   try {
     const id = req.params.id as string;
-    const { plan: rawPlan, status } = req.body;
+    const { plan: rawPlan, status, revision } = req.body;
 
     if (!rawPlan) {
       res.status(400).json({ success: false, error: 'plan is required', timestamp: new Date().toISOString() });
       return;
     }
 
-    // Fetch the current plan status + revision early — needed for both rejection
-    // handling and for optimistic concurrency on the plan snapshot. A missing
-    // plan returns 404. The `updated_at` value is used as an optimistic
-    // revision token so two concurrent saves that observed the same status
-    // cannot silently clobber each other's `plan_json`.
-    const currentPlanRow = await queryOLTP<{ status: string; updated_at: string }>(
-      'SELECT status, updated_at::text AS updated_at FROM planning.plans WHERE id = $1',
-      [id],
-    );
-
-    if (currentPlanRow.rows.length === 0) {
+    // Read the current plan early: rejection needs its status, and the save is
+    // guarded by its status and revision.
+    const stored = await loadStoredPlan(id);
+    if (!stored) {
       res.status(404).json({ success: false, error: 'Plan not found', timestamp: new Date().toISOString() });
       return;
     }
-
-    const currentStatus = currentPlanRow.rows[0].status;
-    const observedUpdatedAt = currentPlanRow.rows[0].updated_at;
 
     // Rejection must go through the lifecycle action so graph deltas and intake
     // annotations are cleaned up and a rejection audit event is emitted. This
     // is handled BEFORE the graph-authoring edit guard so that graph-authored
     // plans can also be rejected through this route — otherwise they would
     // receive a 400 from the guard below before rejection is processed.
-    if (status === 'rejected' && currentStatus !== 'rejected') {
+    if (status === 'rejected' && stored.status !== 'rejected') {
       const graphIntakeService = new GraphIntakeService();
       try {
         await graphIntakeService.rejectPlan(id);
@@ -92,45 +82,15 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       return;
     }
 
-    // Transient pipeline statuses are server-owned — only stable user-editable
-    // statuses are accepted here. `rejected` is preserved for ordinary saves.
-    // If the plan is already in a transient pipeline status (pending/staging/
-    // migrating/verifying), preserve it rather than clobbering to draft — the
-    // pipeline owns these statuses and a plain save must not regress them.
-    const validStatuses = ['draft', 'proposed', 'approved', 'staged', 'migrated', 'verified', 'failed', 'rejected'];
-    const transientStatuses = ['pending', 'staging', 'migrating', 'verifying'];
-    const finalStatus = transientStatuses.includes(currentStatus)
-      ? currentStatus
-      : validStatuses.includes(status) ? status : (currentStatus === 'rejected' ? 'rejected' : 'draft');
-    validatedPlan.status = finalStatus;
-
-    // Conditional UPDATE: the `status <> 'rejected'` guard ensures a concurrent
-    // rejection cannot be overwritten by a stale proposed/draft status from this
-    // request, the `status = $5` guard ensures the row still matches the
-    // status observed at read time, and the `updated_at = $6` optimistic
-    // revision guard ensures a concurrent save that already committed a newer
-    // `plan_json` is not silently clobbered. If any guard fails, this UPDATE
-    // is a no-op and returns 0 rows, surfacing a 409 so the caller can
-    // re-fetch.
-    const result = await queryOLTP(
-      `UPDATE planning.plans
-       SET plan_json = $1, description = $2, status = $3, updated_at = NOW()
-       WHERE id = $4
-         AND status = $5
-         AND status <> 'rejected'
-          AND updated_at::text = $6
-        RETURNING id`,
-      [validatedPlan, validatedPlan.description, finalStatus, id, currentStatus, observedUpdatedAt]
-    );
-
-    if (result.rows.length === 0) {
-      res.status(409).json({ success: false, error: 'Plan state changed concurrently — please re-fetch and retry', timestamp: new Date().toISOString() });
+    const saved = await savePlan(id, stored, validatedPlan, { status, revision });
+    if (saved.error) {
+      res.status(saved.error.status).json({ success: false, error: saved.error.message, timestamp: new Date().toISOString() });
       return;
     }
 
     res.json({
       success: true,
-      data: { planId: id, plan: validatedPlan, status: finalStatus },
+      data: { planId: id, plan: saved.plan, status: saved.status, revision: saved.revision },
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

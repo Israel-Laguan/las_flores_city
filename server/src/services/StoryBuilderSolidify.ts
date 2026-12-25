@@ -23,6 +23,7 @@ import {
   getJobRunById,
 } from './JobRunService.js';
 import { PlanNotFoundError, PlanStatusError } from './errors.js';
+import { withPlanStagingLock } from './PlanStagingLock.js';
 import { stagePlan, type StagingResult } from './StoryBuilderPlanOps.js';
 import { migrateStagedPlan, verifyPlan } from './StoryBuilderMigration.js';
 import { isNeo4jEnabled } from './Neo4jClient.js';
@@ -39,8 +40,19 @@ interface SolidifyState {
 /**
  * Runs the full solidify pipeline outside a transaction.
  * Updates cache status at each stage and persists final status to DB.
+ * Waits for the plan's staging lock, so a resumed job and a manual /retry of the
+ * same plan run one after the other; the plan status is read once the lock is held.
  */
 export async function runSolidify(
+  planId: string,
+  userId?: string,
+  jobId?: string,
+  runToken?: string,
+): Promise<void> {
+  await withPlanStagingLock(planId, { wait: true }, () => solidify(planId, userId, jobId, runToken));
+}
+
+async function solidify(
   planId: string,
   userId?: string,
   jobId?: string,
@@ -215,7 +227,7 @@ async function runHarnessStagePublish(
     ['staging', planId],
   );
 
-  const stageResult = await stagePlan(plan);
+  const stageResult = await stagePlan(plan, planId);
   if (!stageResult.success) {
     throw new Error(stageResult.error ?? 'Staging failed');
   }

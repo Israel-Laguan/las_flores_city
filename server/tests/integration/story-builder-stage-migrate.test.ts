@@ -112,13 +112,8 @@ jest.mock('../../src/routes/admin-story-builder-staging.js', () => {
     links: [],
   };
   return {
-    loadPlanForStaging: jest.fn(async (_id: string, _allowedStatuses: string[]) => ({
-      plan: MOCK_PLAN,
-      error: undefined,
-    })),
-    runStagingPipeline: jest.fn(async () => ({
-      plan: MOCK_PLAN,
-      success: true,
+    stageUnderLock: jest.fn(async (_id: string, _allowedStatuses: string[]) => ({
+      outcome: { plan: MOCK_PLAN, success: true },
     })),
   };
 });
@@ -126,12 +121,11 @@ jest.mock('../../src/routes/admin-story-builder-staging.js', () => {
 import { adminStoryBuilderRouter } from '../../src/routes/admin-story-builder.js';
 import { queryOLTP } from '@las-flores/infra';
 import { previewPlan, migrateStagedPlan } from '../../src/services/StoryBuilderOrchestrator.js';
-import { loadPlanForStaging, runStagingPipeline } from '../../src/routes/admin-story-builder-staging.js';
+import { stageUnderLock } from '../../src/routes/admin-story-builder-staging.js';
 
 const mockQueryOLTP = queryOLTP as jest.MockedFunction<typeof queryOLTP>;
 const mockPreviewPlan = previewPlan as jest.MockedFunction<typeof previewPlan>;
-const mockLoadPlanForStaging = loadPlanForStaging as jest.MockedFunction<typeof loadPlanForStaging>;
-const mockRunStagingPipeline = runStagingPipeline as jest.MockedFunction<typeof runStagingPipeline>;
+const mockStageUnderLock = stageUnderLock as jest.MockedFunction<typeof stageUnderLock>;
 const mockMigrateStagedPlan = migrateStagedPlan as jest.MockedFunction<typeof migrateStagedPlan>;
 
 function makeApp() {
@@ -183,8 +177,7 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
   });
 
   test('returns 404 for non-existent plan', async () => {
-    mockLoadPlanForStaging.mockResolvedValueOnce({
-      plan: null as any,
+    mockStageUnderLock.mockResolvedValueOnce({
       error: { status: 404, message: 'Plan not found' },
     });
 
@@ -196,9 +189,8 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
   });
 
   test('rejects staging a draft plan', async () => {
-    mockLoadPlanForStaging.mockResolvedValueOnce({
-      plan: null as any,
-      error: { status: 400, message: 'Plan must be proposed or approved before staging. Current status: draft' },
+    mockStageUnderLock.mockResolvedValueOnce({
+      error: { status: 400, message: 'Plan must be approved before staging. Current status: draft' },
     });
 
     const res = await request(app)
@@ -206,7 +198,8 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(res.body.error).toMatch(/proposed or approved/);
+    expect(res.body.error).toMatch(/must be approved/);
+    expect(mockStageUnderLock).toHaveBeenCalledWith(TEST_PLAN_ID, ['approved']);
   });
 
   test('stages a valid plan and updates status', async () => {
@@ -220,8 +213,7 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
       }],
       links: [],
     };
-    mockLoadPlanForStaging.mockResolvedValueOnce({ plan: MOCK_PLAN as any, error: undefined });
-    mockRunStagingPipeline.mockResolvedValueOnce({ plan: MOCK_PLAN as any, success: true });
+    mockStageUnderLock.mockResolvedValueOnce({ outcome: { plan: MOCK_PLAN as any, success: true } });
     mockQueryOLTP.mockResolvedValueOnce({ rows: [], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] });
 
     const res = await request(app)
@@ -230,7 +222,7 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.plan).toBeDefined();
-    expect(mockRunStagingPipeline).toHaveBeenCalled();
+    expect(mockStageUnderLock).toHaveBeenCalled();
   });
 
   test('handles staging failure', async () => {
@@ -244,8 +236,7 @@ describe('POST /admin/story-builder/plans/:id/stage', () => {
       }],
       links: [],
     };
-    mockLoadPlanForStaging.mockResolvedValueOnce({ plan: MOCK_PLAN as any, error: undefined });
-    mockRunStagingPipeline.mockResolvedValueOnce({ plan: MOCK_PLAN as any, success: false, error: 'Invalid schema' });
+    mockStageUnderLock.mockResolvedValueOnce({ outcome: { plan: MOCK_PLAN as any, success: false, error: 'Invalid schema' } });
     mockQueryOLTP.mockResolvedValueOnce({ rows: [], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] });
 
     const res = await request(app)

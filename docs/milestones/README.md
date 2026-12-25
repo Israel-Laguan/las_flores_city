@@ -35,6 +35,12 @@
   tests (`plans-intake.integration.test.ts`) cover all acceptance criteria. Ops docs
   updated in `docs/STORY_BUILDER_OPERATIONS.md` §1.2. Standalone doc retired.
 
+- **M54**: Legacy Plan Pipeline: Stage Gate & Provenance Hardening (2026-12-25).
+  `/stage` requires `approved`; `PUT /plans/:id` allows only forward
+  transitions and sends edited reviewed plans back to `proposed`; staged YAML carries `plan_id`/`generated_at`; interrupted
+  staging recovers through `/retry` or `/stage`; `latency_probe.ts` deleted.
+  See `docs/operations/STORY_BUILDER_OPERATIONS.md` §6.
+
 ## Proposed sequence
 
 1. **M52 — Admin Story Builder Review Flow Update**
@@ -50,22 +56,10 @@
    - Verify login, dialogue, map, location, and settings flows.
    - File target: 20–30.
 
-3. **M54 — Legacy Plan Pipeline: Stage Gate & Provenance Hardening**
-   - Independent of M50/M50c/M51-53 — targets the older `ContentPlanService`
-     pipeline, not `GraphIntakeService`.
-   - Narrow `/plans/:id/stage` to require `approved` (not `proposed`), so
-     files can never be written before a genuine review.
-   - Add status-transition validation to `PUT /plans/:id`.
-   - Stamp `plan_id`/`generated_at` provenance into written content at
-     stage time (sweep of orphaned staged files on deletion is not part of M54).
-   - Retire or fix the now-dead `latency_probe.ts`.
-   - File target: 10–15.
-
 ## Suggested execution order
 
 M53 is independent (parallel execution with M52 is allowed). M52 builds on M51
-(already shipped). M54 targets a different pipeline (`ContentPlanService`) entirely
-and can run at any time.
+(already shipped).
 
 Each milestone should be independently reviewable and mergeable. Keep changes
 mechanical; avoid bundling refactors or unrelated cleanup into these milestones.

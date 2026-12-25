@@ -596,36 +596,62 @@ If litellm is not responding:
 
 ---
 
-## 6. Story Bible Ingestion Probe
+## 6. Plan Status Transitions and Staging Recovery (M54)
 
-### Input File
+Nothing is written under `content/` until someone approves the plan: `/stage` needs an `approved` plan, and
+`/approve-and-solidify` approves and stages a `proposed` one in a single action, after its validation harness
+passes. Each transition has one owner. Paths are relative to `/admin/story-builder`:
 
-`~/Downloads/posts-compilation-complete.md` — 1k-line story bible for "Real Heroism in Latam" (character Graciela Ramírez, family members, South American city scenes). Reuse as the canonical input for any future end-to-end authoring or latency tests. Do not move into `content/` or `docs/`.
+| From → to | Owner |
+|---|---|
+| `draft` → `proposed` | `PUT /plans/:id` |
+| `proposed` → `approved` | `PUT /plans/:id` (the Approve button) |
+| `proposed` → `rejected` | `PUT /plans/:id` with `status: rejected`, or `plan:reject` |
+| `approved` → `staging` → `staged` or `failed` | `POST /plans/:id/stage` |
+| `failed` → `staging` → `staged` or `failed` | `POST /plans/:id/retry` |
+| `staged` → `migrating` → `migrated` or `failed` | `POST /plans/:id/migrate` |
+| `proposed` → … → `verified` or `failed` | `POST /plans/:id/approve-and-solidify` (background job) |
 
-### Running the Probe
+`PUT` answers `409` for any other status change, for any edit while the plan is `pending`, `staging`,
+`migrating` or `verifying`, and while a solidify job is running. Leaving out `status` keeps it. Changing the
+content of a plan that is past review (`approved`, `staged`, `migrated`, `verified` or `failed`) sends it back
+to `proposed`: new content needs a new approval. Leave out `status` for these edits: except for `approved` on an
+`approved` plan, sending one gets a `409`. Send the `revision` from `GET /plans/:id` (or the last `PUT`) to get a
+`409` instead of overwriting a newer edit; the admin pages do. `POST /plans/:id/analyze` follows the same rules
+when it is sent a `plan_json`.
+
+On the manual path `POST /plans/:id/verify` stores its report but leaves the status at `migrated`; only the
+solidify job sets `verified`.
+
+### Provenance
+
+Every entity YAML written by a plan carries `plan_id` (the `planning.plans` row id) and `generated_at`. To
+trace a file that was staged but never migrated:
 
 ```bash
-# Server must be running and migrated
-podman exec las-flores-server wget -qO- http://localhost:3000/health   # expect {"success":true}
-
-# Run the end-to-end probe against the story bible (argv form)
-npx tsx server/scripts/latency_probe.ts ~/Downloads/posts-compilation-complete.md \
-  --full --server http://localhost:3000
-
-# Env form still supported (and the file defaults to ~/Downloads/posts-compilation-complete.md):
-# INPUT_FILE=~/Downloads/posts-compilation-complete.md SERVER_URL=http://localhost:3000 \
-#   npx tsx server/scripts/latency_probe.ts
-# FULL_INPUT=1 sends the whole body (same as --full). BRIEF_MAX_CHARS controls default truncation.
-
-# After probe completes, check the host's content/ directory:
-# ls -la content/characters/graciela_ramirez/
-# ls -la content/scenes/central_plaza/
+grep -rn "^plan_id: <plan-uuid>" content/
 ```
 
-Exit codes: `0` = probe completed, `1` = runtime/probe failure (including an
-unreadable input file — there is no silent fallback description), `2` = bad CLI
-usage (`--help` prints usage and exits `0`). `--description "<text>"` runs the
-probe without any story-bible file.
+`generated_at` stays the same when the same plan rewrites its own file, so re-staging does not force a
+re-migration. The `.md` and `.prompt.md` files are not stamped; they belong to the YAML in the same folder.
+Deleting a plan does not delete the files it staged.
+
+### Interrupted staging
+
+If the server dies while a plan is `staging`, call `POST /plans/:id/retry` (or `/stage`) again. Each run holds
+a Postgres advisory lock on the plan, which disappears with the process, so there is nothing to wait for:
+
+- While a run is alive, the call answers `409`. A solidify job that resumes after a restart waits for a manual
+  retry to finish, then continues from the plan's new status.
+- Files this plan wrote for the same item are merged. Published asset URLs and fields added by hand survive;
+  fields that come from the plan are written again, over hand edits.
+- Removing a field or link from the plan does not remove it from the file. Renaming the item does not rename it
+  in the file, and changing its slug writes a new file and leaves the old one in place.
+- Any other file at the same path is a conflict: staging fails and the file is untouched. This includes a file
+  another plan has updated since, and a graph-authored plan approved again after its files were staged, because
+  each export creates new item ids.
+- Exception: plans created from a template (`_meta.template_replay`) skip the conflict check and overwrite
+  whatever is at their target path, including another plan's file.
 
 ---
 

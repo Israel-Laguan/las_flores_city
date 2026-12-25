@@ -11,7 +11,7 @@ import {
 import { isPlanNotFoundError, isPlanStatusError, GraphDisabledError } from '../services/errors.js';
 import { handleGetVerificationReport } from './admin-story-builder-verification.js';
 import { emitAdminEvent } from '../services/AdminEventEmitter.js';
-import { loadPlanForStaging, runStagingPipeline } from './admin-story-builder-staging.js';
+import { stageUnderLock } from './admin-story-builder-staging.js';
 import { graphIntakeService } from '../services/GraphIntakeService.js';
 import { adminStoryBuilderCritiqueRouter } from './admin-story-builder-critique.js';
 import { adminStoryBuilderChatRouter } from './admin-story-builder-chat.js';
@@ -52,24 +52,21 @@ adminStoryBuilderActionsRouter.post('/plans/:id/preview', async (req, res) => {
 });
 
 // POST /admin/story-builder/plans/:id/stage — Write YAML + validate (no DB migration)
+// Only an approved plan may write files (M54).
 adminStoryBuilderActionsRouter.post('/plans/:id/stage', async (req: AuthRequest, res) => {
   try {
     const { id } = req.params as Record<string, string>;
 
-    const loaded = await loadPlanForStaging(id, ['proposed', 'approved']);
-    if (loaded.error) {
-      res.status(loaded.error.status).json({ success: false, error: loaded.error.message, timestamp: new Date().toISOString() });
+    const result = await stageUnderLock(id, ['approved']);
+    if (result.error) {
+      res.status(result.error.status).json({ success: false, error: result.error.message, timestamp: new Date().toISOString() });
       return;
     }
-
-    const outcome = await runStagingPipeline(loaded.plan, id);
-
-    const newStatus = outcome.success ? 'staged' : 'failed';
-    await queryOLTP('UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, id]);
+    const { outcome } = result;
 
     emitAdminEvent(
       outcome.success ? 'plan_staged' : 'plan_failed',
-      { itemCount: loaded.plan.items.length, success: outcome.success },
+      { itemCount: outcome.plan.items.length, success: outcome.success },
       id,
       req.userId,
     );
@@ -207,31 +204,17 @@ adminStoryBuilderActionsRouter.get('/plans/:id/status', async (req: AuthRequest,
   }
 });
 
-// POST /admin/story-builder/plans/:id/retry — Retry staging for a failed plan
+// POST /admin/story-builder/plans/:id/retry — Retry staging for a failed or interrupted plan
 adminStoryBuilderActionsRouter.post('/plans/:id/retry', async (req: AuthRequest, res) => {
   try {
     const { id } = req.params as Record<string, string>;
 
-    const loaded = await loadPlanForStaging(id, ['failed']);
-    if (loaded.error) {
-      res.status(loaded.error.status).json({ success: false, error: loaded.error.message, timestamp: new Date().toISOString() });
+    const result = await stageUnderLock(id, ['failed']);
+    if (result.error) {
+      res.status(result.error.status).json({ success: false, error: result.error.message, timestamp: new Date().toISOString() });
       return;
     }
-
-    const outcome = await runStagingPipeline(loaded.plan, id);
-
-    const newStatus = outcome.success ? 'staged' : 'failed';
-    if (outcome.success) {
-      await queryOLTP(
-        'UPDATE planning.plans SET plan_json = $1, status = $2, updated_at = NOW() WHERE id = $3',
-        [loaded.plan, newStatus, id],
-      );
-    } else {
-      await queryOLTP(
-        'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
-        [newStatus, id],
-      );
-    }
+    const { outcome } = result;
 
     emitAdminEvent(
       outcome.success ? 'plan_staged' : 'plan_failed',

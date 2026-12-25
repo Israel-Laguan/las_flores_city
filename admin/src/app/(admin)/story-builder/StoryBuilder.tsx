@@ -19,7 +19,7 @@ export default function StoryBuilder({ initialPlanId }: StoryBuilderProps) {
   const {
     step, description, setDescription, plan, loading, error,
     handleGeneratePlan, handleGenerateFullPlan,
-    handleApproveAndSolidify,
+    handleApproveAndSolidify, saveEdits,
     handleRegenerateLore,
     handleGenerateDrafts, handleChooseDraft,
     updateItemField, updateItemDependsOn,
@@ -92,7 +92,7 @@ export default function StoryBuilder({ initialPlanId }: StoryBuilderProps) {
           onGenerateFullPlan={handleGenerateFullPlan}
           onResolveIdentity={resolveItemIdentity}
           critiqueAnnotations={critiqueAnnotations}
-          onRunCritique={(scope) => runCritique(scope, plan)}
+          onRunCritique={(scope) => runCritique(scope, saveEdits)}
           onDismissAnnotation={dismissCritiqueAnnotation}
           critiqueAnalyzeLoading={critiqueAnalyzeLoading}
         />

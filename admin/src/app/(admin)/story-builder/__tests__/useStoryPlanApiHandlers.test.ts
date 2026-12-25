@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 vi.mock('../hooks/useStoryBuilderApi', () => {
-  const updatePlan = vi.fn(async () => ({ success: true, data: {} }));
+  const updatePlan = vi.fn(async () => ({ success: true, data: { revision: 'rev-2' } }));
   const scaffoldPlan = vi.fn(async () => ({ success: true, data: { planId: 'scaffold-plan', status: 'done' } }));
   const approveAndSolidify = vi.fn(async () => ({ success: true, data: { status: 'verified' } }));
   const generatePlan = vi.fn(async () => ({ success: true, data: { plan: { id: 'preview', items: [] }, conflicts: [], fileConflicts: [], status: 'preview' } }));
@@ -35,6 +35,7 @@ function makeCallbacks(extras: Record<string, unknown> = {}) {
     setLoading: vi.fn(),
     setError: vi.fn(),
     setPlan: vi.fn(),
+    setRevision: vi.fn(),
     setStep: vi.fn(),
     setPlanId: vi.fn(),
     setSolidifyResult: vi.fn(),
@@ -52,16 +53,52 @@ describe('useStoryPlanApiHandlers edit fidelity (M13)', () => {
 
   it('persists edited plan before approve-and-solidify (legacy plan, no deltas)', async () => {
     const plan = makePlan();
+    let current: string | undefined = 'rev-1';
+    const setRevision = vi.fn((update: any) => { current = update(current); });
     const handlers = renderHook(() =>
-      createStoryPlanHandlers(makeCallbacks({ plan }) as any),
+      createStoryPlanHandlers(makeCallbacks({ plan, revision: 'rev-1', setRevision }) as any),
     ).result.current;
 
     await act(async () => {
       await handlers.handleApproveAndSolidify('plan-1');
     });
 
-    expect(api.updatePlan).toHaveBeenCalledWith('plan-1', plan);
+    expect(api.updatePlan).toHaveBeenCalledWith('plan-1', plan, 'rev-1');
+    expect(current).toBe('rev-2');
     expect(api.approveAndSolidify).toHaveBeenCalledWith('plan-1');
+  });
+
+  it('a save that ends after another plan was loaded keeps that plan\'s revision', async () => {
+    let current: string | undefined = 'rev-1';
+    const setRevision = vi.fn((update: any) => { current = update(current); });
+    const handlers = renderHook(() =>
+      createStoryPlanHandlers(makeCallbacks({ revision: 'rev-1', setRevision }) as any),
+    ).result.current;
+
+    const saving = handlers.saveEdits('plan-1');
+    current = 'other-plan-rev';
+    await saving;
+
+    expect(setRevision).toHaveBeenCalled();
+    expect(current).toBe('other-plan-rev');
+  });
+
+  it('does not ship when the plan changed since it was loaded', async () => {
+    // What adminFetch throws for a 409.
+    vi.mocked(api.updatePlan).mockRejectedValueOnce(
+      Object.assign(new Error('API request failed: 409'), { payload: { error: 'Plan changed since it was loaded' } }),
+    );
+    const setError = vi.fn();
+    const handlers = renderHook(() =>
+      createStoryPlanHandlers(makeCallbacks({ revision: 'rev-1', setError }) as any),
+    ).result.current;
+
+    await act(async () => {
+      await handlers.handleApproveAndSolidify('plan-1');
+    });
+
+    expect(setError).toHaveBeenCalledWith('Plan changed since it was loaded');
+    expect(api.approveAndSolidify).not.toHaveBeenCalled();
   });
 
   it('skips updatePlan before approve-and-solidify for graph-backed plans', async () => {

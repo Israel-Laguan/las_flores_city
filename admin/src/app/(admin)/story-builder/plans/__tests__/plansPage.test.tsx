@@ -11,6 +11,9 @@ vi.mock('../../hooks/useStoryBuilderApi', () => ({
   retryPlan: vi.fn(),
   verifyPlan: vi.fn(),
   stagePlan: vi.fn(),
+  approvePlan: vi.fn(),
+  isGraphAuthoredPlan: vi.fn(),
+  loadPlanFromDb: vi.fn(),
   approveAndSolidify: vi.fn(),
   createPlanFromTemplate: vi.fn(),
 }));
@@ -20,6 +23,9 @@ import {
   deletePlan,
   rejectPlan,
   retryPlan,
+  approvePlan,
+  isGraphAuthoredPlan,
+  loadPlanFromDb,
   createPlanFromTemplate,
 } from '../../hooks/useStoryBuilderApi';
 
@@ -202,13 +208,42 @@ describe('StoryBuilderPlans', () => {
       });
     });
 
-    it('should show Stage and Approve & Solidify for proposed plans', async () => {
+    it('should offer Approve, not Stage, for proposed plans', async () => {
       render(<StoryBuilderPlans />);
       await waitFor(() => {
         expect(screen.getByText('Test Plan Alpha')).toBeInTheDocument();
       });
-      expect(screen.getByText('Stage')).toBeInTheDocument();
+      expect(screen.getByText('Approve')).toBeInTheDocument();
+      expect(screen.queryByText('Stage')).not.toBeInTheDocument();
       expect(screen.getByText('Approve & Solidify')).toBeInTheDocument();
+    });
+
+    it('should offer Stage for approved plans', async () => {
+      vi.mocked(listPlans).mockResolvedValue({
+        success: true,
+        data: { plans: [{ ...mockPlans[0], status: 'approved' }], total: 1, limit: 50, offset: 0 },
+      });
+      render(<StoryBuilderPlans />);
+      expect(await screen.findByText('Stage')).toBeInTheDocument();
+      expect(screen.queryByText('Approve')).not.toBeInTheDocument();
+    });
+
+    it('should approve the stored plan when Approve is clicked', async () => {
+      const planJson = { id: 'plan-1', items: [] } as any;
+      vi.mocked(isGraphAuthoredPlan).mockResolvedValue(false);
+      vi.mocked(loadPlanFromDb).mockResolvedValue({ success: true, data: { plan_json: planJson, description: '', revision: 'rev-1' } });
+      vi.mocked(approvePlan).mockResolvedValue({ success: true });
+      render(<StoryBuilderPlans />);
+      fireEvent.click(await screen.findByText('Approve'));
+      await waitFor(() => expect(approvePlan).toHaveBeenCalledWith('plan-1', planJson, 'rev-1'));
+    });
+
+    it('should not PUT a graph-authored plan when Approve is clicked', async () => {
+      vi.mocked(isGraphAuthoredPlan).mockResolvedValue(true);
+      render(<StoryBuilderPlans />);
+      fireEvent.click(await screen.findByText('Approve'));
+      expect(await screen.findByText(/Graph-authored plans are approved with/)).toBeInTheDocument();
+      expect(approvePlan).not.toHaveBeenCalled();
     });
 
     it('should call retryPlan when Retry is clicked', async () => {

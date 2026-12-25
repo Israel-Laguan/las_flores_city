@@ -12,6 +12,7 @@ export interface Callbacks {
   setLoading: SetState<boolean>;
   setError: SetState<string | null>;
   setPlan: SetState<ContentPlan | null>;
+  setRevision: SetState<string | undefined>;
   setStep: SetState<Step>;
   setPlanId: SetState<string | null>;
   setSolidifyResult: SetState<SolidifyResultLite | null>;
@@ -20,6 +21,8 @@ export interface Callbacks {
   setFileConflicts: SetState<string[]>;
   description: string;
   plan: ContentPlan | null;
+  /** DB revision that `plan` was loaded from. */
+  revision?: string;
 }
 
 async function withLoading<T>(
@@ -39,7 +42,7 @@ async function withLoading<T>(
 }
 
 function makeGeneratePlan(cb: HandlersDeps) {
-  const { setLoading, setError, setPlan, setStep, setConflicts, setFileConflicts, setPlanId, setGenStatus, setSolidifyResult, description } = cb;
+  const { setLoading, setError, setPlan, setRevision, setStep, setConflicts, setFileConflicts, setPlanId, setGenStatus, setSolidifyResult, description } = cb;
   return useCallback(async () => {
     // Cancel any pending poll timer from a previous generation
     if (_activePollTimer !== null) {
@@ -62,14 +65,15 @@ function makeGeneratePlan(cb: HandlersDeps) {
     setGenStatus(null);
     setSolidifyResult(null);
     setPlan(plan);
+    setRevision(undefined);
     setConflicts(conflicts ?? []);
     setFileConflicts(fileConflicts ?? []);
     setStep(2);
-  }, [description, setLoading, setError, setPlan, setStep, setConflicts, setFileConflicts, setPlanId, setGenStatus, setSolidifyResult]);
+  }, [description, setLoading, setError, setPlan, setRevision, setStep, setConflicts, setFileConflicts, setPlanId, setGenStatus, setSolidifyResult]);
 }
 
 function makeGenerateFullPlan(cb: HandlersDeps) {
-  const { setLoading, setError, setPlan, setStep, setPlanId, setGenStatus, plan } = cb;
+  const { setLoading, setError, setPlan, setRevision, setStep, setPlanId, setGenStatus, plan } = cb;
   return useCallback(async () => {
     if (!plan) return;
     if (_activePollTimer !== null) {
@@ -85,6 +89,7 @@ function makeGenerateFullPlan(cb: HandlersDeps) {
 
     const { planId, plan: committedPlan, status } = data.data;
     setPlan(committedPlan);
+    setRevision(undefined);
     setPlanId(planId);
     setStep(2);
 
@@ -99,10 +104,10 @@ function makeGenerateFullPlan(cb: HandlersDeps) {
             pollRetries = 0;
             setGenStatus(statusRes.data as GenerationStatus);
             if (!terminalStates.includes(statusRes.data.status)) {
-              await refreshPlanFromDb(planId, setPlan);
+              await refreshPlanFromDb(planId, setPlan, setRevision);
               _activePollTimer = setTimeout(poll, 1500);
             } else {
-              await refreshPlanFromDb(planId, setPlan);
+              await refreshPlanFromDb(planId, setPlan, setRevision);
             }
           } else {
             pollRetries++;
@@ -121,12 +126,28 @@ function makeGenerateFullPlan(cb: HandlersDeps) {
       _activePollTimer = setTimeout(poll, 1500);
     } else {
       setGenStatus(data.data as GenerationStatus);
-      await refreshPlanFromDb(planId, setPlan);
+      await refreshPlanFromDb(planId, setPlan, setRevision);
     }
-  }, [plan, setLoading, setError, setPlan, setStep, setPlanId, setGenStatus]);
+  }, [plan, setLoading, setError, setPlan, setRevision, setStep, setPlanId, setGenStatus]);
 }
 
-function makeApproveAndSolidify(cb: HandlersDeps) {
+/** Saves the page's edits; throws if they can't be saved, e.g. the plan changed since it was loaded. */
+function makeSaveEdits({ setRevision, plan, revision }: HandlersDeps) {
+  return useCallback(async (planId: string) => {
+    if (!plan) return;
+    const saveRes = await api.updatePlan(planId, plan, revision).catch((err: any) => {
+      // The server's reason (e.g. a conflict) instead of "API request failed: 409".
+      throw new Error(err?.payload?.error || err?.message || String(err));
+    });
+    if (!saveRes.success) {
+      throw new Error(saveRes.error || 'Failed to save plan edits');
+    }
+    // Skip if another plan or a newer copy was loaded while saving.
+    setRevision(current => (current === revision ? saveRes.data?.revision : current));
+  }, [setRevision, plan, revision]);
+}
+
+function makeApproveAndSolidify(cb: HandlersDeps, saveEdits: (planId: string) => Promise<void>) {
   const { setLoading, setError, setStep, setPlan, setSolidifyResult, plan } = cb;
   return useCallback(async (planId: string) => {
     if (!planId) return;
@@ -138,10 +159,7 @@ function makeApproveAndSolidify(cb: HandlersDeps) {
         if (isGraph) {
           return api.approveAndSolidify(planId);
         }
-        const saveRes = await api.updatePlan(planId, plan);
-        if (!saveRes.success) {
-          throw new Error(saveRes.error || 'Failed to save plan edits before shipping');
-        }
+        await saveEdits(planId);
       }
       return api.approveAndSolidify(planId);
     });
@@ -155,16 +173,16 @@ function makeApproveAndSolidify(cb: HandlersDeps) {
       setError(data.error || 'Approve & Ship failed');
       setStep(3);
     }
-  }, [setLoading, setError, setStep, setPlan, setSolidifyResult, plan]);
+  }, [setLoading, setError, setStep, setPlan, setSolidifyResult, plan, saveEdits]);
 }
 
 function makeRegenerateLore(cb: HandlersDeps) {
-  const { setLoading, setError, setPlan } = cb;
+  const { setLoading, setError, setPlan, setRevision } = cb;
   return useCallback(async (planId: string, itemId: string) => {
     const data = await withLoading(setLoading, setError, () => api.regenerateLore(planId, itemId));
     if (!data) return;
-    await refreshPlanFromDb(planId, setPlan);
-  }, [setLoading, setError, setPlan]);
+    await refreshPlanFromDb(planId, setPlan, setRevision);
+  }, [setLoading, setError, setPlan, setRevision]);
 }
 
 type HandlersDeps = Callbacks;
@@ -173,19 +191,20 @@ let _activePollTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function createStoryPlanHandlers(cb: Callbacks) {
   const {
-    setLoading, setError, setPlan,
+    setLoading, setError, setPlan, setRevision,
   } = cb;
 
+  const saveEdits = makeSaveEdits(cb);
   const handleGeneratePlan = makeGeneratePlan(cb);
   const handleGenerateFullPlan = makeGenerateFullPlan(cb);
-  const handleApproveAndSolidify = makeApproveAndSolidify(cb);
+  const handleApproveAndSolidify = makeApproveAndSolidify(cb, saveEdits);
   const handleRegenerateLore = makeRegenerateLore(cb);
 
-  const { handleGenerateDrafts, handleChooseDraft } = createDraftPlanHandlers({ setLoading, setError, setPlan });
+  const { handleGenerateDrafts, handleChooseDraft } = createDraftPlanHandlers({ setLoading, setError, setPlan, setRevision });
 
   return {
     handleGeneratePlan, handleGenerateFullPlan,
     handleRegenerateLore, handleGenerateDrafts, handleChooseDraft,
-    handleApproveAndSolidify,
+    handleApproveAndSolidify, saveEdits,
   };
 }

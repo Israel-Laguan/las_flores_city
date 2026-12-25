@@ -234,7 +234,7 @@ adminStoryBuilderPlansCrudRouter.get('/plans/:id', async (req, res) => {
     }
 
     const result = await queryOLTP(
-      'SELECT id, description, plan_json, status, feedback_log, created_at, updated_at FROM planning.plans WHERE id = $1',
+      'SELECT id, description, plan_json, status, feedback_log, created_at, updated_at, updated_at::text AS revision FROM planning.plans WHERE id = $1',
       [id]
     );
 

@@ -73,7 +73,7 @@ async function main(): Promise<void> {
 
   try {
     // 3. Stage (writes YAML + lore stubs via StoryBuilderFileWriter).
-    const staged = await stagePlan(plan);
+    const staged = await stagePlan(plan, planId);
     if (!staged.success) throw new Error(`staging failed: ${staged.error ?? staged.validationErrors.join('; ')}`);
     await queryOLTP(`UPDATE planning.plans SET status = 'staged', updated_at = NOW() WHERE id = $1`, [planId]);
     console.log('STAGED       :', [...staged.createdFiles, ...(staged.loreFiles ?? [])].join(', '));

@@ -28,12 +28,13 @@ jest.mock('@las-flores/infra', () => ({
   closeRedis: jest.fn(),
 }));
 
-const mockUpdatePlanJson = jest.fn(async () => undefined);
+const mockSavePlan = jest.fn(async () => undefined);
 const mockRunCritique = jest.fn(async () => ({ annotations: [], cached: false }));
 const mockGetDeltasForPlan = jest.fn(async () => []);
 
-jest.mock('../../src/services/ContentPlanService.js', () => ({
-  ContentPlanService: { updatePlanJson: mockUpdatePlanJson },
+jest.mock('../../src/services/PlanSaveService.js', () => ({
+  loadStoredPlan: jest.fn(),
+  savePlan: mockSavePlan,
 }));
 
 jest.mock('../../src/services/AICritiqueService.js', () => ({
@@ -78,7 +79,7 @@ describe('POST /plans/:id/analyze — request validation (GAP 6)', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
     expect(mockGetDeltasForPlan).not.toHaveBeenCalled();
-    expect(mockUpdatePlanJson).not.toHaveBeenCalled();
+    expect(mockSavePlan).not.toHaveBeenCalled();
     expect(mockRunCritique).not.toHaveBeenCalled();
   });
 
@@ -88,7 +89,7 @@ describe('POST /plans/:id/analyze — request validation (GAP 6)', () => {
       .send({ scope: 'entity', plan_json: { id: 'not-a-uuid' } });
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(mockUpdatePlanJson).not.toHaveBeenCalled();
+    expect(mockSavePlan).not.toHaveBeenCalled();
     expect(mockRunCritique).not.toHaveBeenCalled();
   });
 
@@ -98,7 +99,7 @@ describe('POST /plans/:id/analyze — request validation (GAP 6)', () => {
       .send({ scope: 'entity', plan_json: { items: 'not-an-array' } });
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(mockUpdatePlanJson).not.toHaveBeenCalled();
+    expect(mockSavePlan).not.toHaveBeenCalled();
     expect(mockRunCritique).not.toHaveBeenCalled();
   });
 });
