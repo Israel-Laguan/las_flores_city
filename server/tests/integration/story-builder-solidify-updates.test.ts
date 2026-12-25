@@ -280,8 +280,12 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(await one('SELECT status FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toEqual({ status: 'proposed' });
   });
 
-  test('a migration that changes nothing leaves no patch', async () => {
+  test.each(['new', 'resumed'])('a %s migration that changes nothing leaves no patch', async (kind) => {
     await seedPlan(plan([]), 'staged');
+    if (kind === 'resumed') {
+      await openMigrationPatch(PLAN_ID, [{ contentType: 'character', data: { id: CHAR_ID }, existingIds: [CHAR_ID] }]);
+      expect(await one('SELECT status FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toEqual({ status: 'proposed' });
+    }
     expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
     expect(await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).toBeUndefined();
   });
