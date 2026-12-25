@@ -9,13 +9,37 @@
 
 import { ContentPlanSchema, type VerificationReport } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
-import { migrateContent } from '../content/migrate.js';
+import { migrateContent, type MigrationResult as ContentMigrationResult } from '../content/migrate.js';
 import { resolveContentDir } from './StoryBuilderLore.js';
 import { verifyPlanCrossReferences } from './PlanVerificationService.js';
 import { recordMigrationCanon } from './RevisionService.js';
 import { conflictDetector } from './ConflictDetector.js';
 import { PlanNotFoundError, PlanStatusError } from './errors.js';
 import type { MigrationResult } from './StoryBuilderOrchestrator.js';
+
+/**
+ * M24: record the canon changes of a migration as a patch + per-entity canon revisions, so
+ * rollback is a lookup, not inverse reasoning. A failed migration is recorded too: earlier files
+ * may already be committed. Best-effort: it must neither fail the migration nor mask its error.
+ */
+async function recordPlanCanon(planId: string, result: ContentMigrationResult, userId?: string): Promise<void> {
+  try {
+    const applied = (result.appliedMigrations ?? [])
+      .filter((m) => m.action !== 'skipped')
+      .map(({ contentType, contentId, action, createdIds }) => ({ contentType, contentId, action, createdIds }));
+    if (!result.success && applied.length === 0) return;
+    await recordMigrationCanon({
+      planId,
+      title: `Migrate plan ${planId}${result.success ? '' : ' (partial)'}`,
+      description: `Snapshot canon produced by content migration for plan ${planId}`
+        + (result.success ? '' : ` (partial — migration failed, ${result.filesProcessed} file(s) succeeded)`),
+      userId,
+      appliedMigrations: applied,
+    });
+  } catch (verr: any) {
+    console.warn(`[revision] Could not record migration canon for plan ${planId}:`, verr?.message);
+  }
+}
 
 /**
  * Migrate a staged/approved plan to the database. Takes ownership of the
@@ -53,7 +77,9 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
 
     const contentDir = resolveContentDir();
 
-    const migrationResult = await migrateContent(contentDir, files);
+    const migrationResult = await migrateContent(contentDir, files, {
+      recordCanon: (result) => recordPlanCanon(planId, result, userId),
+    });
 
     // Propagate migration failure: do not flip to 'migrated' on partial failure.
     if (!migrationResult.success) {
@@ -62,59 +88,11 @@ export async function migrateStagedPlan(planId: string, client?: import('pg').Po
         ['failed', planId]
       );
 
-      // M24 audit gap: earlier files may already be committed to canon tables +
-      // migration_log, but no patch/canon_revisions row was recorded for them.
-      // Record an applied patch + per-entity canon revisions for every file that
-      // did succeed (action !== 'skipped' and not in the error list) so a failed
-      // migration still has full audit/rollback coverage for the partial canon
-      // change. Best-effort: a recording failure must not mask the original
-      // migration error.
-      try {
-        const applied = (migrationResult.appliedMigrations ?? [])
-          .filter((m) => m.action === 'created' || m.action === 'updated')
-          .map((m) => ({
-            contentType: m.contentType,
-            contentId: m.contentId,
-            action: m.action,
-          }));
-        if (applied.length > 0) {
-          await recordMigrationCanon({
-            planId,
-            title: `Migrate plan ${planId} (partial)`,
-            description: `Snapshot canon produced by content migration for plan ${planId} (partial — migration failed after ${applied.length} file(s) succeeded)`,
-            userId,
-            appliedMigrations: applied,
-          });
-        }
-      } catch (verr: any) {
-        console.warn(`[revision] Could not record partial migration canon for plan ${planId}:`, verr?.message);
-      }
-
       return {
         success: false,
         migrationResult,
         error: migrationResult.errors.join('; '),
       };
-    }
-
-    // M24: Record the canon changes produced by this migration as a patch +
-    // per-entity canon revisions so rollback is a lookup, not inverse reasoning.
-    // Best-effort: a failure to record versioning must not fail the migration.
-    try {
-      const applied = (migrationResult.appliedMigrations ?? []).map((m) => ({
-        contentType: m.contentType,
-        contentId: m.contentId,
-        action: m.action,
-      }));
-      await recordMigrationCanon({
-        planId,
-        title: `Migrate plan ${planId}`,
-        description: `Snapshot canon produced by content migration for plan ${planId}`,
-        userId,
-        appliedMigrations: applied,
-      });
-    } catch (verr: any) {
-      console.warn(`[revision] Could not record migration canon for plan ${planId}:`, verr?.message);
     }
 
     const newStatus = 'migrated';

@@ -8,29 +8,13 @@ import type { ContentType } from '@las-flores/shared';
 import { oltpPool, queryOLTP } from '@las-flores/infra';
 import { invalidatePattern } from '@las-flores/infra';
 import { validateContent } from './validate.js';
-import { processContentFile } from './upsert.js';
+import { findExistingContent, processContentFile } from './upsert.js';
 import { compileAllDialogueTrees } from './compiler.js';
 import { extractContentIds, getContentTypeFromPath, getProcessingOrder } from './path-utils.js';
 import { ZERO_UUID } from './uuid-utils.js';
 import { buildSnapshotsForAllTrees } from '../services/SnapshotService.js';
 
 export { extractContentIds };
-
-const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
-  character: 'characters',
-  dialogue: 'dialogue_trees',
-  overlay: 'dialogue_overlays',
-  scene: 'scenes',
-  location: 'scenes',
-  district: 'districts',
-  gig: 'gigs',
-  mission: 'mysteries',
-  story: 'story_beats',
-  vault: 'vault_items',
-  shop_item: 'shop_items',
-  map_tile: 'map_tiles',
-  story_beat: 'story_beats',
-};
 
 export interface MigrationResult {
   success: boolean;
@@ -45,7 +29,10 @@ export interface AppliedMigration {
   filePath: string;
   contentType: ContentType;
   contentId: string;
+  /** 'created' only when every entity in the file was new; see `createdIds` for mixed files. */
   action: 'created' | 'updated' | 'skipped';
+  /** The ids in `contentId` that had no row before this migration. */
+  createdIds?: string[];
 }
 
 export interface MigrateContentOptions {
@@ -56,6 +43,12 @@ export interface MigrateContentOptions {
    * exercise doesn't pay for all canon trees.
    */
   dialogueTreeIds?: readonly string[];
+  /**
+   * Set to make the run revertible: each existing row is stored as a canon revision before it is
+   * overwritten, and this is called with the result before the content lock is released, so another
+   * migration cannot change the rows before they are recorded. It must not throw.
+   */
+  recordCanon?: (result: MigrationResult) => Promise<void>;
 }
 
 async function calculateChecksum(filePath: string): Promise<string> {
@@ -63,33 +56,16 @@ async function calculateChecksum(filePath: string): Promise<string> {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
 
-async function isTargetContentPresent(contentType: ContentType, ids: string[]): Promise<boolean> {
-  if (ids.length === 0) {
-    return false;
-  }
-
-  // story_beat and story (beats-based) use slug as PK (not UUID) — check by slug count
-  // district rows (migrations 034/035) are likewise keyed by slug
-  if (contentType === 'story_beat' || contentType === 'story' || contentType === 'district') {
-    const slugs = ids; // for story_beat/story, ids array holds slugs (comma-joined, split by caller)
-    const result = await queryOLTP<{ count: number }>(
-      `SELECT COUNT(*)::int AS count FROM ${CONTENT_TYPE_TABLE[contentType]} WHERE slug = ANY($1::text[])`,
-      [slugs]
-    );
-    return result.rows[0].count === slugs.length;
-  }
-
-  const table = CONTENT_TYPE_TABLE[contentType];
-  const result = await queryOLTP<{ count: number }>(
-    `SELECT COUNT(*)::int AS count FROM ${table} WHERE id = ANY($1::uuid[])`,
-    [ids]
-  );
-  return result.rows[0].count === ids.length;
+async function isTargetContentPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
+  const expected = contentType === 'map_tile'
+    ? new Set(((data.tiles as Array<{ x: number; y: number }>) ?? []).map((t) => `${t.x}:${t.y}`)).size
+    : extractContentIds(contentType, data).length;
+  return expected > 0 && (await findExistingContent(contentType, data)).length === expected;
 }
 
 async function areContentReferencesPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
   if (contentType === 'vault') {
-    const items = (data.vault_items as Array<{ id: string; mission_id?: string }>) || [];
+    const items = (data.vault_items as Array<{ id: string; mission_id?: string }>) || [data as { id: string; mission_id?: string }];
 
     for (const item of items) {
       if (!item.mission_id) {
@@ -153,9 +129,8 @@ async function shouldSkipMigration(filePath: string, contentDir: string, checksu
 
   const content = await fs.readFile(filePath, 'utf-8');
   const data = yaml.load(content) as Record<string, unknown>;
-  const ids = extractContentIds(contentType, data);
 
-  if (await isTargetContentPresent(contentType, ids) && await areContentReferencesPresent(contentType, data)) {
+  if (await isTargetContentPresent(contentType, data) && await areContentReferencesPresent(contentType, data)) {
     return true;
   }
 
@@ -320,6 +295,7 @@ export async function migrateContent(
     console.log('🔓 Temporarily dropping dialogue_trees FK constraints...');
     await dropDialogueTreeFKConstraints();
 
+    const tracker = options?.recordCanon ? { recorded: new Set<string>(), applied: result.appliedMigrations } : undefined;
     try {
       for (const file of allFiles) {
         if (!getContentTypeFromPath(file)) continue;
@@ -334,13 +310,14 @@ export async function migrateContent(
           }
 
           console.log(`📦 Processing: ${path.relative(contentDir, file)}`);
-          const migration = await processContentFile(file);
+          const migration = await processContentFile(file, tracker);
+          // Before the log write: the rows are already changed even if that fails.
+          result.appliedMigrations.push(migration);
 
           const logContentId = migration.contentId.split(',')[0];
           await recordMigration(file, contentDir, checksum, migration.contentType, logContentId);
 
           result.filesProcessed++;
-          result.appliedMigrations.push(migration);
 
           console.log(`✅ Applied: ${migration.contentType} - ${migration.contentId}`);
         } catch (error: any) {
@@ -388,7 +365,11 @@ export async function migrateContent(
     console.error('❌ Migration failed:', error);
     return result;
   } finally {
-    await releaseMigrationLock(lockClient);
+    try {
+      await options?.recordCanon?.(result);
+    } finally {
+      await releaseMigrationLock(lockClient);
+    }
   }
 }
 

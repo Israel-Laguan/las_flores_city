@@ -17,6 +17,7 @@ import { PlanNotFoundError, PlanStatusError } from './errors.js';
 import { isNeo4jEnabled } from './Neo4jClient.js';
 import { detectGraphDrift } from './GraphMerger.js';
 import { exportContentPlan, GraphExportError } from './GraphExporter.js';
+import { addAuthoredItems } from './PlanRebuild.js';
 import { getDeltasForPlan, getPlanDeltaRevisionWithEdges, getDeltaEdgesForPlan } from './GraphDeltaService.js';
 import type { GraphDelta } from '@las-flores/shared';
 import { PlanConsistencyChecker, Neo4jGraphView } from './PlanConsistencyChecker.js';
@@ -227,12 +228,13 @@ export async function approveAndSolidifyPlan(planId: string, userId?: string): P
       throw new PlanStatusError(`Plan must be 'proposed', 'approved', or 'failed' to approve. Current: ${currentStatus}`);
     }
 
-    ContentPlanSchema.parse(load.rows[0].plan_json);
+    const stored = ContentPlanSchema.parse(load.rows[0].plan_json);
 
     // Persist the pre-computed export only if this plan still carries deltas
     // and is still approvable (status may have changed between the read above
     // and now — the FOR UPDATE lock guards that window).
     if (exported) {
+      exported = addAuthoredItems(exported, stored);
       await client.query(
         'UPDATE planning.plans SET plan_json = $1, updated_at = NOW() WHERE id = $2',
         [exported, planId],

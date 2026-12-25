@@ -29,7 +29,10 @@ import {
   buildLocationTemplatePlan,
 } from '../../src/services/PlanTemplateBuilders.js';
 import type { ContentPlan, DialogueNode } from '@las-flores/shared';
+import { waitForSolidifyEnd } from '../helpers/solidifyDone.js';
+import * as migration from '../../src/content/migrate.js';
 import { executePlan } from '../../src/services/StoryBuilderPlanOps.js';
+import { approveAndSolidifyPlan } from '../../src/services/StoryBuilderOrchestrator.js';
 import { generateLoreStubs } from '../../src/services/StoryBuilderLore.js';
 import { verifyPlanCrossReferences } from '../../src/services/PlanVerificationService.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
@@ -40,6 +43,18 @@ const MISSION_ID = 'e4300000-0000-4000-8000-0000000000a1';
 const LOCATION_ID = 'e4300000-0000-4000-8000-0000000000a2';
 const BAD_MISSION_ID = 'e4300000-0000-4000-8000-0000000000a3';
 const FIXTURE_TREE_ID = 'e4300000-0000-4000-8000-0000000000a4';
+// One create item per type, for 'solidifies the text-only types'.
+const NEW_ITEM_IDS = {
+  dialogue: 'e4300000-0000-4000-8000-0000000000b1',
+  gig: 'e4300000-0000-4000-8000-0000000000b2',
+  vault: 'e4300000-0000-4000-8000-0000000000b3',
+  shop_item: 'e4300000-0000-4000-8000-0000000000b4',
+  story_beat: 'e4300000-0000-4000-8000-0000000000b5',
+} as const;
+// A plan approved through the real route, which edits the gig above and adds this one.
+const APPROVED_PLAN_ID = 'e4300000-0000-4000-8000-0000000000e1';
+const SECOND_GIG_ID = 'e4300000-0000-4000-8000-0000000000e2';
+const BEAT_SLUG = 'm43_pipeline_story_beat';
 const DISTRICT_NAME = 'M43 Pipeline Fixture District';
 
 // Controlled dialogue set: a single 2-node tree with no overlays, so the
@@ -103,12 +118,12 @@ async function clearDbState(): Promise<void> {
   // by FIXTURE_TREE_ID (dialogues/<id>__, chunks/<id>/, snapshots/<id>__),
   // so this only touches objects owned by this test.
   const treeUrls = await oltpPool.query<{ content_url: string | null }>(
-    `SELECT content_url FROM dialogue_trees WHERE id = $1::uuid`,
-    [FIXTURE_TREE_ID],
+    `SELECT content_url FROM dialogue_trees WHERE id = ANY($1::uuid[])`,
+    [[FIXTURE_TREE_ID, NEW_ITEM_IDS.dialogue]],
   );
   const chunkUrls = await oltpPool.query<{ content_url: string | null }>(
-    `SELECT content_url FROM dialogue_chunks WHERE tree_id = $1::uuid`,
-    [FIXTURE_TREE_ID],
+    `SELECT content_url FROM dialogue_chunks WHERE tree_id = ANY($1::uuid[])`,
+    [[FIXTURE_TREE_ID, NEW_ITEM_IDS.dialogue]],
   );
   await oltpPool.query(`DELETE FROM mysteries WHERE id = ANY($1::uuid[])`, [
     [MISSION_ID, BAD_MISSION_ID],
@@ -116,8 +131,18 @@ async function clearDbState(): Promise<void> {
   await oltpPool.query(`DELETE FROM scenes WHERE id = $1::uuid`, [LOCATION_ID]);
   // Fixture dialogue tree: chunks (incl. snapshots) reference the tree, so
   // delete chunks first.
-  await oltpPool.query(`DELETE FROM dialogue_chunks WHERE tree_id = $1::uuid`, [FIXTURE_TREE_ID]);
-  await oltpPool.query(`DELETE FROM dialogue_trees WHERE id = $1::uuid`, [FIXTURE_TREE_ID]);
+  const treeIds = [FIXTURE_TREE_ID, NEW_ITEM_IDS.dialogue];
+  await oltpPool.query(`DELETE FROM dialogue_chunks WHERE tree_id = ANY($1::uuid[])`, [treeIds]);
+  await oltpPool.query(`DELETE FROM dialogue_trees WHERE id = ANY($1::uuid[])`, [treeIds]);
+  const gigIds = [NEW_ITEM_IDS.gig, SECOND_GIG_ID];
+  await oltpPool.query(`DELETE FROM gigs WHERE id = ANY($1::uuid[])`, [gigIds]);
+  await oltpPool.query(`DELETE FROM planning.canon_revisions WHERE entity_id = ANY($1::uuid[])`, [gigIds]);
+  await oltpPool.query(`DELETE FROM planning.admin_events WHERE plan_id = $1::uuid`, [APPROVED_PLAN_ID]);
+  await oltpPool.query(`DELETE FROM planning.patches WHERE plan_id = $1::uuid`, [APPROVED_PLAN_ID]);
+  await oltpPool.query(`DELETE FROM planning.plans WHERE id = $1::uuid`, [APPROVED_PLAN_ID]);
+  await oltpPool.query(`DELETE FROM vault_items WHERE id = $1::uuid`, [NEW_ITEM_IDS.vault]);
+  await oltpPool.query(`DELETE FROM shop_items WHERE id = $1::uuid`, [NEW_ITEM_IDS.shop_item]);
+  await oltpPool.query(`DELETE FROM story_beats WHERE slug = $1`, [BEAT_SLUG]);
   // Scenes are deleted above, so the fixture district has no remaining dependents.
   await oltpPool.query(`DELETE FROM districts WHERE name = $1`, [DISTRICT_NAME]);
   await oltpPool.query(
@@ -257,6 +282,73 @@ describe('plan → file write → migrateContent → verification (mission + loc
       `SELECT file_path FROM migration_log WHERE file_path LIKE '%m43_pipeline%' ORDER BY file_path`,
     );
     expect(logAfter.rows.map((r) => r.file_path)).toEqual(logBefore.rows.map((r) => r.file_path));
+  }, 60000);
+
+  test('solidifies create items of the text-only types, with a placeholder where the art is missing', async () => {
+    const fieldsByType: Record<keyof typeof NEW_ITEM_IDS, Record<string, unknown>> = {
+      dialogue: { description: 'A chat', text: 'The ferry is late.' },
+      gig: { description: 'Haul crates', time_block_cost: 4, credit_payout: 80 },
+      vault: { description: 'A key', item_type: 'clue', thumbnail_url: null },
+      shop_item: { description: 'A jacket', item_type: 'character_skin', price: 0, currency_type: 'credits' },
+      story_beat: { description: 'They meet', metadata: { order: 987654 } },
+    };
+    const plan = {
+      id: 'e4300000-0000-4000-8000-0000000000bf', description: 'M43 text-only types', status: 'approved', links: [],
+      items: Object.entries(NEW_ITEM_IDS).map(([type, id]) => ({
+        id, type, action: 'create', name: `M43 Pipeline ${type}`, slug: `m43_pipeline_${type}`,
+        fields: fieldsByType[type as keyof typeof NEW_ITEM_IDS], assetNeeds: [], dependsOn: [],
+      })),
+    } as unknown as ContentPlan;
+
+    const result = await executePlan(plan, { dialogueTreeIds: [NEW_ITEM_IDS.dialogue] });
+    expect(result).toMatchObject({ success: true, validationErrors: [] });
+
+    const row = async (sql: string, key: string) => (await oltpPool.query(sql, [key])).rows[0];
+    expect(await row('SELECT title, time_block_cost, credit_payout FROM gigs WHERE id = $1', NEW_ITEM_IDS.gig))
+      .toEqual({ title: 'M43 Pipeline gig', time_block_cost: 4, credit_payout: 80 });
+    expect(await row('SELECT title, thumbnail_url, media_path FROM vault_items WHERE id = $1', NEW_ITEM_IDS.vault))
+      .toEqual({ title: 'M43 Pipeline vault', thumbnail_url: '/placeholder.svg', media_path: '' });
+    expect(await row('SELECT price, currency_type, asset_url FROM shop_items WHERE id = $1', NEW_ITEM_IDS.shop_item))
+      .toEqual({ price: 0, currency_type: 'credits', asset_url: '/placeholder.svg' });
+    expect(await row('SELECT label, "order" FROM story_beats WHERE slug = $1', BEAT_SLUG))
+      .toEqual({ label: 'M43 Pipeline story_beat', order: 987654 });
+    expect(await row('SELECT chunk_key FROM dialogue_chunks WHERE tree_id = $1 AND chunk_key = \'start\'', NEW_ITEM_IDS.dialogue))
+      .toEqual({ chunk_key: 'start' });
+
+    // Unchanged files are skipped, so the single-item file shape is recognised on the way back in.
+    const again = await executePlan(plan, { dialogueTreeIds: [NEW_ITEM_IDS.dialogue] });
+    expect(again.migrationResult).toMatchObject({ success: true, filesProcessed: 0 });
+  }, 60000);
+
+  test('approving a plan that both edits and creates publishes the edit too', async () => {
+    const gig = (id: string, slug: string, over: object) => ({
+      id, type: 'gig', action: 'create', name: `M43 Pipeline ${slug}`, slug: `m43_pipeline_${slug}`,
+      fields: { description: 'Second job', time_block_cost: 4, credit_payout: 80 }, assetNeeds: [], dependsOn: [], ...over,
+    });
+    const plan = {
+      id: APPROVED_PLAN_ID, description: 'M43 mixed plan', status: 'proposed', links: [],
+      items: [
+        gig(NEW_ITEM_IDS.gig, 'gig', { action: 'update', fields: { credit_payout: 95 } }),
+        gig(SECOND_GIG_ID, 'gig_two', {}),
+      ],
+    };
+    await oltpPool.query(
+      `INSERT INTO planning.plans (id, description, plan_json, status) VALUES ($1, $2, $3, 'proposed')`,
+      [APPROVED_PLAN_ID, plan.description, plan],
+    );
+
+    // Approval recompiles every dialogue in the DB; none of these plans has one, so skip that.
+    const { migrateContent } = migration;
+    jest.spyOn(migration, 'migrateContent').mockImplementation((dir, files, options) => migrateContent(dir, files, { ...options, dialogueTreeIds: [] }));
+    await approveAndSolidifyPlan(APPROVED_PLAN_ID);
+    await waitForSolidifyEnd(APPROVED_PLAN_ID);
+    const approved = await oltpPool.query('SELECT status FROM planning.plans WHERE id = $1', [APPROVED_PLAN_ID]);
+    expect(approved.rows).toEqual([{ status: 'verified' }]);
+
+    const gigs = await oltpPool.query('SELECT credit_payout FROM gigs WHERE id = ANY($1::uuid[]) ORDER BY id', [
+      [NEW_ITEM_IDS.gig, SECOND_GIG_ID],
+    ]);
+    expect(gigs.rows).toEqual([{ credit_payout: 95 }, { credit_payout: 80 }]);
   }, 60000);
 
   test('an invalid plan fails validation WITHOUT mutating canon', async () => {

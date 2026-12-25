@@ -140,8 +140,9 @@ export async function applyDelta(delta: GraphDelta, tx?: ManagedTransaction): Pr
                   d.op = $op, d.name = $name, d.fieldsJson = $fieldsJson,
                   d.resolutionJson = $resolutionJson,
                   d.createdAt = $createdAt, d.id = $id
+    // Changing an entity this plan adds is still an ADD: there is no canon file to update.
     ON MATCH SET  d.nodeType = $nodeType, d.nodeId = $nodeId,
-                  d.op = $op, d.name = $name, d.fieldsJson = $fieldsJson,
+                  d.op = CASE WHEN d.op = 'ADD' AND $op = 'MODIFY' THEN 'ADD' ELSE $op END, d.name = $name, d.fieldsJson = $fieldsJson,
                   d.resolutionJson = $resolutionJson, d.id = $id,
                   d.createdAt = $createdAt
     `,

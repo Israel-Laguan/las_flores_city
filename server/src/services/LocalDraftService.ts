@@ -5,6 +5,7 @@ import type { ContentPlanItem, AssetNeed } from '@las-flores/shared';
 import { generateImageBuffer } from './AssetGenerationService.js';
 import { resolveFilePath } from './ContentSkeletonGenerator.js';
 import { atomicWriteYaml } from './StoryBuilderFileWriter.js';
+import { withContentFileLock } from './ContentFileLock.js';
 import { markChosen } from './AssetNeedsService.js';
 
 /**
@@ -237,24 +238,26 @@ export async function writeAssetPathsToYaml(
   const filePath = resolveFilePath(item);
   const fullPath = path.join(contentDir, filePath);
 
-  let existing: Record<string, any> = {};
-  try {
-    const content = await fs.readFile(fullPath, 'utf-8');
-    const parsed = yaml.load(content);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      existing = parsed as Record<string, any>;
+  await withContentFileLock(fullPath, async () => {
+    let existing: Record<string, any> = {};
+    try {
+      const content = await fs.readFile(fullPath, 'utf-8');
+      const parsed = yaml.load(content);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        existing = parsed as Record<string, any>;
+      }
+    } catch {
+      // File may not exist yet (proposed state); start empty
     }
-  } catch {
-    // File may not exist yet (proposed state); start empty
-  }
 
-  const assetPathsFromFields = (item.fields as any)?.asset_paths;
-  if (assetPathsFromFields && typeof assetPathsFromFields === 'object') {
-    existing.asset_paths = { ...(existing.asset_paths || {}), ...assetPathsFromFields };
-  }
+    const assetPathsFromFields = (item.fields as any)?.asset_paths;
+    if (assetPathsFromFields && typeof assetPathsFromFields === 'object') {
+      existing.asset_paths = { ...(existing.asset_paths || {}), ...assetPathsFromFields };
+    }
 
-  const updatedYaml = yaml.dump(existing, { lineWidth: -1, noRefs: true });
-  await atomicWriteYaml(fullPath, updatedYaml);
+    const updatedYaml = yaml.dump(existing, { lineWidth: -1, noRefs: true });
+    await atomicWriteYaml(fullPath, updatedYaml);
+  });
 }
 
 /**

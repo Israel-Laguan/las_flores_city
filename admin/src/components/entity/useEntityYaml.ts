@@ -9,6 +9,8 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 export interface EntityYamlState<T = Record<string, unknown>> {
   yaml: T | null;
   path: string | null;
+  /** Version of the file `yaml` came from; a save must send it back. */
+  version: string | null;
   loading: boolean;
   error: string | null;
 }
@@ -21,6 +23,7 @@ export function useEntityYaml<T = Record<string, unknown>>(type: string, id: str
   const [state, setState] = useState<EntityYamlState<T>>({
     yaml: null,
     path: null,
+    version: null,
     loading: true,
     error: null,
   });
@@ -53,9 +56,9 @@ export function useEntityYaml<T = Record<string, unknown>>(type: string, id: str
     // Clear previous content immediately: a stale draft/path from the prior
     // entity must never render (or save) under the new (type, id) while the
     // fresh fetch is in flight.
-    setState({ yaml: null, path: null, loading: true, error: null });
+    setState({ yaml: null, path: null, version: null, loading: true, error: null });
     try {
-      const data = await adminFetch<{ success: boolean; data?: { path: string; yaml: T }; error?: string }>(
+      const data = await adminFetch<{ success: boolean; data?: { path: string; yaml: T; version: string }; error?: string }>(
         `/admin/content/by-id?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`,
         signal ? { signal } : {},
       );
@@ -66,9 +69,9 @@ export function useEntityYaml<T = Record<string, unknown>>(type: string, id: str
       )
         return;
       if (data.success && data.data) {
-        setState({ yaml: data.data.yaml, path: data.data.path, loading: false, error: null });
+        setState({ yaml: data.data.yaml, path: data.data.path, version: data.data.version, loading: false, error: null });
       } else {
-        setState({ yaml: null, path: null, loading: false, error: data.error || 'Failed to load content' });
+        setState({ yaml: null, path: null, version: null, loading: false, error: data.error || 'Failed to load content' });
       }
     } catch (err: any) {
       if (
@@ -77,7 +80,7 @@ export function useEntityYaml<T = Record<string, unknown>>(type: string, id: str
         requestVersion !== requestVersionRef.current
       )
         return;
-      setState({ yaml: null, path: null, loading: false, error: err?.status === 404 ? 'Not found' : 'Failed to load content' });
+      setState({ yaml: null, path: null, version: null, loading: false, error: err?.status === 404 ? 'Not found' : 'Failed to load content' });
     }
   }, [type, id]);
 

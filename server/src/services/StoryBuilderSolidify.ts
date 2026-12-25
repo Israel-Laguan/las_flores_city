@@ -26,6 +26,7 @@ import { PlanNotFoundError, PlanStatusError } from './errors.js';
 import { withPlanStagingLock } from './PlanStagingLock.js';
 import { stagePlan, type StagingResult } from './StoryBuilderPlanOps.js';
 import { migrateStagedPlan, verifyPlan } from './StoryBuilderMigration.js';
+import { resolveFilePath } from './ContentSkeletonGenerator.js';
 import { isNeo4jEnabled } from './Neo4jClient.js';
 import { commitGraph } from './GraphMerger.js';
 import type { MigrationResult, SolidifyJobStatus } from './StoryBuilderOrchestrator.js';
@@ -129,7 +130,7 @@ async function solidify(
         );
       }
     } else {
-      await runMigrationStage(planId, state, jobId, userId, runToken);
+      await runMigrationStage(planId, plan, state, jobId, userId, runToken);
     }
 
     // --- Verify (read-only; no double-apply risk) ---
@@ -223,7 +224,7 @@ async function runHarnessStagePublish(
   // --- Stage: write YAML + lore + prompt files to disk ---
   await setJobStatus(planId, { status: 'staging' }, runToken);
   await queryOLTP(
-    'UPDATE planning.plans SET status = $1, updated_at = NOW() WHERE id = $2',
+    'UPDATE planning.plans SET status = $1, verification_report = NULL, updated_at = NOW() WHERE id = $2',
     ['staging', planId],
   );
 
@@ -282,6 +283,7 @@ async function runHarnessStagePublish(
 
 async function runMigrationStage(
   planId: string,
+  plan: ContentPlan,
   state: SolidifyState,
   jobId: string | undefined,
   userId: string | undefined,
@@ -290,7 +292,9 @@ async function runMigrationStage(
   if (jobId) await updateJobRun(jobId, { status: 'running', stage: 'migrating' });
   await setJobStatus(planId, { status: 'migrating', stage: state.stageResult, publish: state.publishResult }, runToken);
 
-  const migrationResult = await migrateStagedPlan(planId, undefined, state.stageResult?.createdFiles, userId);
+  // Every file staging writes (creates, updates, links) belongs to a plan item, so scope by
+  // the items: `stageResult` lists neither link-only changes nor a scaffolded plan's files.
+  const migrationResult = await migrateStagedPlan(planId, undefined, plan.items.map(resolveFilePath), userId);
   await setJobStatus(planId, { status: 'migrating', stage: state.stageResult, publish: state.publishResult, migration: migrationResult }, runToken);
 
   if (!migrationResult.success) {

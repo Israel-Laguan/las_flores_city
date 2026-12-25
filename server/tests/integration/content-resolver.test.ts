@@ -5,7 +5,7 @@
  * Verifies:
  * - GET /admin/content/by-id resolves by type + UUID
  * - 400/404 handling for unknown type / missing id / missing match
- * - cache behavior and cache invalidation on writes
+ * - a cached path never serves an outdated file
  */
 import { describe, it, expect, jest, beforeAll, beforeEach, afterEach } from '@jest/globals';
 import request from 'supertest';
@@ -128,37 +128,22 @@ describe('Admin Content Resolver Routes', () => {
     expect(res.status).toBe(404);
   });
 
-    it('serves cached result and reflects invalidation after YAML change', async () => {
-    const { invalidateContentResolverCache } = await import('../../src/routes/admin-content-resolver.js');
+  it('serves the current file, wherever it is, without any invalidation', async () => {
+    const url = '/admin/content/by-id?type=character&id=a0000001-0000-4000-8000-000000000001';
+    const first = (await request(app).get(url).expect(200)).body.data;
+    expect(first.yaml.name).toBe('Alice');
 
-    // First request: hits the filesystem and caches the result
-    const first = await request(app)
-      .get('/admin/content/by-id?type=character&id=a0000001-0000-4000-8000-000000000001');
-    expect(first.status).toBe(200);
-    expect(first.body.data.yaml).toEqual(expect.objectContaining({ name: 'Alice' }));
-
-    // Modify the YAML file on disk — a fresh filesystem read would return the new name
+    // A writer that does not know about the resolver changes the file.
     const charDir = path.join(tmpDir, 'content', 'characters', 'alice');
-    await fs.writeFile(
-      path.join(charDir, 'char_alice.yaml'),
-      yaml.dump({ id: 'a0000001-0000-4000-8000-000000000001', name: 'Alice Modified' }),
-      'utf-8',
-    );
+    const file = path.join(charDir, 'char_alice.yaml');
+    await fs.writeFile(file, yaml.dump({ id: 'a0000001-0000-4000-8000-000000000001', name: 'Alice Modified' }), 'utf-8');
+    const second = (await request(app).get(url).expect(200)).body.data;
+    expect(second.yaml.name).toBe('Alice Modified');
+    expect(second.version).not.toBe(first.version);
 
-    // Second request WITHOUT invalidation: should return the CACHED value (old name),
-    // proving the cache is actually serving hits rather than re-reading the file
-    const second = await request(app)
-      .get('/admin/content/by-id?type=character&id=a0000001-0000-4000-8000-000000000001');
-    expect(second.status).toBe(200);
-    expect(second.body.data.yaml).toEqual(expect.objectContaining({ name: 'Alice' }));
-
-    // Invalidate the cache
-    await invalidateContentResolverCache();
-
-    // Third request after invalidation: should reflect the updated YAML
-    const third = await request(app)
-      .get('/admin/content/by-id?type=character&id=a0000001-0000-4000-8000-000000000001');
-    expect(third.status).toBe(200);
-    expect(third.body.data.yaml).toEqual(expect.objectContaining({ name: 'Alice Modified' }));
+    // The cached path no longer holds the entity.
+    await fs.rename(file, path.join(charDir, 'char_alice2.yaml'));
+    const third = (await request(app).get(url).expect(200)).body.data;
+    expect(third.path).toBe('characters/alice/char_alice2.yaml');
   });
 });

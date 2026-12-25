@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { queryOLTP } from '@las-flores/infra';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
+import { withAuthorOwnership } from './PlanRebuild.js';
 
 export interface StoredPlan {
   status: string;
@@ -67,14 +68,16 @@ export async function savePlan(
   if (!UNREVIEWED_STATUSES.includes(stored.status) && planContentChanged(stored.plan_json, plan)) {
     finalStatus = 'proposed';
   }
-  const saved = { ...plan, status: finalStatus as ContentPlan['status'] };
+  const saved = { ...withAuthorOwnership(plan), status: finalStatus as ContentPlan['status'] };
 
   // The guards make this a no-op (409) if the row moved since `stored` was read: a
   // rejection, another save, or a run. A running solidify job passes through
   // `staged` and `migrated`, so it blocks edits too.
+  // A new status means new content or a new approval: the old report no longer applies.
   const result = await queryOLTP<{ revision: string }>(
     `UPDATE planning.plans
-     SET plan_json = $1, description = $2, status = $3, updated_at = NOW()
+     SET plan_json = $1, description = $2, status = $3, updated_at = NOW(),
+         verification_report = CASE WHEN status = $3 THEN verification_report END
      WHERE id = $4
        AND status = $5
        AND status <> 'rejected'

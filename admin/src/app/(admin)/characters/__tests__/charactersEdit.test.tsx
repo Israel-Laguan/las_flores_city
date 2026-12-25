@@ -131,3 +131,36 @@ describe("CharacterEditPage", () => {
     expect(await screen.findByText(/Validation failed/)).toBeDefined();
   });
 });
+
+describe("CharacterEditPage stale saves", () => {
+  it("keeps the draft's own version when migration refetches newer content", async () => {
+    const fetchMock = adminFetch as ReturnType<typeof vi.fn>;
+    const withVersion = (version: string) => ({
+      ...YAML_RESPONSE, data: { ...YAML_RESPONSE.data, version },
+    });
+    fetchMock
+      .mockResolvedValueOnce(withVersion("v1"))
+      .mockResolvedValueOnce({ success: true, data: { version: "v2" } })
+      .mockResolvedValueOnce({ success: true, data: {} })
+      .mockResolvedValueOnce(withVersion("v3-by-someone-else"))
+      .mockRejectedValueOnce(
+        Object.assign(new Error("API request failed: 409"), {
+          payload: { error: "changed since you opened it" },
+        }),
+      );
+
+    render(<CharacterEditPage />);
+    fireEvent.change(await screen.findByDisplayValue("Ada"), { target: { value: "Eve" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Run Migration" }));
+    await screen.findByText(/Migration completed/);
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("changed since you opened it")).toBeDefined();
+    expect(screen.getByDisplayValue("Eve")).toBeDefined();
+    const sent = fetchMock.mock.calls
+      .filter(([url]) => url === "/admin/content/file")
+      .map(([, options]) => JSON.parse(options.body).version);
+    expect(sent).toEqual(["v1", "v2"]);
+  });
+});

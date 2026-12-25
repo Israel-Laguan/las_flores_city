@@ -31,6 +31,7 @@ async function failWithHarnessReport(
     })),
     errors: blocking.map(f => f.message),
     warnings: harnessReport.findings.filter(f => f.severity === 'warning').map(f => f.message),
+    blockedBy: 'harness',
   };
   await queryOLTP(
     'UPDATE planning.plans SET status = $1, verification_report = $2, updated_at = NOW() WHERE id = $3',
@@ -42,6 +43,19 @@ async function failWithHarnessReport(
     error: `Validation harness blocked approval: ${message}`,
   }, runToken);
   emitAdminEvent('plan_failed', { status: 'failed', error: message, harness: harnessReport }, planId, userId);
+}
+
+/**
+ * The harness errors of a plan it blocked, or null. New content (`savePlan`) and a
+ * passing harness run (`runHarnessStagePublish`) clear the block.
+ */
+async function getHarnessBlock(planId: string): Promise<string[] | null> {
+  const result = await queryOLTP<{ errors: string[] }>(
+    `SELECT verification_report->'errors' AS errors FROM planning.plans
+     WHERE id = $1 AND status IN ('failed', 'staging') AND verification_report->>'blockedBy' = 'harness'`,
+    [planId],
+  );
+  return result.rows[0]?.errors ?? null;
 }
 
 async function failWithVerificationReport(
@@ -69,4 +83,4 @@ async function failWithVerificationReport(
   emitAdminEvent('plan_failed', { status: 'failed', error: failMessage }, planId, userId);
 }
 
-export { failWithHarnessReport, failWithVerificationReport };
+export { failWithHarnessReport, getHarnessBlock, failWithVerificationReport };

@@ -66,6 +66,14 @@ function updateStatus(status: string) {
   void status;
 }
 
+/** Like the real migrateContent, hands the result to the recorder before returning it. */
+function migrateReturns(result: any) {
+  mockMigrateContent.mockImplementationOnce(async (_dir, _files, options) => {
+    await options?.recordCanon?.(result);
+    return result;
+  });
+}
+
 beforeEach(() => {
   mockQueryOLTP.mockReset();
   mockMigrateContent.mockReset();
@@ -78,7 +86,7 @@ describe('migrateStagedPlan — partial-failure audit coverage', () => {
     selectPlanRow();
     claimRow();
     // migrateContent fails after committing the first file to canon.
-    mockMigrateContent.mockResolvedValueOnce({
+    migrateReturns({
       success: false,
       filesProcessed: 1,
       filesSkipped: 0,
@@ -115,7 +123,7 @@ describe('migrateStagedPlan — partial-failure audit coverage', () => {
   test('does NOT record canon when all applied migrations were skipped', async () => {
     selectPlanRow();
     claimRow();
-    mockMigrateContent.mockResolvedValueOnce({
+    migrateReturns({
       success: false,
       filesProcessed: 0,
       filesSkipped: 2,
@@ -136,7 +144,7 @@ describe('migrateStagedPlan — partial-failure audit coverage', () => {
   test('canon recording failure does not mask the original migration error', async () => {
     selectPlanRow();
     claimRow();
-    mockMigrateContent.mockResolvedValueOnce({
+    migrateReturns({
       success: false,
       filesProcessed: 1,
       filesSkipped: 0,
@@ -159,7 +167,7 @@ describe('migrateStagedPlan — partial-failure audit coverage', () => {
   test('does not re-record canon on the success branch change of behavior (still records once)', async () => {
     selectPlanRow();
     claimRow();
-    mockMigrateContent.mockResolvedValueOnce({
+    migrateReturns({
       success: true,
       filesProcessed: 1,
       filesSkipped: 0,

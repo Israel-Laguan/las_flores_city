@@ -21,6 +21,7 @@ jest.mock('../../src/services/AdminEventEmitter.js', () => ({ emitAdminEvent: je
 
 import { adminStoryBuilderRouter } from '../../src/routes/admin-story-builder.js';
 import { aiCritiqueService } from '../../src/services/AICritiqueService.js';
+import { contentPlanService } from '../../src/services/ContentPlanService.js';
 import * as LocalDraftService from '../../src/services/LocalDraftService.js';
 import { withPlanStagingLock } from '../../src/services/PlanStagingLock.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
@@ -224,6 +225,56 @@ describe('interrupted staging', () => {
     });
     await run;
     expect(await status()).toBe('verified');
+  });
+});
+
+describe('plans blocked by the validation harness', () => {
+  const FOREIGN = { id: ITEM_ID, name: 'Hand written' };
+  const solidify = async () => {
+    await queryOLTP(`UPDATE planning.plans SET status = 'pending' WHERE id = $1`, [PLAN_ID]);
+    await runSolidify(PLAN_ID);
+  };
+  // An existing character with the same name as the plan's item blocks the plan.
+  const block = async () => {
+    const context = await contentPlanService.gatherContext();
+    const spy = jest.spyOn(contentPlanService, 'gatherContext').mockResolvedValue({
+      ...context, characters: [{ id: 'e5400000-0000-4000-8000-0000000000a4', name: 'M54 Gate' }],
+    });
+    await seed('proposed');
+    await solidify();
+    spy.mockRestore();
+    expect(await status()).toBe('failed');
+  };
+
+  test.each(['failed', 'staging'])('/retry refuses a blocked plan in %s with the harness errors', async (from) => {
+    await block();
+    await queryOLTP('UPDATE planning.plans SET status = $2 WHERE id = $1', [PLAN_ID, from]);
+    const res = await post('retry');
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ success: false, error: expect.stringContaining('matches an existing character') });
+    await expect(fs.access(file)).rejects.toThrow();
+    expect(await status()).toBe(from);
+  });
+
+  test('an edited, approved plan can be retried after a later staging failure', async () => {
+    await block();
+    const save = (body: object) => request(app).put(`/admin/story-builder/plans/${PLAN_ID}`).send(body);
+    const plan = { ...PLAN, description: 'Edited' };
+    expect((await save({ plan })).body.data.status).toBe('proposed');
+    expect((await save({ plan, status: 'approved' })).status).toBe(200);
+    await writeFile(FOREIGN);
+    expect((await post('stage')).body.success).toBe(false);
+    await fs.rm(file);
+    expect((await post('retry')).body).toMatchObject({ success: true });
+  });
+
+  test('a plan that passes the harness on a later run can be retried', async () => {
+    await block();
+    await writeFile(FOREIGN);
+    await solidify();
+    expect(await status()).toBe('failed');
+    await fs.rm(file);
+    expect((await post('retry')).body).toMatchObject({ success: true });
   });
 });
 

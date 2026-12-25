@@ -7,7 +7,8 @@ import { validateContent, checkContentQuality } from '../content/validate.js';
 import { migrateContent } from '../content/migrate.js';
 import { queryOLTP } from '@las-flores/infra';
 import { computeContentDiff } from './utils/contentDiff.js';
-import { resolveContentDir, validateContentPath } from './admin-content.helpers.js';
+import { contentVersion, currentContentVersion, resolveContentDir, validateContentPath } from './admin-content.helpers.js';
+import { withContentFileLock } from '../services/ContentFileLock.js';
 import { invalidateContentResolverCache } from './admin-content-resolver.js';
 import { adminContentTreeRouter } from './admin-content.tree.js';
 
@@ -232,19 +233,23 @@ adminContentRouter.post('/diff', async (_req, res) => {
  *
  * Atomically writes YAML content to a content file.
  *
- * Request body: `{ "path": "<rel>.yaml", "content": "<yaml string>" }`
+ * Request body: `{ "path": "<rel>.yaml", "content": "<yaml string>", "version": "<version>" }`
+ *
+ * `version` is what GET /file, GET /by-id or the previous PUT returned for the file.
+ * Leave it out only to create a new file.
  *
  * Steps:
  *   1. Validate `path` via `validateContentPath`; 400 on failure.
  *   2. Parse `content` with `js-yaml`; 400 + error message if invalid YAML — no file written.
- *   3. Ensure the parent directory exists (`mkdir` with `{ recursive: true }`).
- *   4. Atomic write: `writeFile(resolvedPath + '.tmp', content)` then `rename(tmp, resolvedPath)`.
- *   5. Stat the written file; return `{ success: true, data: { path, size, modifiedAt }, timestamp }`.
+ *   3. 409 and no write if the file is no longer at `version` (changed, deleted, or already there).
+ *   4. Ensure the parent directory exists (`mkdir` with `{ recursive: true }`).
+ *   5. Atomic write: `writeFile(resolvedPath + '.tmp', content)` then `rename(tmp, resolvedPath)`.
+ *   6. Stat the written file; return `{ success: true, data: { path, version, size, modifiedAt }, timestamp }`.
  *
  * Satisfies: Requirements 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7
  */
 adminContentRouter.put('/file', async (req, res) => {
-  const { path: relPath, content } = req.body as { path?: unknown; content?: unknown };
+  const { path: relPath, content, version } = req.body as { path?: unknown; content?: unknown; version?: unknown };
 
   // Step 1: validate path
   const pathCheck = validateContentPath(relPath);
@@ -286,16 +291,28 @@ adminContentRouter.put('/file', async (req, res) => {
   const resolvedPath = path.resolve(contentDir, safeRelPath);
 
   try {
-    // Step 3: ensure parent directory exists
-    const parentDir = path.dirname(resolvedPath);
-    await fs.promises.mkdir(parentDir, { recursive: true });
-
-    // Step 4: atomic write via unique .tmp then rename (unique per request to avoid races)
+    // Steps 3-5: compare and write as one step; atomic write via unique .tmp then rename (unique per request to avoid races)
     const tmpPath = `${resolvedPath}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`;
-    await fs.promises.writeFile(tmpPath, content, 'utf-8');
-    await fs.promises.rename(tmpPath, resolvedPath);
+    const saved = await withContentFileLock(resolvedPath, async () => {
+      if (await currentContentVersion(resolvedPath) !== (version ?? null)) return false;
+      await fs.promises.mkdir(path.dirname(resolvedPath), { recursive: true });
+      await fs.promises.writeFile(tmpPath, content, 'utf-8');
+      await fs.promises.rename(tmpPath, resolvedPath);
+      return true;
+    });
 
-    // Step 5: stat the written file and return metadata
+    if (!saved) {
+      // Not every writer clears this cache, so a reload could get the same stale copy again.
+      await invalidateContentResolverCache();
+      res.status(409).json({
+        success: false,
+        error: 'Not saved: this file changed since you opened it. Copy your edits, reload the page and apply them again.',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    // Step 6: stat the written file and return metadata
     const stat = await fs.promises.stat(resolvedPath);
 
     // Invalidate the by-id resolver cache so detail pages see the fresh YAML.
@@ -305,6 +322,7 @@ adminContentRouter.put('/file', async (req, res) => {
       success: true,
       data: {
         path: safeRelPath,
+        version: contentVersion(content),
         size: stat.size,
         modifiedAt: stat.mtime.toISOString(),
       },

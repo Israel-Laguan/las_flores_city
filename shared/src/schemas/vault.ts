@@ -5,8 +5,9 @@ export const VaultItemSchema = z.object({
   id: zodUuid(),
   title: z.string().min(1),
   description: z.string().min(1),
-  thumbnail_url: z.string().url(),
-  media_path: z.string().min(1),
+  // Empty until the art exists; the content migration then stores a placeholder image.
+  thumbnail_url: z.union([z.string().url(), z.literal('')]).nullish(),
+  media_path: z.string().nullish(),
   item_type: z.enum(['clue', 'memento', 'premium_cg']),
   mission_id: zodUuidOptional(),
   requires_signed_url: z.boolean().optional(),

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import type { ContentPlanItem } from '@las-flores/shared';
-import { atomicWriteYaml } from './StoryBuilderFileWriter.js';
+import { atomicWriteYaml, type FileSnapshots } from './StoryBuilderFileWriter.js';
 import { resolveFilePath } from './ContentSkeletonGenerator.js';
 
 const UNIVERSAL_NEGATIVES =
@@ -31,7 +31,7 @@ export interface PromptGenerationOptions {
  * - frontmatter `type:` / `size:` for asset type + resolution
  * - ## Prompt — <VariantName> for variant extraction
  */
-export async function generatePromptFiles(items: ContentPlanItem[], contentDir: string, fileSnapshots?: Map<string, string | null>, options: PromptGenerationOptions = {}): Promise<string[]> {
+export async function generatePromptFiles(items: ContentPlanItem[], contentDir: string, fileSnapshots?: FileSnapshots, options: PromptGenerationOptions = {}): Promise<string[]> {
   const createdFiles: string[] = [];
 
   for (const item of items) {
@@ -50,6 +50,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
       continue;
     }
 
+    let original: string | null = null;
     // Skip if file already exists and we're not overwriting
     if (!options.overwrite) {
       try {
@@ -66,6 +67,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
         if (existingContent.trim() && !existingContent.includes('TODO')) {
           continue; // File has real content, don't overwrite user edits
         }
+        original = existingContent;
       } catch {
         // File doesn't exist, we'll create it
       }
@@ -77,7 +79,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
     const content = buildPromptFile(item);
     await atomicWriteYaml(filePath, content);
     if (fileSnapshots) {
-      fileSnapshots.set(filePath, null);
+      fileSnapshots.set(filePath, { original, written: content });
     }
 
     createdFiles.push(`${yamlDir}/${item.slug}.prompt.md`);

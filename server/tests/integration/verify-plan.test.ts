@@ -85,6 +85,7 @@ describe('POST /admin/story-builder/plans/:id/verify', () => {
     };
     mockVerifyPlan.mockResolvedValueOnce(mockReport as any);
 
+    mockQueryOLTP.mockResolvedValueOnce({ rows: [{ revision: 'r1' }], rowCount: 1 } as any);
     mockQueryOLTP.mockResolvedValueOnce({
       rows: [],
       rowCount: 1,
@@ -100,6 +101,20 @@ describe('POST /admin/story-builder/plans/:id/verify', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.passed).toBe(true);
     expect(mockVerifyPlan).toHaveBeenCalledWith(TEST_PLAN_ID);
+    const [sql, params] = mockQueryOLTP.mock.calls[1];
+    expect(sql).toContain(`status = 'migrated' AND updated_at::text = $3`);
+    expect(params?.[2]).toBe('r1');
+  });
+
+  it('returns 409 and drops the report when the plan changed meanwhile', async () => {
+    mockVerifyPlan.mockResolvedValueOnce({ passed: true, errors: [] } as any);
+
+    const res = await request(app)
+      .post(`/admin/story-builder/plans/${TEST_PLAN_ID}/verify`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.success).toBe(false);
+    expect(res.body.data).toBeUndefined();
   });
 
   it('returns 500 on unexpected error', async () => {

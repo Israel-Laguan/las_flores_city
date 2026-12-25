@@ -29,7 +29,7 @@ interface ReviewStepProps {
   planId: string | null;
   loading: boolean;
   onRegenerateLore: (itemId: string) => void;
-  onUpdateItem: (index: number, field: string, value: string) => void;
+  onUpdateItem: (index: number, field: string, value: string | number) => void;
   onRemoveItem: (index: number) => void;
   onAddItem: () => void;
   onAddFromRoster?: (entity: { name: string; type: string; description?: string }) => void;

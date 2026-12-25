@@ -1,7 +1,7 @@
 import * as yaml from 'js-yaml';
 import fs from 'fs/promises';
 import path from 'path';
-import { YAMLDistrictSchema, VaultFileSchema, YAMLMissionSchema, ShopItemFileSchema } from '@las-flores/shared';
+import { YAMLDistrictSchema, VaultFileSchema, VaultItemSchema, YAMLMissionSchema, ShopItemFileSchema, ShopItemSchema, type ContentType } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
 import { setCache, deleteCache } from '@las-flores/infra';
 import { sanitizeText } from './validate-xss.js';
@@ -18,7 +18,53 @@ import {
   upsertMapTile,
   upsertStoryBeat,
 } from './content-upserts.js';
-import { getContentTypeFromPath } from './path-utils.js';
+import { extractContentIds, getContentTypeFromPath } from './path-utils.js';
+import { canonType, findChangedSinceBaseline, recordBaselineRevisions } from '../services/RevisionService.js';
+
+const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
+  character: 'characters',
+  dialogue: 'dialogue_trees',
+  overlay: 'dialogue_overlays',
+  scene: 'scenes',
+  location: 'scenes',
+  district: 'districts',
+  gig: 'gigs',
+  mission: 'mysteries',
+  story: 'story_beats',
+  vault: 'vault_items',
+  shop_item: 'shop_items',
+  map_tile: 'map_tiles',
+  story_beat: 'story_beats',
+};
+
+/** The subset of `ids` that already has a row. */
+async function findExistingIds(contentType: ContentType, ids: string[]): Promise<string[]> {
+  // story beats and districts (migrations 034/035) are keyed by slug, not UUID
+  const [key, type] = ['story_beat', 'story', 'district'].includes(contentType) ? ['slug', 'text'] : ['id', 'uuid'];
+  const result = await queryOLTP<{ key: string }>(
+    `SELECT ${key} AS key FROM ${CONTENT_TYPE_TABLE[contentType]} WHERE ${key} = ANY($1::${type}[])`,
+    [ids]
+  );
+  return result.rows.map((row) => row.key);
+}
+
+/** Map tile files carry no ids; tiles are matched by district and position. */
+async function findExistingTileIds(data: any): Promise<string[]> {
+  const tiles: Array<{ x: number; y: number }> = data.tiles ?? [];
+  const result = await queryOLTP<{ id: string }>(
+    `SELECT t.id FROM map_tiles t JOIN districts d ON d.id = t.district_id
+      WHERE d.name = $1 AND (t.x, t.y) IN (SELECT * FROM unnest($2::int[], $3::int[]))`,
+    [data.district, tiles.map((t) => t.x), tiles.map((t) => t.y)]
+  );
+  return result.rows.map((row) => row.id);
+}
+
+/** The ids of the file's entities that already have a row. */
+export async function findExistingContent(contentType: ContentType, data: any): Promise<string[]> {
+  return contentType === 'map_tile'
+    ? findExistingTileIds(data)
+    : findExistingIds(contentType, extractContentIds(contentType, data));
+}
 
 async function processCharacterData(data: any, filePath: string): Promise<string> {
   // Derive slug from the character's folder name:
@@ -64,8 +110,8 @@ async function processGigData(data: any): Promise<string> {
 }
 
 async function processVaultData(data: any): Promise<string> {
-  VaultFileSchema.parse(data);
-  const vaultItems = data.vault_items || [];
+  (data.vault_items ? VaultFileSchema : VaultItemSchema).parse(data);
+  const vaultItems = data.vault_items || [data];
   const vaultIds: string[] = [];
   for (const item of vaultItems) {
     const id = await upsertVaultItem(item);
@@ -103,8 +149,8 @@ async function processStoryData(data: any): Promise<string> {
 }
 
 async function processShopItemData(data: any): Promise<string> {
-  ShopItemFileSchema.parse(data);
-  const shopItems = data.shop_items || [];
+  (data.shop_items ? ShopItemFileSchema : ShopItemSchema).parse(data);
+  const shopItems = data.shop_items || [data];
   const shopIds: string[] = [];
   for (const item of shopItems) {
     const id = await upsertShopItem(item);
@@ -219,35 +265,80 @@ export async function processStoryBeatData(data: any): Promise<string> {
   return slugs.join(',');
 }
 
-export async function processContentFile(filePath: string): Promise<AppliedMigration> {
+export interface CanonTracker {
+  /** `type:id` of every entity the run has seen. */
+  recorded: Set<string>;
+  /** Receives the rows a file had already written when it failed. */
+  applied: AppliedMigration[];
+}
+
+/**
+ * Pass a `tracker`, one per run, to store each existing row as a canon revision before its first
+ * change. A later file touching the same row must not store the run's own output as its prior state.
+ */
+export async function processContentFile(filePath: string, tracker?: CanonTracker): Promise<AppliedMigration> {
   const contentType = getContentTypeFromPath(filePath);
   if (!contentType) throw new Error(`Could not determine content type from path: ${filePath}`);
 
   const content = await fs.readFile(filePath, 'utf-8');
   const data = yaml.load(content) as any;
-  let contentId: string;
+  if (!data) throw new Error(`Invalid ${contentType} data: content is empty`);
 
-  switch (contentType) {
-    case 'character': contentId = await processCharacterData(data, filePath); break;
-    case 'dialogue': contentId = await processDialogueData(data); break;
-    case 'overlay': contentId = await processOverlayData(data); break;
-    case 'scene': contentId = await processSceneData(data); break;
-    case 'gig': contentId = await processGigData(data); break;
-    case 'vault': contentId = await processVaultData(data); break;
-    case 'mission': contentId = await processMissionData(data); break;
-    case 'story': contentId = await processStoryData(data); break;
-    case 'shop_item': contentId = await processShopItemData(data); break;
-    case 'location': contentId = await processLocationData(data); break;
-    case 'district': contentId = await processDistrictData(data); break;
-    case 'map_tile': contentId = await processMapTileData(data); break;
-    case 'story_beat': contentId = await processStoryBeatData(data); break;
-    default: throw new Error(`Unsupported content type: ${contentType}`);
+  const canonKey = (id: string) => `${canonType(contentType)}:${id}`;
+  const existingIds = await findExistingContent(contentType, data);
+  if (tracker) {
+    const { recorded } = tracker;
+    await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(canonKey(id))));
+    for (const id of existingIds) recorded.add(canonKey(id));
   }
 
-  return {
-    filePath: path.relative(process.cwd(), filePath),
-    contentType,
-    contentId,
-    action: 'updated',
+  const describe = (ids: string[]): AppliedMigration => {
+    const createdIds = ids.filter((id) => !existingIds.includes(id));
+    return {
+      filePath: path.relative(process.cwd(), filePath),
+      contentType,
+      contentId: ids.join(','),
+      action: ids.length > 0 && createdIds.length === ids.length ? 'created' : 'updated',
+      createdIds,
+    };
   };
+
+  let contentId: string;
+  try {
+    contentId = await writeContent(contentType, data, filePath);
+  } catch (error) {
+    // The upserts are not one transaction: report what was written, or a rollback would miss it.
+    if (tracker) {
+      try {
+        const changed = await findChangedSinceBaseline(contentType, await findExistingContent(contentType, data));
+        if (changed.length > 0) tracker.applied.push(describe(changed));
+      } catch (err: any) {
+        console.warn(`[revision] Could not find what ${filePath} wrote before failing:`, err?.message);
+      }
+    }
+    throw error;
+  }
+
+  const ids = contentId.split(',').filter(Boolean);
+  for (const id of ids) tracker?.recorded.add(canonKey(id));
+  return describe(ids);
+}
+
+async function writeContent(contentType: ContentType, data: any, filePath: string): Promise<string> {
+  switch (contentType) {
+    case 'character': return processCharacterData(data, filePath);
+    case 'dialogue': return processDialogueData(data);
+    case 'overlay': return processOverlayData(data);
+    case 'scene': return processSceneData(data);
+    case 'gig': return processGigData(data);
+    case 'vault': return processVaultData(data);
+    case 'mission': return processMissionData(data);
+    case 'story': return processStoryData(data);
+    case 'shop_item': return processShopItemData(data);
+    case 'location': return processLocationData(data);
+    case 'district': return processDistrictData(data);
+    case 'map_tile': return processMapTileData(data);
+    case 'story_beat': return processStoryBeatData(data);
+    default: throw new Error(`Unsupported content type: ${contentType}`);
+  }
 }

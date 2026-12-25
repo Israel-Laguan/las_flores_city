@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useEntityYaml } from '@/components/entity/useEntityYaml';
-import { useEntityYamlSave } from '@/components/entity/useEntityYamlSave';
+import { useEntityYamlSave, type DraftBase } from '@/components/entity/useEntityYamlSave';
 import EntityEditForm from '@/components/entity/EntityEditForm';
 import { useBreadcrumbLabel } from '@/components/BreadcrumbContext';
 import type { FieldDef } from '@/components/entity/FieldDef';
@@ -39,10 +39,11 @@ function SaveSuccess({ entityLabel, routeBase, id, migrated, onMigrate, saving }
 export default function EntityEditPage({
   type, id, schema, editFields, entityLabel, routeBase, footer,
 }: EntityEditPageProps) {
-  const { yaml, path, loading: yamlLoading, error: yamlError, refetch } = useEntityYaml(type, id);
+  const { yaml, path, version, loading: yamlLoading, error: yamlError, refetch } = useEntityYaml(type, id);
   const { saving, error: saveError, success: saveSuccess, save, migrate, reset: resetSave } = useEntityYamlSave();
 
   const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
+  const baseRef = useRef<DraftBase>({ version: null });
   const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
   const [migrated, setMigrated] = useState(false);
 
@@ -52,11 +53,20 @@ export default function EntityEditPage({
     setMigrated(false);
   }, [resetSave]);
 
+  // Start over when the page shows another entity. The YAML id can't tell: districts have none.
   useEffect(() => {
-    if (yaml && (draft === null || (yaml as any).id !== draft.id)) {
+    setDraft(null);
+    setValidationErrors(null);
+    setMigrated(false);
+    resetSave();
+  }, [type, id, resetSave]);
+
+  useEffect(() => {
+    if (yaml && draft === null) {
       setDraft(yaml as Record<string, unknown>);
+      baseRef.current = { version };
     }
-  }, [yaml, draft]);
+  }, [yaml, version, draft]);
 
   useEffect(() => {
     if (saveSuccess) {
@@ -77,7 +87,7 @@ export default function EntityEditPage({
       setValidationErrors(['(root): missing content file path; cannot save']);
       return;
     }
-    const ok = await save(path, draft);
+    const ok = await save(path, draft, baseRef.current);
     if (ok) {
       setMigrated(false);
     }

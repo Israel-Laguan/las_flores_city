@@ -7,8 +7,11 @@ import {
   YAMLLocationSchema,
   YAMLDistrictSchema,
   VaultFileSchema,
+  VaultItemSchema,
   ShopItemFileSchema,
+  ShopItemSchema,
   GigFileSchema,
+  GigSchema,
   StoryBeatRegistrySchema,
   YAMLStoryArcFileSchema,
   ContentType,
@@ -77,6 +80,10 @@ export function validateContentByType(type: ContentType, data: any): ValidationR
         YAMLDialogueSchema.parse(data);
         const cycleErrors = detectCycles(data.nodes || {});
         errors.push(...cycleErrors);
+        // The compiler throws on this only after the tree row is written, so catch it here.
+        if (!Object.hasOwn(data.nodes, data.start_node_id)) {
+          errors.push({ message: `start_node_id "${data.start_node_id}" is not in nodes`, severity: 'error' });
+        }
         break;
       case 'overlay':
         YAMLOverlaySchema.parse(data);
@@ -97,13 +104,14 @@ export function validateContentByType(type: ContentType, data: any): ValidationR
         YAMLSceneSchema.parse(data);
         break;
       case 'vault':
-        VaultFileSchema.parse(data);
+        // Vault, shop and gig files hold either a list or, when the story builder writes them, one item.
+        (data.vault_items ? VaultFileSchema : VaultItemSchema).parse(data);
         break;
       case 'shop_item':
-        ShopItemFileSchema.parse(data);
+        (data.shop_items ? ShopItemFileSchema : ShopItemSchema).parse(data);
         break;
       case 'gig':
-        GigFileSchema.parse(data);
+        (data.gigs ? GigFileSchema : GigSchema).parse(data);
         break;
       case 'location':
         YAMLLocationSchema.parse(data);

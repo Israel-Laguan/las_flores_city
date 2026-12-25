@@ -189,6 +189,9 @@ export async function upsertMystery(data: any): Promise<string> {
   return result.rows[0].id;
 }
 
+/** Shown until an author supplies the real image. Served by the game client (client/public). */
+const PLACEHOLDER_IMAGE_URL = '/placeholder.svg';
+
 export async function upsertVaultItem(data: any): Promise<string> {
   const requiresSignedUrl = data.requires_signed_url !== undefined ? data.requires_signed_url : data.item_type === 'premium_cg';
   const result = await queryOLTP(
@@ -204,7 +207,7 @@ export async function upsertVaultItem(data: any): Promise<string> {
         requires_signed_url = EXCLUDED.requires_signed_url,
         updated_at = NOW()
       RETURNING id`,
-    [data.id, data.title, sanitizeText(data.description), data.thumbnail_url, data.media_path, data.item_type || 'clue', data.mission_id || null, requiresSignedUrl]
+    [data.id, data.title, sanitizeText(data.description), data.thumbnail_url || PLACEHOLDER_IMAGE_URL, data.media_path || '', data.item_type || 'clue', data.mission_id || null, requiresSignedUrl]
   );
   return result.rows[0].id;
 }
@@ -224,7 +227,7 @@ export async function upsertShopItem(data: any): Promise<string> {
         is_active = EXCLUDED.is_active,
         updated_at = NOW()
       RETURNING id`,
-    [data.id, data.name, data.description || null, data.item_type, data.price, data.currency_type || 'gold_credits', data.asset_url, is_active]
+    [data.id, data.name, data.description || null, data.item_type, data.price, data.currency_type || 'gold_credits', data.asset_url || PLACEHOLDER_IMAGE_URL, is_active]
   );
   return result.rows[0].id;
 }

@@ -81,6 +81,7 @@ const SCHEMA_SUITES = [
   'ai-critique.test.ts',
   'chat-apply-delta.integration.test.ts',
   'graph-critique.integration.test.ts',
+  'graph-plan-authored-items.integration.test.ts',
   'conflict-detector.test.ts',
   'aftermath.worker.test.ts',
   'api-contract.test.ts',
@@ -106,6 +107,7 @@ const SCHEMA_SUITES = [
   'story-beat-pipeline.integration.test.ts',
   'story-builder-migration-audit.test.ts',
   'story-builder-plan-pipeline.test.ts',
+  'story-builder-solidify-updates.test.ts',
   'vault.test.ts',
   // SC-106 negative-permission suite: creates and DROPs a probe table in the
   // planning schema through its own raw `pg` clients logged in as the planning

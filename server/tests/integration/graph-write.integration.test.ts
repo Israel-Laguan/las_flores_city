@@ -79,7 +79,7 @@ afterEach(async () => {
 async function seedBaselineGraph(): Promise<void> {
   await upsertContentNode({ nodeType: 'Character', nodeId: CHAR_A, name: 'Character A', canonicalFields: { role: 'npc' } });
   await upsertContentNode({ nodeType: 'Scene', nodeId: SCENE_B, name: 'Scene B', canonicalFields: { district: 'Downtown' } });
-  await upsertContentNode({ nodeType: 'District', nodeId: DISTRICT_D, name: 'Los Andes', canonicalFields: {} });
+  await upsertContentNode({ nodeType: 'District', nodeId: DISTRICT_D, name: 'M28 Fixture District', canonicalFields: {} });
   await upsertContentNode({ nodeType: 'Dialogue', nodeId: DIALOGUE_E, name: 'Dialogue E', canonicalFields: {} });
   await upsertContentRelationship({ sourceNodeType: 'Scene', sourceNodeId: SCENE_B, targetNodeType: 'District', targetNodeId: DISTRICT_D, type: 'IN_DISTRICT' });
   await upsertContentRelationship({ sourceNodeType: 'Dialogue', sourceNodeId: DIALOGUE_E, targetNodeType: 'Character', targetNodeId: CHAR_A, type: 'OWNED_BY' });
@@ -96,7 +96,7 @@ async function insertSourceRows(): Promise<void> {
   await queryOLTP(
     `INSERT INTO districts (id, name, slug, description, x, y) VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (id) DO NOTHING`,
-    [DISTRICT_D, 'Los Andes', 'los_andes', 'synthetic canon fixture', 0, 0],
+    [DISTRICT_D, 'M28 Fixture District', 'm28_fixture_district', 'synthetic canon fixture', 0, 0],
   );
   await queryOLTP(
     `INSERT INTO scenes (id, name, description, district_id) VALUES ($1, $2, $3, $4)
@@ -233,19 +233,19 @@ describe('M28 graph write path (Neo4j-backed, optional)', () => {
     } as GraphDeltaEdge);
 
     const plan = await exportContentPlan(PLAN_ID, 'graph-authored plan');
-    expect(plan.items.find((i) => i.type === 'scene')?.fields).toMatchObject({ district: 'Los Andes' });
+    expect(plan.items.find((i) => i.type === 'scene')?.fields).toMatchObject({ district: 'M28 Fixture District' });
     const exportedRevision = plan._meta?.plan_revision;
     // Stable snapshot: deltas + edge + resolved District name are identical.
     await expect(getPlanDeltaRevisionWithEdges(PLAN_ID)).resolves.toBe(exportedRevision);
 
     // Rename the canonical District with NO delta/edge change.
-    await upsertContentNode({ nodeType: 'District', nodeId: DISTRICT_D, name: 'Los Andes Renamed', canonicalFields: {} });
+    await upsertContentNode({ nodeType: 'District', nodeId: DISTRICT_D, name: 'M28 Fixture District Renamed', canonicalFields: {} });
 
     // The revalidation must now differ — the approve gate would abort & re-export.
     await expect(getPlanDeltaRevisionWithEdges(PLAN_ID)).resolves.not.toBe(exportedRevision);
 
     // Restore the baseline District name so later tests stay deterministic.
-    await upsertContentNode({ nodeType: 'District', nodeId: DISTRICT_D, name: 'Los Andes', canonicalFields: {} });
+    await upsertContentNode({ nodeType: 'District', nodeId: DISTRICT_D, name: 'M28 Fixture District', canonicalFields: {} });
   });
 
   test('drift detection: positive case when a canonical node is missing from the store', async () => {

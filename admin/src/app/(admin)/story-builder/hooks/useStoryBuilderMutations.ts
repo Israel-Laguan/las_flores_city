@@ -1,7 +1,7 @@
 import type { ContentPlan, ContentPlanItem } from '@las-flores/shared';
 import type { ResolutionAlternative } from '@las-flores/shared';
 
-export function updateItemField(plan: ContentPlan, index: number, fieldPath: string, value: string): ContentPlan {
+export function updateItemField(plan: ContentPlan, index: number, fieldPath: string, value: string | number): ContentPlan {
   const items = [...plan.items];
   const item = { ...items[index] };
   const fields = { ...item.fields };
