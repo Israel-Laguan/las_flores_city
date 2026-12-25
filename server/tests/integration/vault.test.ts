@@ -297,6 +297,24 @@ describe('Vault API', () => {
     expect(data.data.url).toContain('arrival_ticket.png');
   });
 
+  test('GET /vault/media/:itemId falls back to the thumbnail while an item has no media', async () => {
+    // Private to this test (collision-avoidance).
+    const noArtId = 'e4300000-0000-4000-8000-0000000000c1';
+    await resetVaultState();
+    await oltpPool.query(
+      `INSERT INTO vault_items (id, title, description, thumbnail_url, media_path, item_type)
+       VALUES ($1, 'No art', 'd', '/placeholder.svg', '', 'clue') ON CONFLICT (id) DO NOTHING`,
+      [noArtId]
+    );
+    try {
+      await oltpPool.query(`INSERT INTO player_vault (user_id, item_id) VALUES ($1, $2)`, [TEST_USER_ID, noArtId]);
+      const res = await fetch(`http://localhost:${port}/vault/media/${noArtId}`, { headers: auth() });
+      expect((await res.json()).data.url).toBe('/placeholder.svg');
+    } finally {
+      await oltpPool.query(`DELETE FROM vault_items WHERE id = $1`, [noArtId]);
+    }
+  });
+
   test('vault_item_unlocked OLAP event is written on unlock', async () => {
     await resetVaultState();
 

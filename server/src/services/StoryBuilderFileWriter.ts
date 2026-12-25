@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs/promises';
 import * as yaml from 'js-yaml';
 import type { ContentPlanItem, ContentLink, AssetNeed } from '@las-flores/shared';
-import { generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
+import { fileContentId, generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
 
 // ── Canon guard (M43) ────────────────────────────────────────────────────────
 // Every import of this module is audited by
@@ -80,7 +80,7 @@ async function writeCreateItem(
   planId: string,
 ): Promise<void> {
   const generated = yaml.load(generateYaml(item)) as Record<string, any>;
-  if (await isWrittenByPlan(fullPath, planId, item.id)) {
+  if (await isWrittenByPlan(fullPath, planId, fileContentId(item))) {
     // Re-staging: merge like an update, so published asset URLs and hand edits
     // made since the first write survive.
     const fields = templatedFields(item.fields, generated);

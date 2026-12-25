@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import type { ContentPlan, ContentPlanItem, AssetNeed, GraphDelta } from '@las-flores/shared';
-import { generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
+import { fileContentId, generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
 import { validateContent } from '../content/validate.js';
 import { migrateContent, type MigrateContentOptions } from '../content/migrate.js';
 import {
@@ -215,7 +215,7 @@ export async function checkCreateConflicts(plan: ContentPlan, contentDir: string
     const fullPath = path.join(contentDir, filePath);
     try {
       await fs.access(fullPath);
-      if (await isWrittenByPlan(fullPath, planId, item.id)) continue;
+      if (await isWrittenByPlan(fullPath, planId, fileContentId(item))) continue;
       errors.push(`Item "${item.name}" (${item.type}:${item.slug}) targets existing file: ${filePath}`);
     } catch (err: any) {
       if (err.code !== 'ENOENT') {

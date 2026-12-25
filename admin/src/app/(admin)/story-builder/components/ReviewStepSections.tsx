@@ -170,7 +170,7 @@ function PlanItems({
   planId: string | null;
   loading: boolean;
   onRegenerateLore: (itemId: string) => void;
-  onUpdateItem: (index: number, field: string, value: string) => void;
+  onUpdateItem: (index: number, field: string, value: string | number) => void;
   onRemoveItem: (index: number) => void;
   onAssetPathRemove: (index: number, key: string) => void;
   onDependsOnChange: (index: number, dependsOn: string[]) => void;

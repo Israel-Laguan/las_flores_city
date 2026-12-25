@@ -158,11 +158,11 @@ describe('ContentSkeletonGenerator', () => {
         type: 'gig',
         name: 'Delivery Job',
         slug: 'delivery_job',
-        fields: { reward: '500 credits' },
+        fields: { time_block_cost: 4, credit_payout: 500 },
       });
       const result = generateYaml(item);
-      expect(result).toContain('name: Delivery Job');
-      expect(result).toContain('reward: 500 credits');
+      expect(result).toContain('title: Delivery Job');
+      expect(result).toContain('credit_payout: 500');
     });
 
     it('should generate valid vault YAML', () => {
@@ -173,7 +173,7 @@ describe('ContentSkeletonGenerator', () => {
         fields: { item_type: 'key' },
       });
       const result = generateYaml(item);
-      expect(result).toContain('name: Ancient Key');
+      expect(result).toContain('title: Ancient Key');
       expect(result).toContain('item_type: key');
     });
 
@@ -289,7 +289,7 @@ describe('ContentSkeletonGenerator', () => {
 
     it('should resolve story_beat file path', () => {
       const item = createItem({ type: 'story_beat', slug: 'city_arrival' });
-      expect(resolveFilePath(item)).toBe('story_beats/city_arrival/city_arrival.yaml');
+      expect(resolveFilePath(item)).toBe('story_beats/city_arrival/story_beat_city_arrival.yaml');
     });
 
     it('should resolve gig file path', () => {

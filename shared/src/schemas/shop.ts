@@ -26,7 +26,8 @@ export const ShopItemSchema = z.object({
   item_type: ShopItemTypeSchema,
   price: z.number().int().min(0),
   currency_type: ShopCurrencySchema.default('gold_credits'),
-  asset_url: z.string().url(),
+  // Empty until the art exists; the content migration then stores a placeholder image.
+  asset_url: z.union([z.string().url(), z.literal('')]).nullish(),
   is_active: z.boolean().default(true),
   // UGC authorship metadata. Optional so existing content parses unchanged.
   written_by: z.string().max(100).optional(),

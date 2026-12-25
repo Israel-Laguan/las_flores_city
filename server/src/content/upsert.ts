@@ -1,7 +1,7 @@
 import * as yaml from 'js-yaml';
 import fs from 'fs/promises';
 import path from 'path';
-import { YAMLDistrictSchema, VaultFileSchema, YAMLMissionSchema, ShopItemFileSchema } from '@las-flores/shared';
+import { YAMLDistrictSchema, VaultFileSchema, VaultItemSchema, YAMLMissionSchema, ShopItemFileSchema, ShopItemSchema } from '@las-flores/shared';
 import { queryOLTP } from '@las-flores/infra';
 import { setCache, deleteCache } from '@las-flores/infra';
 import { sanitizeText } from './validate-xss.js';
@@ -64,8 +64,8 @@ async function processGigData(data: any): Promise<string> {
 }
 
 async function processVaultData(data: any): Promise<string> {
-  VaultFileSchema.parse(data);
-  const vaultItems = data.vault_items || [];
+  (data.vault_items ? VaultFileSchema : VaultItemSchema).parse(data);
+  const vaultItems = data.vault_items || [data];
   const vaultIds: string[] = [];
   for (const item of vaultItems) {
     const id = await upsertVaultItem(item);
@@ -103,8 +103,8 @@ async function processStoryData(data: any): Promise<string> {
 }
 
 async function processShopItemData(data: any): Promise<string> {
-  ShopItemFileSchema.parse(data);
-  const shopItems = data.shop_items || [];
+  (data.shop_items ? ShopItemFileSchema : ShopItemSchema).parse(data);
+  const shopItems = data.shop_items || [data];
   const shopIds: string[] = [];
   for (const item of shopItems) {
     const id = await upsertShopItem(item);

@@ -308,6 +308,30 @@ if (contentType === 'character') {
   }
 }
 
+/** `story_beats."order"` is unique in the DB, so a clash would only fail mid-migration. */
+async function validateBeatOrders(files: string[], errors: ValidationError[]): Promise<void> {
+  const slugByOrder = new Map<number, string>();
+  for (const file of files) {
+    const type = getContentTypeFromPath(file);
+    if (type !== 'story_beat' && type !== 'story') continue;
+    let data: any;
+    try {
+      data = yaml.load(await fs.readFile(file, 'utf-8'));
+    } catch {
+      continue; // already reported by validateYAMLFile
+    }
+    const beats = Array.isArray(data?.beats) ? data.beats : [{ slug: data?.id, order: data?.metadata?.order }];
+    for (const beat of beats) {
+      if (typeof beat?.order !== 'number') continue;
+      const owner = slugByOrder.get(beat.order);
+      if (owner !== undefined && owner !== beat.slug) {
+        errors.push({ file, message: `Story beat "${beat.slug}": order ${beat.order} is already used by "${owner}"`, severity: 'error' });
+      }
+      slugByOrder.set(beat.order, owner ?? beat.slug);
+    }
+  }
+}
+
 export async function validateAllContent(contentDir: string, schemaOnly: boolean = false): Promise<ValidationResult> {
   const allErrors: ValidationError[] = [];
   const allWarnings: string[] = [];
@@ -321,6 +345,7 @@ export async function validateAllContent(contentDir: string, schemaOnly: boolean
     allErrors.push(...result.errors);
     allWarnings.push(...result.warnings);
   }
+  await validateBeatOrders(allFiles, allErrors);
 
   return {
     valid: allErrors.filter(e => e.severity === 'error').length === 0,

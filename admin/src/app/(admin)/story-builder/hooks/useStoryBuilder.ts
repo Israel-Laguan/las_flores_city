@@ -25,7 +25,7 @@ function buildHandlers(
     handleChooseDraft: async (itemId: string, promptType: string, filename: string) => {
       if (planId) await apiCallbacks.handleChooseDraft(planId, itemId, promptType, filename);
     },
-    updateItemField: (i: number, f: string, v: string) => applyMutation(p => mutations.updateItemField(p, i, f, v)),
+    updateItemField: (i: number, f: string, v: string | number) => applyMutation(p => mutations.updateItemField(p, i, f, v)),
     updateItemDependsOn: (i: number, d: string[]) => applyMutation(p => mutations.updateItemDependsOn(p, i, d)),
     resolveItemIdentity: (i: number, a: import('@las-flores/shared').ResolutionAlternative) =>
       applyMutation(p => mutations.resolveItemIdentity(p, i, a)),

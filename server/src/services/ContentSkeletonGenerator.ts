@@ -7,6 +7,16 @@ function sanitizeSlug(slug: string): string {
   return slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'untitled';
 }
 
+/** The authored values for `keys`, leaving out empty ones. */
+function authored(fields: ContentPlanItem['fields'], ...keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(keys.filter((k) => (fields[k] ?? '') !== '').map((k) => [k, fields[k]]));
+}
+
+/** The `id` an item's file carries. Story beats are keyed by slug, not UUID. */
+export function fileContentId(item: ContentPlanItem): string {
+  return item.type === 'story_beat' ? item.slug : item.id;
+}
+
 const YAML_OPTIONS = { lineWidth: -1, noRefs: true };
 
 const TEMPLATES: Record<ContentType, TemplateFn> = {
@@ -50,11 +60,7 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
         },
       },
       // GraphExporter puts edges to existing entities in these fields, so dropping them would lose the link.
-      ...(item.fields.character_id ? { character_id: item.fields.character_id } : {}),
-      ...(item.fields.scene_id ? { scene_id: item.fields.scene_id } : {}),
-      ...(item.fields.mission_id ? { mission_id: item.fields.mission_id } : {}),
-      ...(item.fields.dialogue_scope ? { dialogue_scope: item.fields.dialogue_scope } : {}),
-      ...(item.fields.metadata ? { metadata: item.fields.metadata } : {}),
+      ...authored(item.fields, 'character_id', 'scene_id', 'mission_id', 'dialogue_scope', 'metadata'),
       lore_path: (item.fields as any)?.lore_path || `${slug}.md`,
     }, YAML_OPTIONS);
   },
@@ -86,7 +92,8 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
       name: item.name,
       description: item.fields.description || 'TODO: Add description',
       target_tree_id: item.fields.target_tree_id || 'TODO: Add target dialogue tree UUID',
-      modifications: [],
+      modifications: item.fields.modifications || [],
+      ...authored(item.fields, 'nodes', 'mission_id', 'conditions', 'priority', 'is_nsfw'),
       lore_path: (item.fields as any)?.lore_path || `${slug}.md`,
       asset_paths: {
         background: userAssetPaths?.background ?? `${slug}__default.png`,
@@ -116,8 +123,11 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
     id: item.id,
     name: item.name,
     description: item.fields.description || 'TODO: Add description',
-    price: item.fields.price || 0,
-    currency: item.fields.currency || 'credits',
+    item_type: item.fields.item_type || 'TODO: Add item_type',
+    price: item.fields.price ?? 'TODO: Add price',
+    // `currency` is the key older plans used.
+    currency_type: item.fields.currency_type || item.fields.currency || 'credits',
+    ...authored(item.fields, 'asset_url', 'is_active'),
   }, YAML_OPTIONS),
 
   district: (item) => yaml.dump({
@@ -159,22 +169,27 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
   }, YAML_OPTIONS),
 
   story_beat: (item) => yaml.dump({
-    id: item.id,
+    id: fileContentId(item),
+    name: item.name,
     description: item.fields.description || 'TODO: Add description',
+    metadata: item.fields.metadata || {},
   }, YAML_OPTIONS),
 
   gig: (item) => yaml.dump({
     id: item.id,
-    name: item.name,
+    title: item.name,
     description: item.fields.description || 'TODO: Add description',
-    reward: item.fields.reward || 'TODO: Add reward',
+    time_block_cost: item.fields.time_block_cost || 'TODO: Add time_block_cost',
+    credit_payout: item.fields.credit_payout || 'TODO: Add credit_payout',
+    ...authored(item.fields, 'reputation_target', 'reputation_reward', 'location_restriction_id'),
   }, YAML_OPTIONS),
 
   vault: (item) => yaml.dump({
     id: item.id,
-    name: item.name,
+    title: item.name,
     description: item.fields.description || 'TODO: Add description',
-    item_type: item.fields.item_type || 'TODO: Add item type',
+    item_type: item.fields.item_type || 'TODO: Add item_type',
+    ...authored(item.fields, 'thumbnail_url', 'media_path', 'mission_id', 'requires_signed_url'),
   }, YAML_OPTIONS),
 };
 
@@ -225,7 +240,7 @@ export function resolveFilePath(item: ContentPlanItem): string {
     mission: 'mission_',
     dialogue: 'dialogue_',
     story: '',
-    story_beat: '',
+    story_beat: 'story_beat_',
     shop_item: '',
     map_tile: '',
     gig: '',
