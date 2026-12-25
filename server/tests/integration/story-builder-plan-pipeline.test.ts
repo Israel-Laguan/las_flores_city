@@ -29,6 +29,8 @@ import {
   buildLocationTemplatePlan,
 } from '../../src/services/PlanTemplateBuilders.js';
 import type { ContentPlan, DialogueNode } from '@las-flores/shared';
+import { waitForSolidifyEnd } from '../helpers/solidifyDone.js';
+import * as migration from '../../src/content/migrate.js';
 import { executePlan } from '../../src/services/StoryBuilderPlanOps.js';
 import { approveAndSolidifyPlan } from '../../src/services/StoryBuilderOrchestrator.js';
 import { generateLoreStubs } from '../../src/services/StoryBuilderLore.js';
@@ -335,14 +337,13 @@ describe('plan → file write → migrateContent → verification (mission + loc
       [APPROVED_PLAN_ID, plan.description, plan],
     );
 
+    // Approval recompiles every dialogue in the DB; none of these plans has one, so skip that.
+    const { migrateContent } = migration;
+    jest.spyOn(migration, 'migrateContent').mockImplementation((dir, files) => migrateContent(dir, files, { dialogueTreeIds: [] }));
     await approveAndSolidifyPlan(APPROVED_PLAN_ID);
-    const status = async () =>
-      (await oltpPool.query('SELECT status FROM planning.plans WHERE id = $1', [APPROVED_PLAN_ID])).rows[0].status;
-    const deadline = Date.now() + 30000;
-    while (!['verified', 'failed'].includes(await status()) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    expect(await status()).toBe('verified');
+    await waitForSolidifyEnd(APPROVED_PLAN_ID);
+    const approved = await oltpPool.query('SELECT status FROM planning.plans WHERE id = $1', [APPROVED_PLAN_ID]);
+    expect(approved.rows).toEqual([{ status: 'verified' }]);
 
     const gigs = await oltpPool.query('SELECT credit_payout FROM gigs WHERE id = ANY($1::uuid[]) ORDER BY id', [
       [NEW_ITEM_IDS.gig, SECOND_GIG_ID],

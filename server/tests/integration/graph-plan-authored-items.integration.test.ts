@@ -1,7 +1,7 @@
 /**
  * An author-written plan that gets graph changes, on a live Neo4j (skipped when off).
  *
- * Nothing in the approval path is stubbed: deltas go to Neo4j, approval rebuilds the
+ * The approval path is real, except that it skips recompiling unrelated dialogues: deltas go to Neo4j, approval rebuilds the
  * plan, and solidify writes the files and migrates them. The LLM is never called.
  *
  * Isolation per AGENTS.md: dedicated synthetic UUIDs, files in a temp content dir
@@ -19,6 +19,8 @@ import { getDeltasForPlan } from '../../src/services/GraphDeltaService.js';
 import { runGraphResyncNow } from '../../src/services/GraphResyncService.js';
 import { graphIntakeService } from '../../src/services/GraphIntakeService.js';
 import { chatService } from '../../src/services/ChatService.js';
+import { waitForSolidifyEnd } from '../helpers/solidifyDone.js';
+import * as migration from '../../src/content/migrate.js';
 import { executePlan } from '../../src/services/StoryBuilderPlanOps.js';
 import { approveAndSolidifyPlan } from '../../src/services/StoryBuilderOrchestrator.js';
 
@@ -131,13 +133,12 @@ describe('an author-written plan with graph changes (Neo4j-backed, optional)', (
     expect(names(await graphIntakeService.synthesizeLegacyPlan(planId))).toEqual(['E45 Gig', 'E45 Leo', 'E45 Mara', 'E45 Nico']);
     await chatService.discardDelta(planId, 'Character', LEO);
 
+    // Approval recompiles every dialogue in the DB; none of these plans has one, so skip that.
+    const { migrateContent } = migration;
+    jest.spyOn(migration, 'migrateContent').mockImplementation((dir, files) => migrateContent(dir, files, { dialogueTreeIds: [] }));
     await approveAndSolidifyPlan(planId);
-    const deadline = Date.now() + 45000;
-    let state = await loadPlan(planId);
-    while (!['verified', 'failed'].includes(state.status) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 100));
-      state = await loadPlan(planId);
-    }
+    await waitForSolidifyEnd(planId);
+    const state = await loadPlan(planId);
     expect({ status: state.status, report: state.status === 'verified' ? null : state.report }).toEqual({ status: 'verified', report: null });
     expect(names(state.plan)).toEqual(['E45 Gig', 'E45 Mara', 'E45 Nico']);
 
