@@ -81,6 +81,7 @@ const SCHEMA_SUITES = [
   'ai-critique.test.ts',
   'chat-apply-delta.integration.test.ts',
   'graph-critique.integration.test.ts',
+  'graph-plan-authored-items.integration.test.ts',
   'conflict-detector.test.ts',
   'aftermath.worker.test.ts',
   'api-contract.test.ts',

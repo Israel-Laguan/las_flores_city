@@ -1287,8 +1287,10 @@ export class GraphIntakeService {
     await withOLTPTransaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan-lifecycle:${planId}`]);
 
+      // NO KEY: the annotations below are inserted on another connection, and their
+      // foreign key to this row would wait forever on a plain FOR UPDATE.
       const confirm = await client.query<{ status: string; xmin: string; plan_json: unknown; graph_revision: number | null }>(
-        'SELECT status, (xmin::text) AS xmin, plan_json, graph_revision FROM planning.plans WHERE id = $1 FOR UPDATE',
+        'SELECT status, (xmin::text) AS xmin, plan_json, graph_revision FROM planning.plans WHERE id = $1 FOR NO KEY UPDATE',
         [planId],
       );
       if (confirm.rows.length === 0) {
