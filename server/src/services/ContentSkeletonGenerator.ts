@@ -39,27 +39,22 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
       id: item.id,
       name: item.name,
       description: item.fields.description || 'TODO: Add description',
-      start_node_id: 'start',
-      nodes: {
+      start_node_id: item.fields.start_node_id || 'start',
+      // Without authored nodes, `text` is the whole dialogue: one ending node, not a TODO ending that validation rejects.
+      nodes: item.fields.nodes || {
         start: {
           id: 'start',
           type: 'narrator',
           text: item.fields.text || 'TODO: Add dialogue text',
-          choices: [
-            {
-              id: 'continue',
-              text: 'Continue',
-              next_node_id: 'end',
-            },
-          ],
-        },
-        end: {
-          id: 'end',
-          type: 'narrator',
-          text: 'TODO: Add ending text',
           is_end: true,
         },
       },
+      // GraphExporter puts edges to existing entities in these fields, so dropping them would lose the link.
+      ...(item.fields.character_id ? { character_id: item.fields.character_id } : {}),
+      ...(item.fields.scene_id ? { scene_id: item.fields.scene_id } : {}),
+      ...(item.fields.mission_id ? { mission_id: item.fields.mission_id } : {}),
+      ...(item.fields.dialogue_scope ? { dialogue_scope: item.fields.dialogue_scope } : {}),
+      ...(item.fields.metadata ? { metadata: item.fields.metadata } : {}),
       lore_path: (item.fields as any)?.lore_path || `${slug}.md`,
     }, YAML_OPTIONS);
   },
