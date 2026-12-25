@@ -546,7 +546,7 @@ export default function StoryBuilderPlans() {
             throw new Error('Graph-authored plans are approved with Approve & Solidify');
           }
           const loaded = await loadPlanFromDb(id);
-          result = loaded.success && loaded.data ? await approvePlan(id, loaded.data.plan_json) : loaded;
+          result = loaded.success && loaded.data ? await approvePlan(id, loaded.data.plan_json, loaded.data.revision) : loaded;
           break;
         }
         case 'stage':

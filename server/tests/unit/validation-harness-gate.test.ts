@@ -125,6 +125,10 @@ jest.mock('../../src/services/AdminEventEmitter.js', () => ({
   emitAdminEvent: jest.fn(),
 }));
 
+jest.mock('../../src/services/PlanStagingLock.js', () => ({
+  withPlanStagingLock: jest.fn(async (_planId: string, _opts: unknown, fn: () => Promise<unknown>) => fn()),
+}));
+
 jest.mock('../../src/services/JobRunService.js', () => ({
   startJobRun: jest.fn(async () => ({
     id: 'mock-job-run-id',

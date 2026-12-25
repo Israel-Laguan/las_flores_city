@@ -598,7 +598,9 @@ If litellm is not responding:
 
 ## 6. Plan Status Transitions and Staging Recovery (M54)
 
-Nothing is written under `content/` until a plan is `approved`. Each transition has one owner:
+Nothing is written under `content/` until someone approves the plan: `/stage` needs an `approved` plan, and
+`/approve-and-solidify` approves and stages a `proposed` one in a single action, after its validation harness
+passes. Each transition has one owner. Paths are relative to `/admin/story-builder`:
 
 | From → to | Owner |
 |---|---|
@@ -610,10 +612,14 @@ Nothing is written under `content/` until a plan is `approved`. Each transition 
 | `staged` → `migrating` → `migrated` or `failed` | `POST /plans/:id/migrate` |
 | `proposed` → … → `verified` or `failed` | `POST /plans/:id/approve-and-solidify` (background job) |
 
-`PUT` answers `409 Invalid status transition` for any other change. Leaving out `status` saves the plan
-without moving it, except that an edited `approved` or `failed` plan goes back to `proposed`: new content
-needs a new approval. On the manual path `POST /plans/:id/verify` stores its report
-but leaves the status at `migrated`; only the solidify job sets `verified`.
+`PUT` answers `409` for any other status change, for any edit while the plan is `pending`, `staging`,
+`migrating` or `verifying`, and while a solidify job is running. Leaving out `status` keeps it. Changing the
+content of a plan that is past review (`approved`, `staged`, `migrated`, `verified` or `failed`) sends it back
+to `proposed`, whatever `status` says: new content needs a new approval. Send the `revision` from
+`GET /plans/:id` to get a `409` instead of overwriting a newer edit; the Approve button does.
+
+On the manual path `POST /plans/:id/verify` stores its report but leaves the status at `migrated`; only the
+solidify job sets `verified`.
 
 ### Provenance
 
@@ -630,14 +636,20 @@ Deleting a plan does not delete the files it staged.
 
 ### Interrupted staging
 
-If the server dies while a plan is `staging`, call `POST /plans/:id/retry` (or `/stage`) again:
+If the server dies while a plan is `staging`, call `POST /plans/:id/retry` (or `/stage`) again. Each run holds
+a Postgres advisory lock on the plan, which disappears with the process, so there is nothing to wait for:
 
-- It answers `409` until 10 minutes after the plan's last activity, and for as long as a solidify job is
-  running it (interrupted jobs resume by themselves when the intake-worker starts).
-- Files this plan wrote for the same item are merged, so published asset URLs and hand edits survive. Changed
-  plan fields are applied; renaming the item, or removing a field or link from the plan, is not.
-- Any other file at the same path is a conflict: staging fails and the file is untouched. This includes a
-  graph-authored plan approved again after its files were staged, because each export creates new item ids.
+- While a run is alive, the call answers `409`. A solidify job that resumes after a restart waits for a manual
+  retry to finish, then continues from the plan's new status.
+- Files this plan wrote for the same item are merged. Published asset URLs and fields added by hand survive;
+  fields that come from the plan are written again, over hand edits.
+- Removing a field or link from the plan does not remove it from the file. Renaming the item does not rename it
+  in the file, and changing its slug writes a new file and leaves the old one in place.
+- Any other file at the same path is a conflict: staging fails and the file is untouched. This includes a file
+  another plan has updated since, and a graph-authored plan approved again after its files were staged, because
+  each export creates new item ids.
+- Exception: plans created from a template (`_meta.template_replay`) skip the conflict check and overwrite
+  whatever is at their target path, including another plan's file.
 
 ---
 

@@ -41,13 +41,14 @@ function stampProvenance(
 /**
  * True when the YAML at `fullPath` was last written by this plan for this item.
  * The id must match too: re-exporting a graph plan mints new item ids, and links
- * would then point at ids the existing files don't have.
+ * would then point at ids the existing files don't have. District files have no
+ * id; their path already identifies the item.
  */
 export async function isWrittenByPlan(fullPath: string, planId: string, itemId: string): Promise<boolean> {
   if (!planId) return false; // an unstamped file must never match a missing id
   try {
     const parsed = yaml.load(await fs.readFile(fullPath, 'utf-8'));
-    return isObject(parsed) && parsed.plan_id === planId && parsed.id === itemId;
+    return isObject(parsed) && parsed.plan_id === planId && (parsed.id === undefined || parsed.id === itemId);
   } catch {
     // Missing, unreadable or malformed: not provably ours.
     return false;
@@ -83,6 +84,13 @@ async function writeCreateItem(
     // Re-staging: merge like an update, so published asset URLs and hand edits
     // made since the first write survive.
     const fields = templatedFields(item.fields, generated);
+    if (item.type === 'dialogue' && item.fields.text) {
+      // The template writes `text` into the start node; keep the other nodes.
+      const { nodes } = yaml.load(await fs.readFile(fullPath, 'utf-8')) as Record<string, any>;
+      if (isObject(nodes?.start)) {
+        fields.nodes = { ...nodes, start: { ...nodes.start, text: item.fields.text } };
+      }
+    }
     await updateExistingFile({ ...item, fields }, fullPath, filePath, [], fileSnapshots, planId);
     return;
   }

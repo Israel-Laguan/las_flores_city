@@ -14,10 +14,10 @@ async function postJSON<T>(url: string, payload: unknown): Promise<T> {
 
 export async function loadPlanFromDb(id: string): Promise<{
   success: boolean;
-  data?: { plan_json: ContentPlan; description: string };
+  data?: { plan_json: ContentPlan; description: string; revision?: string };
   error?: string;
 }> {
-  const res = await adminFetch<{ success: boolean; data?: { plan_json: ContentPlan; description: string }; error?: string }>(
+  const res = await adminFetch<{ success: boolean; data?: { plan_json: ContentPlan; description: string; revision?: string }; error?: string }>(
     `/admin/story-builder/plans/${id}`,
   );
 
@@ -209,20 +209,22 @@ export async function createPlanFromTemplate(
   }
 }
 
-export async function approvePlan(planId: string, plan: ContentPlan) {
+/** Approves the loaded snapshot; the server answers 409 if the plan changed since `revision`. */
+export async function approvePlan(planId: string, plan: ContentPlan, revision?: string) {
   return adminFetch<{ success: boolean; data?: { planId: string; status: string }; error?: string }>(
     `/admin/story-builder/plans/${planId}`,
     {
       method: 'PUT',
-      body: JSON.stringify({ plan, status: 'approved' }),
+      body: JSON.stringify({ plan, status: 'approved', revision }),
     },
   );
 }
 
 /**
- * Persist author edits to a plan. The server keeps its status, except that an
- * edited approved/failed plan returns to `proposed` for a new approval. Used to flush ReviewStep edits to the DB before
- * shipping so it runs against the edited plan, not a stale copy.
+ * Persist author edits to a plan. The server keeps its status, except that
+ * changed content sends a reviewed plan back to `proposed`. Used to flush
+ * ReviewStep edits to the DB before shipping so it runs against the edited plan,
+ * not a stale copy.
  */
 export async function updatePlan(planId: string, plan: ContentPlan, status?: string) {
   return adminFetch<{ success: boolean; data?: { planId: string; plan: ContentPlan; status: string }; error?: string }>(

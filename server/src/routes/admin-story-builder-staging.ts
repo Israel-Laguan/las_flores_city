@@ -12,6 +12,7 @@ import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
 import { resolveContentDir } from '../services/StoryBuilderLore.js';
 import { graphIntakeService } from '../services/GraphIntakeService.js';
 import { isNeo4jEnabled } from '../services/Neo4jClient.js';
+import { withPlanStagingLock } from '../services/PlanStagingLock.js';
 
 export interface StagingOutcome {
   plan: ContentPlan;
@@ -19,37 +20,46 @@ export interface StagingOutcome {
   error?: string;
 }
 
-// shortcut: liveness is `updated_at` (refreshed every minute while staging runs), so an
-// interrupted run waits this long; hold an advisory lock if that is ever too slow.
-const STAGING_GRACE_MINUTES = 10;
-const HEARTBEAT_MS = 60_000;
+export type StagingRequestResult =
+  | { error: { status: number; message: string } }
+  | { error?: undefined; outcome: StagingOutcome };
+
+// Claims, stages and finalizes a plan for /stage and /retry under the plan's lock.
+export async function stageUnderLock(id: string, allowedStatuses: string[]): Promise<StagingRequestResult> {
+  const result = await withPlanStagingLock<StagingRequestResult>(id, { wait: false }, async (client) => {
+    const loaded = await loadPlanForStaging(id, allowedStatuses);
+    if (loaded.error) return { error: loaded.error };
+
+    const outcome = await runStagingPipeline(loaded.plan, id);
+    const finalized = await client.query(
+      `UPDATE planning.plans
+       SET status = $1, plan_json = COALESCE($2::jsonb, plan_json), updated_at = NOW()
+       WHERE id = $3 AND status = 'staging'`,
+      [outcome.success ? 'staged' : 'failed', outcome.success ? JSON.stringify(outcome.plan) : null, id],
+    );
+    if (finalized.rowCount === 0) {
+      return { error: { status: 409, message: 'Plan status changed while it was being staged — please re-fetch and retry' } };
+    }
+    return { outcome };
+  });
+  return result ?? { error: { status: 409, message: 'Another run is already working on this plan' } };
+}
 
 // Loads a plan by id, atomically claiming it by transitioning from an allowed
 // status into `staging`. This prevents concurrent stage/retry/approve operations
 // from racing and overwriting each other's lifecycle state.
-// A plan left in `staging` by an interrupted run is claimable too (M54), once it
-// is past the grace period and no running solidify job owns it. A leftover
-// `resumable` row is not an owner: nothing resumes it once its plan has failed.
-export async function loadPlanForStaging(
+// Call it holding the plan's staging lock: nobody else is staging then, so a plan
+// still in `staging` was left there by an interrupted run and is claimable (M54).
+async function loadPlanForStaging(
   id: string,
   allowedStatuses: string[],
 ): Promise<{ plan: ContentPlan; error?: { status: number; message: string } }> {
   const result = await queryOLTP<{ plan_json: any; status: string }>(
     `UPDATE planning.plans
      SET status = 'staging', updated_at = NOW()
-     WHERE id = $1 AND (
-       status = ANY($2::text[])
-       OR (
-         status = 'staging'
-         AND updated_at < NOW() - make_interval(mins => $3)
-         AND NOT EXISTS (
-           SELECT 1 FROM planning.job_runs
-            WHERE plan_id = $1 AND job_type = 'solidify' AND status = 'running'
-         )
-       )
-     )
+     WHERE id = $1 AND (status = ANY($2::text[]) OR status = 'staging')
      RETURNING plan_json, status`,
-    [id, allowedStatuses, STAGING_GRACE_MINUTES],
+    [id, allowedStatuses],
   );
 
   if (result.rows.length === 0) {
@@ -58,15 +68,6 @@ export async function loadPlanForStaging(
       [id],
     );
     const currentStatus = current.rows[0]?.status;
-    if (currentStatus === 'staging') {
-      return {
-        plan: null as any,
-        error: {
-          status: 409,
-          message: `Staging is already in progress. An interrupted run can be retried ${STAGING_GRACE_MINUTES} minutes after its last activity.`,
-        },
-      };
-    }
     return {
       plan: null as any,
       error: {
@@ -107,20 +108,7 @@ export async function loadPlanForStaging(
 
 // Runs staging and the non-fatal local auto-draft generation, persisting
 // results back to the database.
-export async function runStagingPipeline(plan: ContentPlan, id: string): Promise<StagingOutcome> {
-  // One item's image retries can outlast the grace period, so keep the claim alive.
-  const heartbeat = setInterval(() => {
-    queryOLTP(`UPDATE planning.plans SET updated_at = NOW() WHERE id = $1 AND status = 'staging'`, [id])
-      .catch((err: any) => console.warn(`[story-builder] Staging heartbeat failed: ${err.message}`));
-  }, HEARTBEAT_MS);
-  try {
-    return await stageAndDraft(plan, id);
-  } finally {
-    clearInterval(heartbeat);
-  }
-}
-
-async function stageAndDraft(plan: ContentPlan, id: string): Promise<StagingOutcome> {
+async function runStagingPipeline(plan: ContentPlan, id: string): Promise<StagingOutcome> {
   const stagingResult = await stagePlan(plan, id);
 
   if (!stagingResult.success) {

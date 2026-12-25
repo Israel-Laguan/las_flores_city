@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import express from 'express';
 import type { AuthRequest } from '../middleware/auth.js';
 import { ContentPlanSchema, type ContentPlan } from '@las-flores/shared';
@@ -8,18 +9,27 @@ import { GraphIntakeService, GraphIntakeValidationError } from '../services/Grap
 
 export const adminStoryBuilderPlansUpdatesRouter = express.Router();
 
-// Forward steps a client may take through PUT, by current DB status (M54). Every
+// Statuses a client may request through PUT, by current DB status (M54). Every
 // other status is owned by its route: reject, stage, retry, migrate, solidify.
 const CLIENT_TRANSITIONS: Record<string, readonly string[]> = {
-  draft: ['proposed'],
-  proposed: ['approved'],
+  draft: ['draft', 'proposed'],
+  proposed: ['proposed', 'approved'],
+  approved: ['approved'],
 };
+const IN_PROGRESS_STATUSES = ['pending', 'staging', 'migrating', 'verifying'];
+const UNREVIEWED_STATUSES = ['draft', 'proposed', 'rejected'];
+
+/** Whether two plan snapshots differ in anything but the denormalized status. */
+function planContentChanged(stored: unknown, next: ContentPlan): boolean {
+  const parsed = ContentPlanSchema.safeParse(stored);
+  return !parsed.success || !isDeepStrictEqual({ ...parsed.data, status: null }, { ...next, status: null });
+}
 
 // PUT /admin/story-builder/plans/:id — Update plan
 adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, res) => {
   try {
     const id = req.params.id as string;
-    const { plan: rawPlan, status } = req.body;
+    const { plan: rawPlan, status, revision } = req.body;
 
     if (!rawPlan) {
       res.status(400).json({ success: false, error: 'plan is required', timestamp: new Date().toISOString() });
@@ -31,8 +41,8 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
     // plan returns 404. The `updated_at` value is used as an optimistic
     // revision token so two concurrent saves that observed the same status
     // cannot silently clobber each other's `plan_json`.
-    const currentPlanRow = await queryOLTP<{ status: string; updated_at: string }>(
-      'SELECT status, updated_at::text AS updated_at FROM planning.plans WHERE id = $1',
+    const currentPlanRow = await queryOLTP<{ status: string; plan_json: unknown; updated_at: string }>(
+      'SELECT status, plan_json, updated_at::text AS updated_at FROM planning.plans WHERE id = $1',
       [id],
     );
 
@@ -74,13 +84,21 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       });
     }
 
-    // Omitting `status` saves the plan without moving it, except that edited content
-    // needs a new approval before /stage (approved) or /retry (failed) may write it.
-    const needsReview = (currentStatus === 'approved' && status === undefined)
-      || (currentStatus === 'failed' && (status ?? 'failed') === 'failed');
-    const finalStatus = needsReview ? 'proposed' : status ?? currentStatus;
-    if (!needsReview && finalStatus !== currentStatus && !CLIENT_TRANSITIONS[currentStatus]?.includes(finalStatus)) {
-      res.status(409).json({ success: false, error: `Invalid status transition: '${currentStatus}' → '${finalStatus}'`, timestamp: new Date().toISOString() });
+    // The caller's snapshot must be the current one: without this, approving a
+    // page that is out of date would overwrite a newer edit and approve the old one.
+    if (revision != null && revision !== observedUpdatedAt) {
+      res.status(409).json({ success: false, error: 'Plan changed since it was loaded — please re-fetch and retry', timestamp: new Date().toISOString() });
+      return;
+    }
+
+    // A run is reading this content; an interrupted one would later stage the edit unreviewed.
+    if (IN_PROGRESS_STATUSES.includes(currentStatus)) {
+      res.status(409).json({ success: false, error: `Plan cannot be edited while it is '${currentStatus}'`, timestamp: new Date().toISOString() });
+      return;
+    }
+
+    if (status != null && !CLIENT_TRANSITIONS[currentStatus]?.includes(status)) {
+      res.status(409).json({ success: false, error: `Invalid status transition: '${currentStatus}' → '${status}'`, timestamp: new Date().toISOString() });
       return;
     }
 
@@ -109,14 +127,20 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
       return;
     }
 
-    validatedPlan.status = finalStatus;
+    // Changed content needs a new approval before it can be staged or retried.
+    let finalStatus: string = status ?? currentStatus;
+    if (!UNREVIEWED_STATUSES.includes(currentStatus) && planContentChanged(currentPlanRow.rows[0].plan_json, validatedPlan)) {
+      finalStatus = 'proposed';
+    }
+    validatedPlan.status = finalStatus as ContentPlan['status'];
 
     // Conditional UPDATE: the `status <> 'rejected'` guard ensures a concurrent
     // rejection cannot be overwritten by a stale proposed/draft status from this
     // request, the `status = $5` guard ensures the row still matches the
     // status observed at read time, and the `updated_at = $6` optimistic
     // revision guard ensures a concurrent save that already committed a newer
-    // `plan_json` is not silently clobbered. If any guard fails, this UPDATE
+    // `plan_json` is not silently clobbered. A running solidify job passes through
+    // `staged` and `migrated`, so it blocks edits too. If any guard fails, this UPDATE
     // is a no-op and returns 0 rows, surfacing a 409 so the caller can
     // re-fetch.
     const result = await queryOLTP(
@@ -125,8 +149,12 @@ adminStoryBuilderPlansUpdatesRouter.put('/plans/:id', async (req: AuthRequest, r
        WHERE id = $4
          AND status = $5
          AND status <> 'rejected'
-          AND updated_at::text = $6
-        RETURNING id`,
+         AND updated_at::text = $6
+         AND NOT EXISTS (
+           SELECT 1 FROM planning.job_runs
+            WHERE plan_id = $4 AND job_type = 'solidify' AND status = 'running'
+         )
+       RETURNING id`,
       [validatedPlan, validatedPlan.description, finalStatus, id, currentStatus, observedUpdatedAt]
     );
 

@@ -122,7 +122,7 @@ Describe  →  AI Proposal  →  Review  →  Approve  →  Stage  →  Migrate 
 
 ### Safety properties
 
-- **Approve before stage**: only an `approved` plan can write files; each YAML is stamped with `plan_id` and `generated_at`. See [status transitions](../operations/STORY_BUILDER_OPERATIONS.md#6-plan-status-transitions-and-staging-recovery-m54).
+- **Approve before stage**: `/stage` only accepts an `approved` plan. `/approve-and-solidify` is the one exception: it approves and stages a `proposed` plan in one action. Each YAML is stamped with `plan_id` and `generated_at`. See [status transitions](../operations/STORY_BUILDER_OPERATIONS.md#6-plan-status-transitions-and-staging-recovery-m54).
 - **Stage before migrate**: YAML is written and validated before any DB mutation.
 - **Atomic rollback**: if staging fails, written files are rolled back using `fileSnapshots`.
 - **Plan versioning**: refinements create new versions linked via `parent_plan_id`.
@@ -130,7 +130,7 @@ Describe  →  AI Proposal  →  Review  →  Approve  →  Stage  →  Migrate 
 
 ### File-driven ingestion (story bible → plan)
 
-To drive the Story Builder from a long-form markdown brief instead of a typed description, use `npm run plan:intake` ([runbook](../operations/STORY_BUILDER_OPERATIONS.md#11-cli-first-plan-intake)).
+To drive the Story Builder from a long-form markdown brief instead of a typed description, use `npm run plan:intake --workspace=server -- <intake.md>` ([runbook](../operations/STORY_BUILDER_OPERATIONS.md#11-cli-first-plan-intake)).
 
 The LLM pre-fill step calls `ContentPlanService.gatherContext()`, which must match the live schema: scenes are joined to `districts` (the old `scenes.district` column was dropped in migration `033`), and **locations are read from `content/districts/*/locations/*/*.yaml` — there is no `locations` DB table** (see `ContentPlanService.ts`). A mismatch here throws before `stagePlan` writes any files, so the plan goes `failed` and no `content/` folders are produced. This was the root cause of an earlier "no output" ingestion run.
 

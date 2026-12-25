@@ -115,8 +115,8 @@ describe('provenance stamp (M54)', () => {
   });
 
   it('stamps a file only touched by a link', async () => {
-    await write({ id: 'x', name: 'Diego' });
     const item = baseItem();
+    await write({ id: item.id, name: 'Diego' });
     const link = { fromItem: item.id, toItem: 'target', field: 'friends', action: 'add' as const };
     await applyLink(link, [item], contentDir, new Map(), PLAN_ID);
     expect(await read()).toMatchObject({ friends: ['target'], plan_id: PLAN_ID });
@@ -152,6 +152,31 @@ describe('provenance stamp (M54)', () => {
     const first = await read();
     await stage(item);
     expect(await read()).toEqual(first);
+  });
+
+  it('re-staging a dialogue applies edited text and keeps hand-added nodes', async () => {
+    const rel = 'dialogues/intro/dialogue_intro.yaml';
+    const item = (text: string) => baseItem({
+      type: 'dialogue', action: 'create', name: 'Intro', slug: 'intro', filePath: rel, fields: { text },
+    });
+    const file = path.join(contentDir, rel);
+    await stage(item('Hello'));
+    const data = yaml.load(await fs.readFile(file, 'utf-8')) as any;
+    data.nodes.extra = { id: 'extra', type: 'narrator', text: 'By hand' };
+    await fs.writeFile(file, yaml.dump(data), 'utf-8');
+
+    await stage(item('Hello again'));
+    const { nodes } = yaml.load(await fs.readFile(file, 'utf-8')) as any;
+    expect(nodes.start).toEqual({ ...data.nodes.start, text: 'Hello again' });
+    expect(nodes.extra).toEqual(data.nodes.extra);
+  });
+
+  it('recognizes its own district file, which has no id', async () => {
+    const rel = 'districts/harbor/district_harbor.yaml';
+    const item = baseItem({ type: 'district', action: 'create', name: 'Harbor', slug: 'harbor', filePath: rel });
+    await stage(item);
+    expect(await isWrittenByPlan(path.join(contentDir, rel), PLAN_ID, item.id)).toBe(true);
+    expect(await isWrittenByPlan(path.join(contentDir, rel), OTHER_PLAN_ID, item.id)).toBe(false);
   });
 
   it('treats a file with another item id as foreign, even with this plan\'s stamp', async () => {

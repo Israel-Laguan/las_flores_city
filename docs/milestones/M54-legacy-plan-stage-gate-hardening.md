@@ -150,11 +150,11 @@ Targets the legacy plan routes (`server/src/routes/admin-story-builder-plans-upd
 - [x] Manual admin-UI smoke: create → approve → stage → migrate → verify
       still works end to end (migrate and verify driven through the API: the UI
       has no separate buttons for them)
-- [x] Ops docs updated (`docs/STORY_BUILDER_OPERATIONS.md`) with the
+- [x] Ops docs updated (`docs/operations/STORY_BUILDER_OPERATIONS.md`) with the
       corrected status-transition table
 
 Deviations: `.md`/`.prompt.md` sidecars are not stamped (they sit next to the
-stamped YAML). An edited `approved` or `failed` plan returns to `proposed`.
+stamped YAML). Editing the content of a plan that is past review returns it to `proposed`.
 
 ## Estimated file changes
 

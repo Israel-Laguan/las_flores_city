@@ -20,6 +20,9 @@ jest.mock('../../src/middleware/adminAuth.js', () => ({
 jest.mock('../../src/services/AdminEventEmitter.js', () => ({ emitAdminEvent: jest.fn() }));
 
 import { adminStoryBuilderRouter } from '../../src/routes/admin-story-builder.js';
+import * as LocalDraftService from '../../src/services/LocalDraftService.js';
+import { withPlanStagingLock } from '../../src/services/PlanStagingLock.js';
+import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
 
 // Dedicated synthetic UUIDs (collision-avoidance): used by no other suite.
 const PLAN_ID = 'e5400000-0000-4000-8000-0000000000a1';
@@ -140,28 +143,67 @@ describe('interrupted staging', () => {
     expect(await readFile()).toEqual({ id: ITEM_ID, name: 'Hand written' });
   });
 
-  test('does not steal a run that is still active', async () => {
-    await seed('staging');
-    expect((await post('retry')).status).toBe(409);
-    expect(await status()).toBe('staging');
+  test('does not take over a run that still holds the lock, however long it takes', async () => {
+    await seed('staging', 60);
+    await withPlanStagingLock(PLAN_ID, { wait: false }, async () => {
+      expect((await post('retry')).status).toBe(409);
+      expect(await status()).toBe('staging');
+    });
+    // The lock is free again: the plan can be recovered at once.
+    expect((await post('retry')).body).toMatchObject({ success: true });
   });
 
-  test('a leftover resumable solidify job does not block recovery', async () => {
-    await seed('staging', 60);
-    await queryOLTP(
-      `INSERT INTO planning.job_runs (plan_id, job_type, status) VALUES ($1, 'solidify', 'resumable')`,
-      [PLAN_ID],
-    );
-    expect((await post('retry')).body).toMatchObject({ success: true });
+  test('two concurrent retries stage the plan once', async () => {
+    await seed('failed');
+    const codes = (await Promise.all([post('retry'), post('retry')])).map((r) => r.status).sort();
+    // The loser hits either the lock (409) or the already-staged status (400).
+    expect(codes[0]).toBe(200);
+    expect(codes[1]).toBeGreaterThanOrEqual(400);
     expect(await status()).toBe('staged');
   });
 
-  test('does not steal a run owned by a solidify job', async () => {
-    await seed('staging', 60);
+  test('a run whose plan was moved by someone else reports a conflict, not success', async () => {
+    await seed('approved');
+    jest.spyOn(LocalDraftService, 'autoSelectDefaultDrafts').mockImplementation(async () => {
+      await queryOLTP(`UPDATE planning.plans SET status = 'failed' WHERE id = $1`, [PLAN_ID]);
+    });
+    expect((await post('stage')).status).toBe(409);
+    expect(await status()).toBe('failed');
+  });
+
+  test('a solidify run waits for the lock before reading the plan', async () => {
+    await seed('verified');
+    let finished = false;
+    let run: Promise<void> | undefined;
+    await withPlanStagingLock(PLAN_ID, { wait: false }, async () => {
+      run = runSolidify(PLAN_ID).then(() => { finished = true; });
+      await new Promise((r) => setTimeout(r, 200));
+      expect(finished).toBe(false);
+    });
+    await run;
+    expect(await status()).toBe('verified');
+  });
+});
+
+describe('PUT /plans/:id against real rows', () => {
+  const url = `/admin/story-builder/plans/${PLAN_ID}`;
+
+  test('a running solidify job blocks edits', async () => {
+    await seed('staged');
     await queryOLTP(
       `INSERT INTO planning.job_runs (plan_id, job_type, status) VALUES ($1, 'solidify', 'running')`,
       [PLAN_ID],
     );
-    expect((await post('retry')).status).toBe(409);
+    expect((await request(app).put(url).send({ plan: { ...PLAN, description: 'Edited' } })).status).toBe(409);
+    expect(await status()).toBe('staged');
+  });
+
+  test('the revision from GET approves the plan once, then is outdated', async () => {
+    await seed('proposed');
+    const { revision, plan_json } = (await request(app).get(url)).body.data;
+    const approve = () => request(app).put(url).send({ plan: plan_json, status: 'approved', revision });
+    expect((await approve()).status).toBe(200);
+    expect((await approve()).status).toBe(409);
+    expect(await status()).toBe('approved');
   });
 });

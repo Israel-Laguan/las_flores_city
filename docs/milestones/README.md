@@ -37,7 +37,7 @@
 
 - **M54**: Legacy Plan Pipeline: Stage Gate & Provenance Hardening (2026-12-25).
   `/stage` requires `approved`; `PUT /plans/:id` allows only forward
-  transitions; staged YAML carries `plan_id`/`generated_at`; interrupted
+  transitions and sends edited reviewed plans back to `proposed`; staged YAML carries `plan_id`/`generated_at`; interrupted
   staging recovers through `/retry` or `/stage`; `latency_probe.ts` deleted.
   See `docs/operations/STORY_BUILDER_OPERATIONS.md` §6.
 

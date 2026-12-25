@@ -231,11 +231,11 @@ describe('StoryBuilderPlans', () => {
     it('should approve the stored plan when Approve is clicked', async () => {
       const planJson = { id: 'plan-1', items: [] } as any;
       vi.mocked(isGraphAuthoredPlan).mockResolvedValue(false);
-      vi.mocked(loadPlanFromDb).mockResolvedValue({ success: true, data: { plan_json: planJson, description: '' } });
+      vi.mocked(loadPlanFromDb).mockResolvedValue({ success: true, data: { plan_json: planJson, description: '', revision: 'rev-1' } });
       vi.mocked(approvePlan).mockResolvedValue({ success: true });
       render(<StoryBuilderPlans />);
       fireEvent.click(await screen.findByText('Approve'));
-      await waitFor(() => expect(approvePlan).toHaveBeenCalledWith('plan-1', planJson));
+      await waitFor(() => expect(approvePlan).toHaveBeenCalledWith('plan-1', planJson, 'rev-1'));
     });
 
     it('should not PUT a graph-authored plan when Approve is clicked', async () => {
