@@ -8,6 +8,7 @@ import { useEditor } from '../useEditor';
 
 const mockFetch = adminFetch as unknown as ReturnType<typeof vi.fn>;
 const sentVersions: unknown[] = [];
+const sentContents: unknown[] = [];
 let putResult: () => Promise<unknown>;
 
 async function openFile() {
@@ -20,10 +21,13 @@ async function openFile() {
 describe('useEditor saves', () => {
   beforeEach(() => {
     sentVersions.length = 0;
+    sentContents.length = 0;
     mockFetch.mockReset();
     mockFetch.mockImplementation(async (url: string, options?: RequestInit) => {
       if (options?.method === 'PUT') {
-        sentVersions.push(JSON.parse(options.body as string).version);
+        const body = JSON.parse(options.body as string);
+        sentVersions.push(body.version);
+        sentContents.push(body.content);
         return putResult();
       }
       return url.endsWith('/tree')
@@ -66,9 +70,11 @@ describe('useEditor saves', () => {
 
     await act(async () => finish({ success: true, data: { version: 'v2' } }));
     expect(editor.current.dirty).toBe(true);
+    expect(editor.current.fileContent).toBe('name: Later');
     putResult = async () => ({ success: true, data: { version: 'v3' } });
     await act(async () => { await editor.current.handleSave(); });
     expect(sentVersions).toEqual(['v1', 'v2']);
+    expect(sentContents).toEqual(['name: Y', 'name: Later']);
     expect(editor.current.dirty).toBe(false);
   });
 
