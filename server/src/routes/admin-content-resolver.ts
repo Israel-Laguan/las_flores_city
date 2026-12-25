@@ -174,7 +174,8 @@ adminContentResolverRouter.get('/by-id', async (req, res) => {
     return;
   }
 
-  const key = `content-resolver:${type}:${id}`;
+  // v2: entries cached before `version` was added would make the next save fail.
+  const key = `content-resolver:v2:${type}:${id}`;
   const cached = await getCache<ResolvedContent>(key);
   if (cached) {
     res.json({

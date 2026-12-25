@@ -12,7 +12,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import * as yaml from 'js-yaml';
-import { queryOLTP } from '@las-flores/infra';
+import { oltpPool, queryOLTP } from '@las-flores/infra';
 
 jest.mock('../../src/services/AdminEventEmitter.js', () => ({ emitAdminEvent: jest.fn() }));
 jest.mock('../../src/content/compiler.js', () => ({
@@ -26,7 +26,7 @@ jest.mock('../../src/services/SnapshotService.js', () => ({
 }));
 
 import { migrateContent } from '../../src/content/migrate.js';
-import { rollbackPatch } from '../../src/services/RevisionService.js';
+import { recordMigrationCanon, rollbackPatch } from '../../src/services/RevisionService.js';
 import { migrateStagedPlan } from '../../src/services/StoryBuilderMigration.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
 import { stagePlan } from '../../src/services/StoryBuilderPlanOps.js';
@@ -40,6 +40,8 @@ const STRAY_ID = 'e5500000-0000-4000-8000-0000000000a5';
 const NEW_ID = 'e5500000-0000-4000-8000-0000000000a7';
 const JOB_ID = 'e5500000-0000-4000-8000-0000000000a6';
 const DISTRICT_ID = 'e5500000-0000-4000-8000-0000000000a8';
+const SCENE_ID = 'e5500000-0000-4000-8000-0000000000a9';
+const OVERLAY_ID = 'e5500000-0000-4000-8000-0000000000aa';
 const DISTRICT = 'Solidify Upd District';
 
 const base = { assetNeeds: [], dependsOn: [] };
@@ -73,12 +75,13 @@ let tmpDir: string;
 let contentDir: string;
 
 async function cleanRows(): Promise<void> {
-  const ids = [CHAR_ID, LINKED_ID, DIALOGUE_ID, STRAY_ID, NEW_ID];
+  const ids = [CHAR_ID, LINKED_ID, DIALOGUE_ID, STRAY_ID, NEW_ID, SCENE_ID, OVERLAY_ID];
   await queryOLTP('DELETE FROM planning.canon_revisions WHERE entity_id = ANY($1::uuid[]) OR plan_id = $2', [ids, PLAN_ID]);
   await queryOLTP('DELETE FROM planning.patches WHERE plan_id = $1', [PLAN_ID]);
   await queryOLTP('DELETE FROM planning.job_runs WHERE plan_id = $1', [PLAN_ID]);
   await queryOLTP('DELETE FROM planning.plans WHERE id = $1', [PLAN_ID]);
   await queryOLTP('DELETE FROM dialogue_trees WHERE id = $1', [DIALOGUE_ID]);
+  await queryOLTP('DELETE FROM scenes WHERE id = $1', [SCENE_ID]);
   await queryOLTP('DELETE FROM characters WHERE id = ANY($1::uuid[])', [ids]);
   await queryOLTP(
     `DELETE FROM planning.canon_revisions
@@ -224,6 +227,101 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(await tiles()).toEqual([{ x: 0, terrain_type: 'old' }]);
     expect(await one('SELECT id FROM characters WHERE id = $1', NEW_ID)).toBeUndefined();
     expect(result.skipped).toEqual([]);
+  });
+
+  test('two files of one run touching the same tile still count as one create', async () => {
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'first')] });
+    await writeYaml('maps/solidify_upd_map2/map_solidify_upd_map2.yaml', { district: DISTRICT, tiles: [tile(0, 'second')] });
+    await seedPlan(plan([]), 'staged');
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    expect(await tiles()).toHaveLength(1);
+
+    const patch = await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID);
+    const result = await rollbackPatch(patch.id);
+    expect(await tiles()).toEqual([]);
+    expect(result.restored).toHaveLength(1);
+  });
+
+  test('an unchanged map file is skipped', async () => {
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    await writeYaml(mapFile, { district: DISTRICT, tiles: [tile(0, 'old'), tile(1, 'old')] });
+    expect(await migrateContent(contentDir)).toMatchObject({ errors: [], filesProcessed: 1 });
+    expect(await migrateContent(contentDir)).toMatchObject({ errors: [], filesProcessed: 0 });
+  });
+
+  test('unlinks the NPCs the patch added to a scene, and keeps the earlier ones', async () => {
+    const sceneFile = 'scenes/solidify_upd_scene/scene_solidify_upd_scene.yaml';
+    const scene = (npcs: string[]) => ({
+      id: SCENE_ID, name: 'Upd Scene', description: 'Fixture scene.', district: 'Solidify Upd District', metadata: { npcs },
+    });
+    await queryOLTP(
+      `INSERT INTO districts (id, name, slug, x, y) VALUES ($1, $2, 'solidify-upd-district', 0, 0)`,
+      [DISTRICT_ID, DISTRICT],
+    );
+    await writeYaml(sceneFile, scene([CHAR_ID]));
+    expect((await migrateContent(contentDir)).errors).toEqual([]);
+    await writeYaml(sceneFile, scene([CHAR_ID, LINKED_ID]));
+    await seedPlan(plan([]), 'staged');
+    expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
+    const npcs = async () => (await queryOLTP<any>(
+      'SELECT character_id FROM scene_characters WHERE scene_id = $1 ORDER BY character_id', [SCENE_ID],
+    )).rows.map((row) => row.character_id);
+    expect(await npcs()).toEqual([CHAR_ID, LINKED_ID]);
+
+    await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
+    expect(await npcs()).toEqual([CHAR_ID]);
+  });
+
+  test.each([['dialogue', DIALOGUE_ID], ['overlay', OVERLAY_ID]])(
+    'rolling back a %s drops the text compiled from it', async (contentType, contentId) => {
+      await queryOLTP(
+        `INSERT INTO dialogue_overlays (id, name, target_tree_id, nodes) VALUES ($1, 'Upd Overlay', $2, '{}')`,
+        [OVERLAY_ID, DIALOGUE_ID],
+      );
+      await seedPlan(plan([]), 'migrated');
+      const record = () => recordMigrationCanon({
+        planId: PLAN_ID, title: 'fixture', appliedMigrations: [{ contentType, contentId, action: 'updated' }],
+      });
+      await record();
+      // What a migration does after changing the row: a new revision, its chunks, and a snapshot.
+      const table = contentType === 'dialogue' ? 'dialogue_trees' : 'dialogue_overlays';
+      await queryOLTP(`UPDATE ${table} SET name = 'Changed' WHERE id = $1`, [contentId]);
+      const { revision: migrated } = await one('UPDATE dialogue_trees SET revision = revision + 1 WHERE id = $1 RETURNING revision', DIALOGUE_ID);
+      await queryOLTP(
+        `INSERT INTO dialogue_chunks (tree_id, chunk_key, content_url, revision)
+         VALUES ($1, 'start', 'http://minio/x', $2), ($1, '__snapshot_abc_f_neutral', 'http://minio/y', 0)`,
+        [DIALOGUE_ID, migrated],
+      );
+      await rollbackPatch(await record());
+
+      expect((await one(`SELECT name FROM ${table} WHERE id = $1`, contentId)).name).not.toBe('Changed');
+      const chunks = (await queryOLTP<any>('SELECT chunk_key, revision FROM dialogue_chunks WHERE tree_id = $1', [DIALOGUE_ID])).rows;
+      // Players already on the old chunk keep it; new ones must not find it at the tree's revision.
+      expect(chunks).toEqual([{ chunk_key: 'start', revision: migrated }]);
+      expect((await one('SELECT revision FROM dialogue_trees WHERE id = $1', DIALOGUE_ID)).revision).toBeGreaterThan(migrated);
+    },
+  );
+
+  test('records the canon before another migration can start', async () => {
+    let free: boolean | undefined;
+    await migrateContent(contentDir, undefined, {
+      recordCanon: async () => {
+        const client = await oltpPool.connect();
+        try {
+          free = (await client.query(`SELECT pg_try_advisory_lock(hashtext('content_migration')) AS free`)).rows[0].free;
+        } finally {
+          client.release(true); // drops the lock too, had we got it
+        }
+      },
+    });
+    expect(free).toBe(false);
   });
 
   test('restores the state right before the patch, not an older revision', async () => {

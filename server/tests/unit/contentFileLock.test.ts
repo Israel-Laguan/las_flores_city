@@ -19,6 +19,18 @@ jest.mock('../../src/middleware/adminAuth.js', () => ({
 }));
 jest.mock('../../src/content/validate.js', () => ({ validateContent: jest.fn(), checkContentQuality: jest.fn() }));
 jest.mock('../../src/content/migrate.js', () => ({ migrateContent: jest.fn() }));
+let mockOnLock: ((file: string, hasEntered: () => boolean) => void) | undefined;
+jest.mock('../../src/services/ContentFileLock.js', () => {
+  const actual = jest.requireActual<any>('../../src/services/ContentFileLock.js');
+  return {
+    withContentFileLock: (target: string, fn: () => Promise<unknown>) => {
+      let entered = false;
+      const run = actual.withContentFileLock(target, () => { entered = true; return fn(); });
+      mockOnLock?.(target, () => entered);
+      return run;
+    },
+  };
+});
 
 import { validateContent } from '../../src/content/validate.js';
 import { applyLink, rollbackFiles, writePlanItems } from '../../src/services/StoryBuilderFileWriter.js';
@@ -76,27 +88,40 @@ afterEach(async () => {
 });
 
 /**
- * Runs `first` until it has read the file, then holds that read back while `second`
- * runs. Without a queue, `second` commits in the gap and `first` overwrites it.
+ * Runs `first` until it has read the file, then holds that read back until `second` has
+ * finished, or is waiting for the file. Without a working queue, `second` commits in the
+ * gap and `first` overwrites it.
  */
 async function overlap(first: () => Promise<unknown>, second: () => Promise<unknown>): Promise<void> {
   const realReadFile = fs.readFile;
   let hasRead!: () => void;
   const firstRead = new Promise<void>((resolve) => { hasRead = resolve; });
+  let release!: () => void;
+  const secondIsBlockedOrDone = new Promise<void>((resolve) => { release = resolve; });
   let held = false;
   const spy = jest.spyOn(fs, 'readFile').mockImplementation((async (target: any, options: any) => {
     const content = await realReadFile(target, options);
     if (target === file && !held) {
       held = true;
       hasRead();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await secondIsBlockedOrDone;
     }
     return content;
   }) as any);
   const running = first();
   await firstRead;
-  await Promise.all([running, second()]);
-  spy.mockRestore();
+  // A free queue enters within microtasks, so one macrotask later "not entered" means waiting.
+  mockOnLock = (target, hasEntered) => {
+    if (target === file) setImmediate(() => { if (!hasEntered()) release(); });
+  };
+  const other = second();
+  other.then(release, release);
+  try {
+    await Promise.all([running, other]);
+  } finally {
+    mockOnLock = undefined;
+    spy.mockRestore();
+  }
 }
 
 const writers: Array<[string, () => Promise<unknown>, (data: any) => void]> = [
@@ -218,5 +243,19 @@ describe('staging rollback', () => {
     await applyLink({ fromItem: ORIGINAL.id, toItem: 'luz', field: 'friends', action: 'add' } as any, [item()], contentDir, snapshots, PLAN_A);
     await rollbackFiles(snapshots);
     expect((await read()).cover_url).toBe('published');
+  });
+
+  it('stays hands-off after an outside change, even if the file was deleted and written again', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const snapshots = new Map();
+    const create = item({ action: 'create' });
+    await fs.rm(file);
+    await writePlanItems([create], contentDir, [], [], snapshots, PLAN_A);
+    await assignAsset(REL, 'cover_url', 'published');
+    await writePlanItems([create], contentDir, [], [], snapshots, PLAN_A);
+    await fs.rm(file);
+    await writePlanItems([create], contentDir, [], [], snapshots, PLAN_A);
+    await rollbackFiles(snapshots);
+    await expect(fs.access(file)).resolves.toBeUndefined();
   });
 });

@@ -60,6 +60,11 @@ describe('stagePlan with a create-dialogue item', () => {
     expect((await written()).nodes.start.text).toBe('Hello.');
   });
 
+  it('stages text with an empty node map and a custom start node', async () => {
+    expect(await stage({ description: 'A chat', text: 'Hello.', start_node_id: 'intro', nodes: {} })).toMatchObject({ success: true, validationErrors: [] });
+    expect((await written()).nodes).toEqual({ intro: { id: 'intro', type: 'narrator', text: 'Hello.', is_end: true } });
+  });
+
   it('stages authored nodes and dialogue links', async () => {
     const fields = {
       description: 'A chat', text: 'Unused summary', start_node_id: 'hail', nodes: NODES,

@@ -241,16 +241,16 @@ adminStoryBuilderActionsRouter.post('/plans/:id/verify', async (req: AuthRequest
 
     const report = await verifyPlan(id);
 
-    // Persist the report to DB — verify the row was actually updated.
+    // Only while still migrated: a late report must not replace the harness block of a newer run.
     const updateResult = await queryOLTP(
-      'UPDATE planning.plans SET verification_report = $1, updated_at = NOW() WHERE id = $2',
+      `UPDATE planning.plans SET verification_report = $1, updated_at = NOW() WHERE id = $2 AND status = 'migrated'`,
       [JSON.stringify(report), id],
     );
 
     if (updateResult.rowCount === 0) {
-      res.status(404).json({
+      res.status(409).json({
         success: false,
-        error: 'Plan not found',
+        error: 'Plan changed while it was being verified — please re-fetch and retry',
         timestamp: new Date().toISOString(),
       });
       return;

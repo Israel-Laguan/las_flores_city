@@ -58,6 +58,18 @@ describe('useEntityYamlSave', () => {
     expect(base.version).toBe('v2');
   });
 
+  it('a save started during another one waits and sends the version it returned', async () => {
+    const { result } = renderHook(() => useEntityYamlSave());
+    const base = { version: 'v1' };
+    await act(async () => {
+      const first = result.current.save('x.yaml', { id: '1' }, base);
+      result.current.reset();
+      await Promise.all([first, result.current.save('x.yaml', { id: '1', name: 'Later' }, base)]);
+    });
+    const sent = (adminFetch as ReturnType<typeof vi.fn>).mock.calls.map(([, options]) => JSON.parse(options.body).version);
+    expect(sent).toEqual(['v1', 'v2']);
+  });
+
   it('migrate POSTs to /admin/content/migrate', async () => {
     (adminFetch as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true, data: {} });
     const { result } = renderHook(() => useEntityYamlSave());

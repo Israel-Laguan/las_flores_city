@@ -30,21 +30,29 @@ export function useEntityYamlSave() {
   // (i.e. no newer op or reset has superseded it). This prevents stale in-flight
   // results from overwriting after the user edits the form or navigates away.
   const opTokenRef = useRef(0);
+  // An edit re-enables Save while a save is still running. The next save waits for it, or it would
+  // send the old version and be refused because of the user's own write.
+  const lastSaveRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const save = useCallback(async (path: string, yamlObj: Record<string, unknown>, base: DraftBase) => {
     const token = ++opTokenRef.current;
     setState({ saving: true, error: null, success: false });
     try {
       const content = dump(yamlObj, { lineWidth: -1, noRefs: true });
-      const data = await adminFetch<{ success: boolean; data?: { path: string; version: string; modifiedAt: string }; error?: string }>(
-        '/admin/content/file',
-        {
-          method: 'PUT',
-          body: JSON.stringify({ path, content, version: base.version }),
-        },
-      );
-      // Before the token check: an edit made during the save supersedes it, but the file was still written.
-      if (data.success && data.data) base.version = data.data.version;
+      const request = lastSaveRef.current.then(async () => {
+        const response = await adminFetch<{ success: boolean; data?: { path: string; version: string; modifiedAt: string }; error?: string }>(
+          '/admin/content/file',
+          {
+            method: 'PUT',
+            body: JSON.stringify({ path, content, version: base.version }),
+          },
+        );
+        // Whatever the token: an edit made during the save supersedes it, but the file was still written.
+        if (response.success && response.data) base.version = response.data.version;
+        return response;
+      });
+      lastSaveRef.current = request.catch(() => {});
+      const data = await request;
       if (token !== opTokenRef.current) return false; // stale — a newer op/reset superseded this
       if (data.success) {
         setState({ saving: false, error: null, success: true });

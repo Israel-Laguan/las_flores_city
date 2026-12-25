@@ -132,7 +132,7 @@ describe('provenance stamp (M54)', () => {
     // Still reported as created: solidify migrates exactly the created files.
     expect(second.created).toEqual([REL]);
     // Rollback must restore the earlier file, not delete it.
-    expect([...second.snapshots.values()].map((s) => s.original)).toEqual([first]);
+    expect([...second.snapshots.values()]).toEqual([{ original: first, written: first }]);
   });
 
   it('re-staging its own file keeps later additions and applies plan edits', async () => {
@@ -174,6 +174,21 @@ describe('provenance stamp (M54)', () => {
     await stage(item(''));
     const cleared = yaml.load(await fs.readFile(file, 'utf-8')) as any;
     expect(cleared.nodes.start.text).toBe('TODO: Add dialogue text');
+  });
+
+  it('re-staging a text-only dialogue follows its start_node_id', async () => {
+    const rel = 'dialogues/intro/dialogue_intro.yaml';
+    const stageText = async (start_node_id: string, text: string) => {
+      await stage(baseItem({
+        type: 'dialogue', action: 'create', name: 'Intro', slug: 'intro', filePath: rel, fields: { text, start_node_id, nodes: {} },
+      }));
+      return yaml.load(await fs.readFile(path.join(contentDir, rel), 'utf-8')) as any;
+    };
+    await stageText('hail', 'Hello');
+    expect((await stageText('hail', 'Hello again')).nodes).toEqual({ hail: { id: 'hail', type: 'narrator', text: 'Hello again', is_end: true } });
+    const moved = await stageText('intro', 'Moved');
+    expect(moved.start_node_id).toBe('intro');
+    expect(moved.nodes.intro).toEqual({ id: 'intro', type: 'narrator', text: 'Moved', is_end: true });
   });
 
   it('re-staging a dialogue with authored nodes applies them, not `text`', async () => {

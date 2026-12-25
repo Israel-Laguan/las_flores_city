@@ -261,9 +261,11 @@ function AuditPageView() {
     if (!window.confirm('Roll back this patch (restores prior canon snapshot)?')) return;
     beginFlight(id);
     try {
-      const res = await adminFetch<{ data?: { skipped?: unknown[] } }>(`/admin/audit/patches/${id}/rollback`, { method: 'POST' });
-      const skipped = res.data?.skipped?.length ?? 0;
-      if (skipped > 0) window.alert(`${skipped} item(s) were left unchanged: no earlier version is on record.`);
+      const res = await adminFetch<{ data?: { skipped?: { entityType: string; entityId: string }[] } }>(`/admin/audit/patches/${id}/rollback`, { method: 'POST' });
+      const skipped = res.data?.skipped ?? [];
+      if (skipped.length > 0) {
+        window.alert(`${skipped.length} item(s) were left unchanged: no earlier version is on record.\n${skipped.map((s) => `${s.entityType} ${s.entityId}`).join('\n')}`);
+      }
       load();
     } catch (e: any) {
       setError(e.message || 'Failed to rollback patch');

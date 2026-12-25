@@ -102,6 +102,16 @@ describe('POST /admin/story-builder/plans/:id/verify', () => {
     expect(mockVerifyPlan).toHaveBeenCalledWith(TEST_PLAN_ID);
   });
 
+  it('returns 409 and drops the report when the plan is no longer migrated', async () => {
+    mockVerifyPlan.mockResolvedValueOnce({ passed: true, errors: [] } as any);
+
+    const res = await request(app)
+      .post(`/admin/story-builder/plans/${TEST_PLAN_ID}/verify`);
+
+    expect(res.status).toBe(409);
+    expect(mockQueryOLTP.mock.calls[0][0]).toContain(`status = 'migrated'`);
+  });
+
   it('returns 500 on unexpected error', async () => {
     mockVerifyPlan.mockRejectedValueOnce(new Error('ECONNREFUSED db'));
 

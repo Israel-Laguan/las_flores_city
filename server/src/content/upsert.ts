@@ -38,7 +38,7 @@ const CONTENT_TYPE_TABLE: Record<ContentType, string> = {
 };
 
 /** The subset of `ids` that already has a row. */
-export async function findExistingIds(contentType: ContentType, ids: string[]): Promise<string[]> {
+async function findExistingIds(contentType: ContentType, ids: string[]): Promise<string[]> {
   // story beats and districts (migrations 034/035) are keyed by slug, not UUID
   const [key, type] = ['story_beat', 'story', 'district'].includes(contentType) ? ['slug', 'text'] : ['id', 'uuid'];
   const result = await queryOLTP<{ key: string }>(
@@ -57,6 +57,13 @@ async function findExistingTileIds(data: any): Promise<string[]> {
     [data.district, tiles.map((t) => t.x), tiles.map((t) => t.y)]
   );
   return result.rows.map((row) => row.id);
+}
+
+/** The ids of the file's entities that already have a row. */
+export async function findExistingContent(contentType: ContentType, data: any): Promise<string[]> {
+  return contentType === 'map_tile'
+    ? findExistingTileIds(data)
+    : findExistingIds(contentType, extractContentIds(contentType, data));
 }
 
 async function processCharacterData(data: any, filePath: string): Promise<string> {
@@ -258,7 +265,11 @@ export async function processStoryBeatData(data: any): Promise<string> {
   return slugs.join(',');
 }
 
-export async function processContentFile(filePath: string, recordBaselines = false): Promise<AppliedMigration> {
+/**
+ * Pass `recorded`, one set per run, to store each existing row as a canon revision before its first
+ * change. A later file touching the same row must not store the run's own output as its prior state.
+ */
+export async function processContentFile(filePath: string, recorded?: Set<string>): Promise<AppliedMigration> {
   const contentType = getContentTypeFromPath(filePath);
   if (!contentType) throw new Error(`Could not determine content type from path: ${filePath}`);
 
@@ -266,10 +277,8 @@ export async function processContentFile(filePath: string, recordBaselines = fal
   const data = yaml.load(content) as any;
   if (!data) throw new Error(`Invalid ${contentType} data: content is empty`);
 
-  const existingIds = contentType === 'map_tile'
-    ? await findExistingTileIds(data)
-    : await findExistingIds(contentType, extractContentIds(contentType, data));
-  if (recordBaselines) await recordBaselineRevisions(contentType, existingIds);
+  const existingIds = await findExistingContent(contentType, data);
+  if (recorded) await recordBaselineRevisions(contentType, existingIds.filter((id) => !recorded.has(id)));
 
   let contentId: string;
 
@@ -292,6 +301,7 @@ export async function processContentFile(filePath: string, recordBaselines = fal
 
   const ids = contentId.split(',').filter(Boolean);
   const createdIds = ids.filter((id) => !existingIds.includes(id));
+  for (const id of [...existingIds, ...ids]) recorded?.add(id);
   return {
     filePath: path.relative(process.cwd(), filePath),
     contentType,

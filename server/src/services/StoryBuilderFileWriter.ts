@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs/promises';
 import * as yaml from 'js-yaml';
 import type { ContentPlanItem, ContentLink, AssetNeed } from '@las-flores/shared';
-import { generateYaml, resolveFilePath } from './ContentSkeletonGenerator.js';
+import { generateYaml, hasAuthoredNodes, resolveFilePath } from './ContentSkeletonGenerator.js';
 import { withContentFileLock } from './ContentFileLock.js';
 
 // ── Canon guard (M43) ────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ export type FileSnapshots = Map<string, { original: string | null; written: stri
 function recordWrite(snapshots: FileSnapshots, fullPath: string, read: string | null, written: string): void {
   const prior = snapshots.get(fullPath);
   snapshots.set(fullPath, prior
-    ? { original: prior.original, written: prior.written === read ? written : null }
+    ? { original: prior.original, written: prior.written !== null && prior.written === read ? written : null }
     : { original: read, written });
 }
 
@@ -109,13 +109,13 @@ async function writeCreateItem(
     // Re-staging: merge like an update, so published asset URLs and hand edits
     // made since the first write survive.
     const fields = templatedFields(item.fields, generated);
-    if (item.type === 'dialogue' && !item.fields.nodes && item.fields.text !== undefined) {
+    if (item.type === 'dialogue' && !hasAuthoredNodes(item) && item.fields.text !== undefined) {
       // The template writes `text` into the start node; keep the other nodes. Take the
       // generated value, so clearing the text gives the same placeholder as a first write.
       const { nodes } = yaml.load(await fs.readFile(fullPath, 'utf-8')) as Record<string, any>;
-      if (isObject(nodes?.start)) {
-        fields.nodes = { ...nodes, start: { ...nodes.start, text: generated.nodes.start.text } };
-      }
+      const start: string = generated.start_node_id;
+      const template = generated.nodes[start];
+      fields.nodes = { ...nodes, [start]: { ...(isObject(nodes?.[start]) ? nodes[start] : template), text: template.text } };
     }
     await updateExistingFile({ ...item, fields }, fullPath, filePath, [], fileSnapshots, planId);
     return;

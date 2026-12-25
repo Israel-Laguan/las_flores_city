@@ -102,7 +102,7 @@ describe('AuditPage', () => {
     mockAdminFetch.mockResolvedValueOnce({ success: true, data: { restored: [], skipped: [{ entityType: 'character', entityId: 'x' }] } });
     fireEvent.click(rollbackBtn);
 
-    await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('1 item(s) were left unchanged')));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringMatching(/1 item\(s\) were left unchanged[^]*character x/)));
   });
 
   it('renders an error message when data loading fails', async () => {

@@ -53,4 +53,19 @@ describe('useEditor saves', () => {
     expect(editor.current.fileContent).toBe('name: Mine');
     expect(editor.current.dirty).toBe(true);
   });
+
+  it('does not edit or save the previous file while the next one loads', async () => {
+    const editor = await openFile();
+    let loaded!: (value: unknown) => void;
+    mockFetch.mockImplementationOnce(() => new Promise((resolve) => { loaded = resolve; }));
+    act(() => editor.current.setSelectedPath('characters/y/char_y.yaml'));
+    expect(editor.current.fileContent).toBe('');
+    act(() => editor.current.handleContentChange('name: Mine'));
+    await act(async () => { await editor.current.handleSave(); });
+    expect(sentVersions).toEqual([]);
+
+    await act(async () => loaded({ success: true, data: { content: 'name: Next', version: 'n1' } }));
+    expect(editor.current.fileContent).toBe('name: Next');
+    expect(editor.current.dirty).toBe(false);
+  });
 });

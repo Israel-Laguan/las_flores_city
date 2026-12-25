@@ -53,8 +53,16 @@ export default function EntityEditPage({
     setMigrated(false);
   }, [resetSave]);
 
+  // Start over when the page shows another entity. The YAML id can't tell: districts have none.
   useEffect(() => {
-    if (yaml && (draft === null || (yaml as any).id !== draft.id)) {
+    setDraft(null);
+    setValidationErrors(null);
+    setMigrated(false);
+    resetSave();
+  }, [type, id, resetSave]);
+
+  useEffect(() => {
+    if (yaml && draft === null) {
       setDraft(yaml as Record<string, unknown>);
       baseRef.current = { version };
     }

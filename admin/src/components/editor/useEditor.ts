@@ -28,8 +28,9 @@ export function useEditor() {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [fileContent, setFileContent] = useState('');
   const [originalContent, setOriginalContent] = useState('');
-  // Replaced on every load, so a save still in flight cannot change the next file's version.
-  const baseRef = useRef<{ version: string | null }>({ version: null });
+  // The loaded file's version; null until the selected file has loaded, which blocks edits. Replaced
+  // on every load, so a save still in flight cannot change the next file's state.
+  const baseRef = useRef<{ version: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -52,8 +53,10 @@ export function useEditor() {
   }, []);
 
   useEffect(() => {
+    // Never show, edit or save the previous file's text under the new path.
+    baseRef.current = null;
+    setFileContent(''); setOriginalContent(''); setDirty(false); setSaveError(null); setSaveSuccess(false);
     if (!selectedPath) {
-      setFileContent(''); setOriginalContent(''); setDirty(false); setSaveError(null); setSaveSuccess(false);
       setEditorDirty(false);
       return;
     }
@@ -86,20 +89,22 @@ export function useEditor() {
   }, [dirty]);
 
   const handleSave = useCallback(async () => {
-    if (!selectedPath || !dirty) return;
-    setSaving(true); setSaveError(null); setSaveSuccess(false);
     const base = baseRef.current;
+    if (!selectedPath || !dirty || !base) return;
+    setSaving(true); setSaveError(null); setSaveSuccess(false);
     try {
       const data = await adminFetch<{ success: boolean; data?: { version: string }; error?: string }>(
         '/admin/content/file', { method: 'PUT', body: JSON.stringify({ path: selectedPath, content: fileContent, version: base.version }) },
       );
       if (data.success && data.data) base.version = data.data.version;
+      if (baseRef.current !== base) return; // another file was opened meanwhile
       if (data.success) { setOriginalContent(fileContent); setDirty(false); setSaveSuccess(true); setTimeout(() => setSaveSuccess(false), 3000); }
       else { setSaveError(data.error || 'Save failed'); }
-    } catch (err: any) { setSaveError(err?.payload?.error || 'Save request failed'); } finally { setSaving(false); }
+    } catch (err: any) { if (baseRef.current === base) setSaveError(err?.payload?.error || 'Save request failed'); } finally { setSaving(false); }
   }, [selectedPath, dirty, fileContent]);
 
   const handleContentChange = (value: string) => {
+    if (!baseRef.current) return;
     setFileContent(value); setDirty(value !== originalContent); setSaveSuccess(false);
   };
 

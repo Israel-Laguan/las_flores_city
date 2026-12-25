@@ -662,13 +662,14 @@ a Postgres advisory lock on the plan, which disappears with the process, so ther
 
 Staging, asset publishing, promotion, asset assignment, draft selection, the content linker and the content
 editor's save take turns on each entity YAML (`server/src/services/ContentFileLock.ts`), so each one starts from
-what the previous one saved. If two plans create the same file at once, the second one fails.
+what the previous one saved. If two plans create the same file at once, the second one fails,
+unless it was created from a template (see the exception above).
 
 When staging fails, it restores only the files nobody else changed since it wrote them. For any other file the
 server logs `[story-builder] Not rolled back, changed since staging wrote it: <path>` and leaves it alone, so
 the file keeps both the other change and the failed plan's fields. If the plan failed validation, that file can
 make every later staging fail validation too. Fix the plan and retry it, or remove the plan's fields by hand
-(`git diff content/` shows them).
+(`git diff content/` shows them; for a new, untracked file use `git status --short content/`).
 
 The raw content editor and the entity and dialogue edit forms save the whole file. If it changed after the page
 loaded it, the save answers `409`, writes nothing and keeps the edits on the page. Copy them, reload and apply

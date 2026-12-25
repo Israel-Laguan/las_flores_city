@@ -28,6 +28,14 @@ import { migrateContent } from '../../src/content/migrate.js';
 
 const { Pool } = pg;
 
+/** Like the real migrateContent, hands the result to the recorder before returning it. */
+function migrateReturns(result: Awaited<ReturnType<typeof migrateContent>>) {
+  (migrateContent as jest.MockedFunction<typeof migrateContent>).mockImplementationOnce(async (_dir, _files, options) => {
+    await options?.recordCanon?.(result);
+    return result;
+  });
+}
+
 // Dedicated synthetic IDs (collision-avoidance per AGENTS.md).
 const PLAN_ID = 'c7f2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c7e';
 const USER_ID = 'c7f2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c7f';
@@ -133,8 +141,7 @@ describe('story-builder-migration — partial failure audit', () => {
   });
 
   test('records planning.canon_revisions for succeeded entities and marks plan failed on partial migration failure', async () => {
-    const mockMigrate = migrateContent as jest.MockedFunction<typeof migrateContent>;
-    mockMigrate.mockResolvedValueOnce({
+    migrateReturns({
       success: false,
       filesProcessed: 1,
       filesSkipped: 0,
@@ -179,8 +186,7 @@ describe('story-builder-migration — partial failure audit', () => {
   });
 
   test('does not record canon when a failed migration had only skipped applied migrations', async () => {
-    const mockMigrate = migrateContent as jest.MockedFunction<typeof migrateContent>;
-    mockMigrate.mockResolvedValueOnce({
+    migrateReturns({
       success: false,
       filesProcessed: 0,
       filesSkipped: 1,

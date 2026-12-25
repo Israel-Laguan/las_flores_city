@@ -9,6 +9,11 @@ function sanitizeSlug(slug: string): string {
 
 const YAML_OPTIONS = { lineWidth: -1, noRefs: true };
 
+/** An empty node map counts as none. */
+export function hasAuthoredNodes(item: ContentPlanItem): boolean {
+  return Object.keys(item.fields.nodes ?? {}).length > 0;
+}
+
 const TEMPLATES: Record<ContentType, TemplateFn> = {
   character: (item) => {
     const slug = sanitizeSlug(item.slug);
@@ -35,15 +40,16 @@ const TEMPLATES: Record<ContentType, TemplateFn> = {
 
   dialogue: (item) => {
     const slug = sanitizeSlug(item.slug);
+    const startNodeId = item.fields.start_node_id || 'start';
     return yaml.dump({
       id: item.id,
       name: item.name,
       description: item.fields.description || 'TODO: Add description',
-      start_node_id: item.fields.start_node_id || 'start',
+      start_node_id: startNodeId,
       // Without authored nodes, `text` is the whole dialogue: one ending node, not a TODO ending that validation rejects.
-      nodes: item.fields.nodes || {
-        start: {
-          id: 'start',
+      nodes: hasAuthoredNodes(item) ? item.fields.nodes : {
+        [startNodeId]: {
+          id: startNodeId,
           type: 'narrator',
           text: item.fields.text || 'TODO: Add dialogue text',
           is_end: true,

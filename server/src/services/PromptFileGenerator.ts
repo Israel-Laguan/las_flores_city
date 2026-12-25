@@ -50,6 +50,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
       continue;
     }
 
+    let original: string | null = null;
     // Skip if file already exists and we're not overwriting
     if (!options.overwrite) {
       try {
@@ -66,6 +67,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
         if (existingContent.trim() && !existingContent.includes('TODO')) {
           continue; // File has real content, don't overwrite user edits
         }
+        original = existingContent;
       } catch {
         // File doesn't exist, we'll create it
       }
@@ -77,7 +79,7 @@ export async function generatePromptFiles(items: ContentPlanItem[], contentDir: 
     const content = buildPromptFile(item);
     await atomicWriteYaml(filePath, content);
     if (fileSnapshots) {
-      fileSnapshots.set(filePath, { original: null, written: content });
+      fileSnapshots.set(filePath, { original, written: content });
     }
 
     createdFiles.push(`${yamlDir}/${item.slug}.prompt.md`);

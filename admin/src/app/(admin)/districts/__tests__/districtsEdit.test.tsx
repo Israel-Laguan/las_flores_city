@@ -3,8 +3,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import DistrictEditPage from "../[slug]/edit/page";
 
+const route = vi.hoisted(() => ({ slug: "industrial" }));
 vi.mock("next/navigation", () => ({
-  useParams: () => ({ slug: "industrial" }),
+  useParams: () => ({ slug: route.slug }),
 }));
 
 const YAML_RESPONSE = {
@@ -50,6 +51,29 @@ describe("DistrictEditPage", () => {
       expect(call).toBeDefined();
       expect(String(call![1].body)).toContain("rain");
     });
+  });
+
+  it("saves the district it navigated to, with that file's version", async () => {
+    const fetchMock = adminFetch as ReturnType<typeof vi.fn>;
+    const load = (slug: string, weather: string, version: string) => ({
+      success: true,
+      data: { path: `districts/${slug}/district_${slug}.yaml`, version, yaml: { type: "district", slug, name: slug, weather } },
+    });
+    fetchMock.mockResolvedValueOnce(load("industrial", "smog", "v1"));
+    const { rerender } = render(<DistrictEditPage />);
+    await screen.findByDisplayValue("smog");
+
+    fetchMock.mockResolvedValueOnce(load("harbor", "fog", "h1")).mockResolvedValue({ success: true, data: {} });
+    route.slug = "harbor";
+    rerender(<DistrictEditPage />);
+    await screen.findByDisplayValue("fog");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const body = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(body).toMatchObject({ path: "districts/harbor/district_harbor.yaml", version: "h1" });
+    expect(body.content).toContain("slug: harbor");
+    route.slug = "industrial";
   });
 
   it("rejects a district with an invalid slug before save", async () => {

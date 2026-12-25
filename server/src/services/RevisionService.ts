@@ -13,7 +13,7 @@
 // service works for any content table that has a UUID `id` column.
 // ============================================================
 
-import { queryOLTP, withOLTPTransaction } from '@las-flores/infra';
+import { invalidatePattern, queryOLTP, withOLTPTransaction } from '@las-flores/infra';
 import type pg from 'pg';
 import type {
   Patch,
@@ -225,12 +225,25 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
 
     const restored: RollbackResult['restored'] = [];
     const skipped: RollbackResult['skipped'] = [];
+    const seen = new Set<string>();
+    const changedTreeIds = new Set<string>();
 
     for (const revRow of revisions) {
       const entityType = revRow.entity_type;
       const entityId = revRow.entity_id;
       const table = SNAPSHOT_TABLE_BY_TYPE[entityType];
       if (!table) continue; // not snapshot-able; nothing to restore generically
+      // Two files of one patch can touch the same entity: only its first revision follows the prior state.
+      if (seen.has(entityId)) continue;
+      seen.add(entityId);
+
+      // Checked before any prior revision: an entity deleted earlier and created again has old ones.
+      if (ops.some((op) => op.op === 'create' && op.entityType === entityType && op.entityId === entityId)) {
+        await exec(`DELETE FROM ${table} WHERE id = $1::uuid`, [entityId]);
+        restored.push({ entityType, entityId, toRevision: null });
+        if (entityType === 'overlay') changedTreeIds.add(revRow.content_snapshot.target_tree_id);
+        continue;
+      }
 
       // Find the prior snapshot (the state before this patch's revision) via lookup.
       const priorResult = await exec(
@@ -247,13 +260,8 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
 
       if (prior.length === 0) {
         // No prior revision does not prove the patch created the entity: boot migrations record
-        // none, and older patches logged every create as an update. Delete only a recorded create.
-        if (!ops.some((op) => op.op === 'create' && op.entityType === entityType && op.entityId === entityId)) {
-          skipped.push({ entityType, entityId });
-          continue;
-        }
-        await exec(`DELETE FROM ${table} WHERE id = $1::uuid`, [entityId]);
-        restored.push({ entityType, entityId, toRevision: null });
+        // none, and older patches logged every create as an update. Only a recorded create is deleted.
+        skipped.push({ entityType, entityId });
         continue;
       }
 
@@ -264,7 +272,7 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
       //   1) updated by this patch  → row exists → restore IN PLACE
       //      (preserves the primary key / generated columns and keeps any
       //      ON DELETE CASCADE dependents attached)
-      //   2) created by this patch  → handled above by DELETE when prior is empty
+      //   2) created by this patch  → handled above by DELETE
       //   3) deleted by this patch  → row is gone but has a prior snapshot → we
       //      must re-INSERT it (an in-place UPDATE would match 0 rows).
       const existsResult = await exec(
@@ -286,7 +294,9 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
             ORDER BY ordinal_position`,
           [table],
         );
-        const cols: string[] = colResult.rows.map((r) => r.column_name as string);
+        // A tree's revision never goes back: its later chunks would be reused by the next compile.
+        const cols: string[] = colResult.rows.map((r) => r.column_name as string)
+          .filter((c) => !(table === 'dialogue_trees' && c === 'revision'));
         if (cols.length > 0) {
           const setList = cols.map((c) => `${c} = (p).${c}`).join(', ');
           await exec(
@@ -299,7 +309,25 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
         }
       }
       restored.push({ entityType, entityId, toRevision: prior[0].revision_number });
+
+      if (entityType === 'dialogue') changedTreeIds.add(entityId);
+      if (entityType === 'overlay') {
+        changedTreeIds.add(priorSnapshot.target_tree_id);
+        changedTreeIds.add(revRow.content_snapshot.target_tree_id);
+      }
+      if (entityType === 'scene') {
+        // Migrating a scene links its new NPCs in scene_characters, which the snapshot does not cover.
+        const priorNpcs: string[] = priorSnapshot.metadata?.npcs ?? [];
+        const addedNpcs = (revRow.content_snapshot.metadata?.npcs ?? []).filter((id: string) => !priorNpcs.includes(id));
+        await exec('DELETE FROM scene_characters WHERE scene_id = $1::uuid AND character_id = ANY($2::uuid[])', [entityId, addedNpcs]);
+      }
     }
+
+    // Compiled chunks and pre-merged snapshots still hold the rolled-back text. A revision without
+    // chunks makes players resolve the restored tree live until the next migration compiles it.
+    const treeIds = [...changedTreeIds];
+    await exec(`DELETE FROM dialogue_chunks WHERE tree_id = ANY($1::uuid[]) AND chunk_key LIKE '\\_\\_snapshot\\_%'`, [treeIds]);
+    await exec('UPDATE dialogue_trees SET revision = revision + 1 WHERE id = ANY($1::uuid[])', [treeIds]);
 
     await exec(
       `UPDATE planning.patches SET status = 'rolled_back', updated_at = NOW() WHERE id = $1`,
@@ -308,6 +336,9 @@ export async function rollbackPatch(patchId: string, userId?: string): Promise<R
 
     return { planId, restored, skipped };
   });
+
+  await invalidatePattern('dialogue:*').catch((err) =>
+    console.warn('[revision] Could not clear dialogue caches after rollback:', err?.message));
 
   // Emit only after the transaction has committed: a rollback that fails mid-way
   // must not record a patch_rolled_back event for an audit entry that never

@@ -8,7 +8,7 @@ import type { ContentType } from '@las-flores/shared';
 import { oltpPool, queryOLTP } from '@las-flores/infra';
 import { invalidatePattern } from '@las-flores/infra';
 import { validateContent } from './validate.js';
-import { findExistingIds, processContentFile } from './upsert.js';
+import { findExistingContent, processContentFile } from './upsert.js';
 import { compileAllDialogueTrees } from './compiler.js';
 import { extractContentIds, getContentTypeFromPath, getProcessingOrder } from './path-utils.js';
 import { ZERO_UUID } from './uuid-utils.js';
@@ -43,8 +43,12 @@ export interface MigrateContentOptions {
    * exercise doesn't pay for all canon trees.
    */
   dialogueTreeIds?: readonly string[];
-  /** Store each existing row as a canon revision before overwriting it, so a patch rollback can restore it. */
-  recordBaselines?: boolean;
+  /**
+   * Set to make the run revertible: each existing row is stored as a canon revision before it is
+   * overwritten, and this is called with the result before the content lock is released, so another
+   * migration cannot change the rows before they are recorded. It must not throw.
+   */
+  recordCanon?: (result: MigrationResult) => Promise<void>;
 }
 
 async function calculateChecksum(filePath: string): Promise<string> {
@@ -52,12 +56,11 @@ async function calculateChecksum(filePath: string): Promise<string> {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
 
-async function isTargetContentPresent(contentType: ContentType, ids: string[]): Promise<boolean> {
-  if (ids.length === 0) {
-    return false;
-  }
-
-  return (await findExistingIds(contentType, ids)).length === ids.length;
+async function isTargetContentPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
+  const expected = contentType === 'map_tile'
+    ? ((data.tiles as unknown[]) ?? []).length
+    : extractContentIds(contentType, data).length;
+  return expected > 0 && (await findExistingContent(contentType, data)).length === expected;
 }
 
 async function areContentReferencesPresent(contentType: ContentType, data: Record<string, unknown>): Promise<boolean> {
@@ -126,9 +129,8 @@ async function shouldSkipMigration(filePath: string, contentDir: string, checksu
 
   const content = await fs.readFile(filePath, 'utf-8');
   const data = yaml.load(content) as Record<string, unknown>;
-  const ids = extractContentIds(contentType, data);
 
-  if (await isTargetContentPresent(contentType, ids) && await areContentReferencesPresent(contentType, data)) {
+  if (await isTargetContentPresent(contentType, data) && await areContentReferencesPresent(contentType, data)) {
     return true;
   }
 
@@ -293,6 +295,7 @@ export async function migrateContent(
     console.log('🔓 Temporarily dropping dialogue_trees FK constraints...');
     await dropDialogueTreeFKConstraints();
 
+    const recorded = options?.recordCanon ? new Set<string>() : undefined;
     try {
       for (const file of allFiles) {
         if (!getContentTypeFromPath(file)) continue;
@@ -307,7 +310,7 @@ export async function migrateContent(
           }
 
           console.log(`📦 Processing: ${path.relative(contentDir, file)}`);
-          const migration = await processContentFile(file, options?.recordBaselines);
+          const migration = await processContentFile(file, recorded);
 
           const logContentId = migration.contentId.split(',')[0];
           await recordMigration(file, contentDir, checksum, migration.contentType, logContentId);
@@ -361,7 +364,11 @@ export async function migrateContent(
     console.error('❌ Migration failed:', error);
     return result;
   } finally {
-    await releaseMigrationLock(lockClient);
+    try {
+      await options?.recordCanon?.(result);
+    } finally {
+      await releaseMigrationLock(lockClient);
+    }
   }
 }
 
