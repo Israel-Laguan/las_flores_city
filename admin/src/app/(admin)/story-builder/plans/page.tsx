@@ -564,7 +564,7 @@ export default function StoryBuilderPlans() {
         setError(result?.error || `Failed to ${action} plan`);
       }
     } catch (err: any) {
-      setError(err?.message || String(err));
+      setError(err?.payload?.error || err?.message || String(err));
     } finally {
       setActionLoading(null);
     }

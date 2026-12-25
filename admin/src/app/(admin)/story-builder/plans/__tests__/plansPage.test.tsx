@@ -257,6 +257,15 @@ describe('StoryBuilderPlans', () => {
         expect(retryPlan).toHaveBeenCalledWith('plan-3');
       });
     });
+
+    it('should show why the server refused a retry', async () => {
+      vi.mocked(retryPlan).mockRejectedValue(
+        Object.assign(new Error('API request failed: 400'), { payload: { error: 'Harness blocked this plan' } }),
+      );
+      render(<StoryBuilderPlans />);
+      fireEvent.click(await screen.findByText('Retry'));
+      expect(await screen.findByText(/Harness blocked this plan/)).toBeInTheDocument();
+    });
   });
 
   describe('reject button', () => {
