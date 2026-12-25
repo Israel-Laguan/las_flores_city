@@ -26,7 +26,7 @@ jest.mock('../../src/services/SnapshotService.js', () => ({
 }));
 
 import { migrateContent } from '../../src/content/migrate.js';
-import { recordMigrationCanon, rollbackPatch } from '../../src/services/RevisionService.js';
+import { listRevisions, recordMigrationCanon, rollbackPatch } from '../../src/services/RevisionService.js';
 import { migrateStagedPlan } from '../../src/services/StoryBuilderMigration.js';
 import { runSolidify } from '../../src/services/StoryBuilderSolidify.js';
 import { stagePlan } from '../../src/services/StoryBuilderPlanOps.js';
@@ -339,7 +339,8 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect((await migrateContent(contentDir)).errors).toEqual([]);
     // Older location history, so that location revisions would be handled last if kept apart.
     await queryOLTP(
-      `INSERT INTO planning.canon_revisions (entity_type, entity_id, revision_number, content_snapshot) VALUES ('location', $1, 5, '{}')`,
+      `INSERT INTO planning.canon_revisions (entity_type, entity_id, revision_number, content_snapshot, created_at)
+       VALUES ('location', $1, 5, '{}', NOW() - INTERVAL '1 day')`,
       [SCENE_ID],
     );
 
@@ -351,6 +352,10 @@ describe('Rolling back a manual migrate of the whole content dir', () => {
     expect(await migrateStagedPlan(PLAN_ID)).toMatchObject({ success: true });
     const description = async () => (await one('SELECT description FROM scenes WHERE id = $1', SCENE_ID)).description;
     expect(await description()).toBe('From the location file.');
+    for (const type of ['scene', 'location']) {
+      expect((await listRevisions(type, SCENE_ID)).map((r) => [r.entityType, r.revisionNumber]))
+        .toEqual([['location', 5], ['scene', 1], ['scene', 2], ['scene', 3]]);
+    }
 
     const result = await rollbackPatch((await one('SELECT id FROM planning.patches WHERE plan_id = $1', PLAN_ID)).id);
     expect(await description()).toBe('Old.');

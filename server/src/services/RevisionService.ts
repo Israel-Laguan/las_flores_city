@@ -514,13 +514,15 @@ export async function listPatchesForPlan(planId: string): Promise<Patch[]> {
 }
 
 export async function listRevisions(entityType: string, entityId: string): Promise<CanonRevision[]> {
+  // Location revisions stored before both types shared one history keep their old type and numbers.
+  const types = canonType(entityType) === 'scene' ? ['scene', 'location'] : [entityType];
   const result = await queryOLTP<Record<string, any>>(
     `SELECT id, entity_type, entity_id, revision_number, content_snapshot,
             applied_patch_id, plan_id, created_by, created_at
        FROM planning.canon_revisions
-      WHERE entity_type = $1 AND entity_id = $2::uuid
-      ORDER BY revision_number ASC`,
-    [entityType, entityId],
+      WHERE entity_type = ANY($1) AND entity_id = $2::uuid
+      ORDER BY created_at ASC, revision_number ASC`,
+    [types, entityId],
   );
   return result.rows.map((row) =>
     CanonRevisionSchema.parse({
