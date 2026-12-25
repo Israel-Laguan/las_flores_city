@@ -53,7 +53,8 @@ describe('useStoryPlanApiHandlers edit fidelity (M13)', () => {
 
   it('persists edited plan before approve-and-solidify (legacy plan, no deltas)', async () => {
     const plan = makePlan();
-    const setRevision = vi.fn();
+    let current: string | undefined = 'rev-1';
+    const setRevision = vi.fn((update: any) => { current = update(current); });
     const handlers = renderHook(() =>
       createStoryPlanHandlers(makeCallbacks({ plan, revision: 'rev-1', setRevision }) as any),
     ).result.current;
@@ -63,12 +64,30 @@ describe('useStoryPlanApiHandlers edit fidelity (M13)', () => {
     });
 
     expect(api.updatePlan).toHaveBeenCalledWith('plan-1', plan, 'rev-1');
-    expect(setRevision).toHaveBeenCalledWith('rev-2');
+    expect(current).toBe('rev-2');
     expect(api.approveAndSolidify).toHaveBeenCalledWith('plan-1');
   });
 
+  it('a save that ends after another plan was loaded keeps that plan\'s revision', async () => {
+    let current: string | undefined = 'rev-1';
+    const setRevision = vi.fn((update: any) => { current = update(current); });
+    const handlers = renderHook(() =>
+      createStoryPlanHandlers(makeCallbacks({ revision: 'rev-1', setRevision }) as any),
+    ).result.current;
+
+    const saving = handlers.saveEdits('plan-1');
+    current = 'other-plan-rev';
+    await saving;
+
+    expect(setRevision).toHaveBeenCalled();
+    expect(current).toBe('other-plan-rev');
+  });
+
   it('does not ship when the plan changed since it was loaded', async () => {
-    vi.mocked(api.updatePlan).mockResolvedValueOnce({ success: false, error: 'Plan changed since it was loaded' });
+    // What adminFetch throws for a 409.
+    vi.mocked(api.updatePlan).mockRejectedValueOnce(
+      Object.assign(new Error('API request failed: 409'), { payload: { error: 'Plan changed since it was loaded' } }),
+    );
     const setError = vi.fn();
     const handlers = renderHook(() =>
       createStoryPlanHandlers(makeCallbacks({ revision: 'rev-1', setError }) as any),

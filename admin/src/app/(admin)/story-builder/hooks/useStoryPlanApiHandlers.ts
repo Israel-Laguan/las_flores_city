@@ -135,11 +135,15 @@ function makeGenerateFullPlan(cb: HandlersDeps) {
 function makeSaveEdits({ setRevision, plan, revision }: HandlersDeps) {
   return useCallback(async (planId: string) => {
     if (!plan) return;
-    const saveRes = await api.updatePlan(planId, plan, revision);
+    const saveRes = await api.updatePlan(planId, plan, revision).catch((err: any) => {
+      // The server's reason (e.g. a conflict) instead of "API request failed: 409".
+      throw new Error(err?.payload?.error || err?.message || String(err));
+    });
     if (!saveRes.success) {
       throw new Error(saveRes.error || 'Failed to save plan edits');
     }
-    setRevision(saveRes.data?.revision);
+    // Skip if another plan or a newer copy was loaded while saving.
+    setRevision(current => (current === revision ? saveRes.data?.revision : current));
   }, [setRevision, plan, revision]);
 }
 

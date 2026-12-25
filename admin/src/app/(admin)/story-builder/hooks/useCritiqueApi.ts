@@ -86,6 +86,9 @@ export function useCritique(planId: string | null): CritiqueApiResult {
       // so we never save forbidden plan_json for a graph-authored plan.
       const { isGraphAuthoredPlan } = await import('./useStoryBuilderApi');
       const hasDeltas = await isGraphAuthoredPlan(planId, controller.signal);
+      if (seq !== seqRef.current) return;
+      // Not aborted once sent: the server may commit it anyway, and the page needs
+      // the new revision.
       if (!hasDeltas) await saveEdits?.();
       if (seq !== seqRef.current) return;
       const res = await adminFetch<{ success: boolean; data?: { annotations: CritiqueAnnotation[] }; error?: string }>(
