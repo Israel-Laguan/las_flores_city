@@ -3,6 +3,7 @@
 
 import {
   createValidationResult,
+  canonFlagHeroine,
   extractDialogueFlagRefs,
   extractFlagSlugs,
   isConditionExpr,
@@ -61,7 +62,11 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
   if (d.op === 'DELETE' || !d.payload) return [];
   const p = d.payload;
   const out: RefItem[] = [];
-  const add = (kind: RefItem['kind'], id: string, path: string) => out.push({ kind, id, path });
+  const add = (kind: RefItem['kind'], id: string, path: string) => {
+    // A canon flag is derived, so no registry lists it: what must exist is the character it names.
+    const heroine = kind === 'flag' ? canonFlagHeroine(id) : undefined;
+    out.push(heroine ? { kind: 'character', id: heroine, path } : { kind, id, path });
+  };
 
   if (d.entity_type === 'scene_def') {
     if (typeof p.location === 'string') add('location', p.location, `${prefix}.payload.location`);

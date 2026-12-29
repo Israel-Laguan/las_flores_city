@@ -3,10 +3,13 @@
 // mirror the Postgres adapters (same errors, same write-once flag semantics).
 
 import { randomUUID } from 'node:crypto';
-import { validateFlagSlug } from '@las-flores/api-contracts';
+import { canonCommittedFlag, validateWritableFlagSlug } from '@las-flores/api-contracts';
 import type { FlagStateRepository } from '../flags.js';
+import type { RunEnding } from './run-endings.js';
 import {
+  ActiveRunExistsError,
   GameNotFoundError,
+  RunConflictError,
   type DialogueProgress,
   type DialogueProgressInput,
   type DialogueProgressRepository,
@@ -27,10 +30,81 @@ const key = (playerId: string, gameId: string): string => `${playerId}\u0000${ga
 export class InMemoryGameRepository implements GameRepository {
   private games = new Map<string, Game>();
 
+  /** Order in which runs ended: dates can tie within a millisecond. */
+  private readonly endedOrder: string[] = [];
+
   async startGame(playerId: string): Promise<{ gameId: string }> {
+    if (this.runsOf(playerId).some((g) => g.status === 'active')) throw new ActiveRunExistsError(playerId);
     const gameId = randomUUID();
-    this.games.set(key(playerId, gameId), { gameId, playerId, createdAt: new Date() });
+    this.games.set(key(playerId, gameId), {
+      gameId, playerId, createdAt: new Date(), status: 'active', protagonist: 'default', ending: null, endedAt: null, canon: false,
+    });
     return { gameId };
+  }
+
+  async getActiveRun(playerId: string): Promise<Game | undefined> {
+    return (await this.listRuns(playerId)).find((g) => g.status === 'active');
+  }
+
+  async listRuns(playerId: string): Promise<Game[]> {
+    return this.runsOf(playerId).map((g) => ({ ...g })).reverse();
+  }
+
+  async assertPlayable(playerId: string, gameId: string): Promise<void> {
+    const run = this.require(playerId, gameId);
+    if (run.status !== 'active') throw new RunConflictError('run_ended', gameId);
+    if (run.ending) throw new RunConflictError('run_ending_reached', gameId);
+  }
+
+  async recordEnding(playerId: string, gameId: string, ending: RunEnding): Promise<void> {
+    const run = this.require(playerId, gameId);
+    if (run.status === 'active') run.ending ??= { ...ending };
+  }
+
+  async completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game> {
+    const run = this.require(playerId, gameId);
+    if (run.status === 'completed' && run.canon === canon) return { ...run };
+    if (run.status !== 'active') throw new RunConflictError('run_ended', gameId);
+    if (!run.ending) throw new RunConflictError('ending_not_reached', gameId);
+    if (canon) {
+      if (run.ending.kind !== 'romance') throw new RunConflictError('canon_requires_romance', gameId);
+      const locked = this.runsOf(playerId).filter((g) => g.canon);
+      if (locked.some((g) => g.ending?.heroine === run.ending?.heroine)) throw new RunConflictError('heroine_has_canon', gameId);
+      if (locked.some((g) => g.protagonist === run.protagonist)) throw new RunConflictError('protagonist_has_canon', gameId);
+    }
+    return this.end(run, 'completed', canon);
+  }
+
+  async abandonRun(playerId: string, gameId: string): Promise<Game> {
+    const run = this.require(playerId, gameId);
+    if (run.status === 'completed') throw new RunConflictError('run_ended', gameId);
+    return run.status === 'abandoned' ? { ...run } : this.end(run, 'abandoned', false);
+  }
+
+  /** Canon runs that ended before `gameId` did; for an active run, all of them. */
+  canonHeroinesBefore(playerId: string, gameId: string): string[] {
+    const own = this.endedOrder.indexOf(gameId);
+    return (own < 0 ? this.endedOrder : this.endedOrder.slice(0, own)).flatMap((id) => {
+      const g = this.games.get(key(playerId, id));
+      return g?.canon && g.ending ? [g.ending.heroine] : [];
+    });
+  }
+
+  /** Synchronous, so a check and the write after it cannot interleave with another call. */
+  private runsOf(playerId: string): Game[] {
+    return [...this.games.values()].filter((g) => g.playerId === playerId);
+  }
+
+  private require(playerId: string, gameId: string): Game {
+    const run = this.games.get(key(playerId, gameId));
+    if (!run) throw new GameNotFoundError(playerId, gameId);
+    return run;
+  }
+
+  private end(run: Game, status: 'completed' | 'abandoned', canon: boolean): Game {
+    Object.assign(run, { status, canon, endedAt: new Date() });
+    this.endedOrder.push(run.gameId);
+    return { ...run };
   }
 
   async getGame(playerId: string, gameId: string): Promise<Game | undefined> {
@@ -42,10 +116,10 @@ export class InMemoryGameRepository implements GameRepository {
 export class InMemoryGameFlagRepository implements GameFlagRepository {
   private flags = new Map<string, Set<string>>();
 
-  constructor(private readonly games: GameRepository) {}
+  constructor(private readonly games: InMemoryGameRepository) {}
 
   async setFlag(playerId: string, gameId: string, flagSlug: string): Promise<SetFlagResult> {
-    validateFlagSlug(flagSlug);
+    validateWritableFlagSlug(flagSlug);
     if ((await this.games.getGame(playerId, gameId)) === undefined) throw new GameNotFoundError(playerId, gameId);
     const k = key(playerId, gameId);
     const set = this.flags.get(k) ?? new Set<string>();
@@ -56,7 +130,11 @@ export class InMemoryGameFlagRepository implements GameFlagRepository {
   }
 
   async getTrueFlags(playerId: string, gameId: string): Promise<Set<string>> {
-    return new Set(this.flags.get(key(playerId, gameId)));
+    if ((await this.games.getGame(playerId, gameId)) === undefined) return new Set();
+    return new Set([
+      ...(this.flags.get(key(playerId, gameId)) ?? []),
+      ...this.games.canonHeroinesBefore(playerId, gameId).map(canonCommittedFlag),
+    ]);
   }
 }
 
@@ -66,9 +144,7 @@ export class InMemoryResolutionRepository implements ResolutionRepository {
   constructor(private readonly games: GameRepository) {}
 
   async upsert(input: GameResolutionInput): Promise<void> {
-    if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
-      throw new GameNotFoundError(input.playerId, input.gameId);
-    }
+    await this.games.assertPlayable(input.playerId, input.gameId);
     this.rows.set(key(input.playerId, input.gameId), {
       ...input,
       pinnedCast: { ...(input.pinnedCast ?? {}) },
@@ -77,9 +153,7 @@ export class InMemoryResolutionRepository implements ResolutionRepository {
   }
 
   async pinIfUnpinned(input: GameResolutionInput): Promise<GameResolution> {
-    if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
-      throw new GameNotFoundError(input.playerId, input.gameId);
-    }
+    await this.games.assertPlayable(input.playerId, input.gameId);
     const existing = this.rows.get(key(input.playerId, input.gameId));
     if (existing && existing.sceneSlug === input.sceneSlug && existing.revisionId === input.revisionId) {
       return { ...existing, pinnedCast: { ...existing.pinnedCast } };

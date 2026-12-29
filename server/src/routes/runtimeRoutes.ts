@@ -3,7 +3,8 @@
 import express, { type Response } from 'express';
 import {
   RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createEndingsHandler,
-  createGameHandler, createHangoutOutcomeHandler, createLocationScenesHandler, createSceneHandler, createSessionHandler,
+  createAbandonGameHandler, createActiveGameHandler, createCompleteGameHandler, createGameHandler, createHangoutOutcomeHandler,
+  createListGamesHandler, createLocationScenesHandler, createSceneHandler, createSessionHandler,
   type ApplyDialogueChoiceResult, type HandlerRequest, type HandlerResponse,
 } from '@las-flores/api-runtime';
 import {
@@ -26,6 +27,10 @@ export function createRuntimeRouter(): express.Router {
   const handlers = {
     session: createSessionHandler({ revisions }),
     game: createGameHandler({ games }),
+    listGames: createListGamesHandler({ games }),
+    activeGame: createActiveGameHandler({ games }),
+    completeGame: createCompleteGameHandler({ games }),
+    abandonGame: createAbandonGameHandler({ games }),
     scene: createSceneHandler({ games, flags, threads: new PgStoryThreadRepository(), lookup, resolutions }),
     locationScenes: createLocationScenesHandler({ games, lookup }),
     dialogue: createDialogueHandler({ games, flags, progress, lookup, relationships: new PgRelationshipRepository(), speakers: resolveSpeakersBySlug }),
@@ -33,11 +38,12 @@ export function createRuntimeRouter(): express.Router {
     dialogueChoice: (userId: string) => createDialogueChoiceHandler({
       games,
       lookup,
-      ports: { flags, progress },
+      ports: { runs: games, flags, progress },
       runInTransaction: (fn) =>
         withOLTPTransaction((client) => {
           const q = client.query.bind(client) as never;
           return fn({
+            runs: new PgGameRepository(q),
             flags: new PgGameFlagRepository(q),
             progress: new PgDialogueProgressRepository(q),
             world: pgWorldPorts(q),
@@ -50,8 +56,9 @@ export function createRuntimeRouter(): express.Router {
       games,
       runInTransaction: (fn) =>
         withOLTPTransaction((client) => {
-          const world = pgWorldPorts(client.query.bind(client) as never);
-          return fn({ clock: world.clock, relationships: world.relationships });
+          const q = client.query.bind(client) as never;
+          const world = pgWorldPorts(q);
+          return fn({ runs: new PgGameRepository(q), clock: world.clock, relationships: world.relationships });
         }),
     }),
   };
@@ -75,6 +82,10 @@ export function createRuntimeRouter(): express.Router {
   router.use(authMiddleware);
   router.post('/sessions', mount(handlers.session));
   router.post('/games', mount(handlers.game));
+  router.get('/games', mount(handlers.listGames));
+  router.get('/games/active', mount(handlers.activeGame));
+  router.post('/games/:gameId/complete', mount(handlers.completeGame));
+  router.post('/games/:gameId/abandon', mount(handlers.abandonGame));
   router.get('/games/:gameId/scenes/:slug', mount(handlers.scene));
   router.get('/games/:gameId/locations/:locationId/scenes', mount(handlers.locationScenes));
   router.get('/games/:gameId/dialogues/:slug', mount(handlers.dialogue));

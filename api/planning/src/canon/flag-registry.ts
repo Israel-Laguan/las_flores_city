@@ -7,7 +7,7 @@ import type {
   FlagDefinition,
   FlagSemantics,
 } from '@las-flores/api-contracts';
-import { validateFlagSlug } from '@las-flores/api-contracts';
+import { validateWritableFlagSlug } from '@las-flores/api-contracts';
 
 /**
  * Input for creating a new flag definition.
@@ -120,7 +120,7 @@ export class InMemoryFlagRegistry implements FlagRegistry {
     // The registry contract says create validates the slug format; without this
     // the in-memory implementation accepted slugs production must reject, so
     // tests could pass on a definition the DB trigger would refuse.
-    validateFlagSlug(input.slug);
+    validateWritableFlagSlug(input.slug);
 
     const now = new Date().toISOString();
     const flag: FlagDefinitionWithMetadata = {

@@ -7,7 +7,7 @@ import {
   validateDialogueDef,
   validateMobPool,
   validateFactDef,
-  validateFlagSlug,
+  validateWritableFlagSlug,
   validatePersonalityPool,
   validatePlanDeltaShape,
   validateScene,
@@ -51,7 +51,7 @@ function validateFlagPayload(payload: Record<string, unknown>, basePath: string,
     });
   } else {
     try {
-      validateFlagSlug(payload.slug);
+      validateWritableFlagSlug(payload.slug);
     } catch (err) {
       issues.push({
         code: TIER1_ISSUE_CODES.PLAN_ENTITY_SHAPE_ERROR,

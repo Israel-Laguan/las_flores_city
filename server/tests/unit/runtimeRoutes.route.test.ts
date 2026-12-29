@@ -20,6 +20,7 @@ const dlgPayload = stringifyDialogueArtifact({
   flags: ['f_ok'],
 });
 const dlgArtifactId = createHash('sha256').update(dlgPayload).digest('hex');
+const run = { gameId: existingGameId, playerId: 'player-1', status: 'active' };
 const txSpy = jest.fn();
 const progressUpsertSpy = jest.fn();
 const relPutSpy = jest.fn();
@@ -39,6 +40,12 @@ jest.mock('@las-flores/db', () => ({
   PgGameRepository: class {
     startGame = async () => ({ gameId: 'g1' });
     getGame = async (_p: string, g: string) => (g === existingGameId ? { gameId: g, playerId: 'player-1', createdAt: new Date() } : undefined);
+    assertPlayable = async () => undefined;
+    recordEnding = async () => undefined;
+    listRuns = async () => [run];
+    getActiveRun = async () => run;
+    completeRun = async (_p: string, _g: string, canon: boolean) => ({ ...run, status: 'completed', canon });
+    abandonRun = async () => ({ ...run, status: 'abandoned' });
   },
   PgGameFlagRepository: class {
     getTrueFlags = async () => new Set<string>();
@@ -171,5 +178,15 @@ describe('runtime routes', () => {
     expect(hangoutRes.status).toBe(200);
     expect(hangoutRes.body.data.relationship).toEqual({ familiarity: 52, dailyVibe: 'warm' });
     expect(relPutSpy).toHaveBeenCalledWith(expect.objectContaining({ familiarity: 52, dailyVibe: 'warm' }));
+  });
+  test('run lifecycle routes are mounted; the owner id is not sent and canon must be explicit', async () => {
+    const auth = (r: request.Test) => r.set('authorization', 'x');
+    const { playerId: _p, ...view } = run;
+    expect((await auth(request(app).get('/runtime/games'))).body.data).toEqual({ runs: [view] });
+    expect((await auth(request(app).get('/runtime/games/active'))).body.data).toEqual({ run: view });
+    const complete = (body: object) => auth(request(app).post(`/runtime/games/${existingGameId}/complete`)).send(body);
+    expect((await complete({ ending: 'camila_santander_lover' })).status).toBe(400);
+    expect((await complete({ canon: true })).body.data.run).toEqual({ ...view, status: 'completed', canon: true });
+    expect((await auth(request(app).post(`/runtime/games/${existingGameId}/abandon`))).body.data.run.status).toBe('abandoned');
   });
 });

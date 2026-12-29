@@ -108,6 +108,7 @@ export class PgEntityEdgesRepository {
          SELECT DISTINCT to_slug AS flag_slug
          FROM planning.entity_edges
          WHERE to_type = 'flag' AND edge_kind = 'requires_flag'
+           AND to_slug !~ '^canon_.+_committed$' -- derived from canon runs, never written
        ),
        writers AS (
          SELECT DISTINCT to_slug AS flag_slug

@@ -4,12 +4,14 @@
 // shared contract suite can also run them over a connection logged in as the `runtime` role.
 //
 // Flags are write-once: setFlag is a single INSERT ... ON CONFLICT DO NOTHING. There is no UPDATE
-// or DELETE here, and the `runtime` role is not granted either, so the guarantee is a grant.
+// or DELETE of flags here, and the `runtime` role is not granted either, so the guarantee is a grant.
 
 import { queryOLTP } from '@las-flores/infra';
-import { isUuid, validateFlagSlug } from '@las-flores/api-contracts';
+import { canonCommittedFlag, isReservedFlagSlug, isUuid, validateWritableFlagSlug, type EndingKind } from '@las-flores/api-contracts';
 import {
+  ActiveRunExistsError,
   GameNotFoundError,
+  RunConflictError,
   type DialogueProgress,
   type DialogueProgressInput,
   type DialogueProgressRepository,
@@ -20,11 +22,44 @@ import {
   type GameResolutionInput,
   type GameVars,
   type ResolutionRepository,
+  type RunConflictCode,
+  type RunEnding,
+  type RunStatus,
   type SetFlagResult,
 } from '@las-flores/api-runtime';
 import type { QueryFn } from '../queryFn.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
+const UNIQUE_VIOLATION = '23505';
+const RUN_COLUMNS = 'game_id, player_id, created_at, status, protagonist, heroine, ending_id, ending_kind, ended_at, canon';
+
+interface RunRow {
+  game_id: string; player_id: string; created_at: Date; status: RunStatus; protagonist: string; heroine: string | null;
+  ending_id: string | null; ending_kind: EndingKind | null; ended_at: Date | null; canon: boolean;
+}
+
+const toRun = (r: RunRow): Game => ({
+  gameId: r.game_id,
+  playerId: r.player_id,
+  createdAt: r.created_at,
+  status: r.status,
+  protagonist: r.protagonist,
+  ending: r.heroine && r.ending_id && r.ending_kind ? { heroine: r.heroine, endingId: r.ending_id, kind: r.ending_kind } : null,
+  endedAt: r.ended_at,
+  canon: r.canon,
+});
+
+/** Name of the unique index a write violated (migrations 115 / db 014), if that is what failed. */
+const violatedIndex = (err: unknown): string | undefined => {
+  const e = err as { code?: string; constraint?: string } | null;
+  return e?.code === UNIQUE_VIOLATION ? e.constraint : undefined;
+};
+const CANON_CONFLICTS: Readonly<Record<string, RunConflictCode>> = {
+  games_canon_heroine_idx: 'heroine_has_canon',
+  games_canon_protagonist_idx: 'protagonist_has_canon',
+};
+/** Why a run takes no gameplay writes. */
+const blockedCode = (status: RunStatus): RunConflictCode => (status === 'active' ? 'run_ending_reached' : 'run_ended');
 
 const isFkViolation = (err: unknown): boolean => (err as { code?: string } | null)?.code === FOREIGN_KEY_VIOLATION;
 
@@ -37,18 +72,86 @@ export class PgGameRepository implements GameRepository {
   constructor(private readonly query: QueryFn = queryOLTP) {}
 
   async startGame(playerId: string): Promise<{ gameId: string }> {
-    const { rows } = await this.query('INSERT INTO runtime.games (player_id) VALUES ($1) RETURNING game_id', [playerId]);
-    return { gameId: rows[0].game_id as string };
+    try {
+      const { rows } = await this.query('INSERT INTO runtime.games (player_id) VALUES ($1) RETURNING game_id', [playerId]);
+      return { gameId: rows[0].game_id as string };
+    } catch (err) {
+      if (violatedIndex(err) === 'games_one_active_run_idx') throw new ActiveRunExistsError(playerId);
+      throw err;
+    }
   }
 
   async getGame(playerId: string, gameId: string): Promise<Game | undefined> {
     if (!hasValidKey(playerId, gameId)) return undefined;
+    const { rows } = await this.query(`SELECT ${RUN_COLUMNS} FROM runtime.games WHERE player_id = $1 AND game_id = $2`, [playerId, gameId]);
+    return rows[0] ? toRun(rows[0]) : undefined;
+  }
+
+  async getActiveRun(playerId: string): Promise<Game | undefined> {
+    if (!isUuid(playerId)) return undefined;
+    const { rows } = await this.query(`SELECT ${RUN_COLUMNS} FROM runtime.games WHERE player_id = $1 AND status = 'active'`, [playerId]);
+    return rows[0] ? toRun(rows[0]) : undefined;
+  }
+
+  async listRuns(playerId: string): Promise<Game[]> {
+    if (!isUuid(playerId)) return [];
+    const { rows } = await this.query(`SELECT ${RUN_COLUMNS} FROM runtime.games WHERE player_id = $1 ORDER BY created_at DESC, game_id`, [playerId]);
+    return rows.map(toRun);
+  }
+
+  /** The row lock lasts until the caller's transaction ends, so this needs a transaction-bound query function. */
+  async assertPlayable(playerId: string, gameId: string): Promise<void> {
+    if (!hasValidKey(playerId, gameId)) throw new GameNotFoundError(playerId, gameId);
     const { rows } = await this.query(
-      'SELECT game_id, player_id, created_at FROM runtime.games WHERE player_id = $1 AND game_id = $2',
+      'SELECT status, ending_id FROM runtime.games WHERE player_id = $1 AND game_id = $2 FOR UPDATE', [playerId, gameId]);
+    if (!rows[0]) throw new GameNotFoundError(playerId, gameId);
+    if (rows[0].status !== 'active' || rows[0].ending_id !== null) throw new RunConflictError(blockedCode(rows[0].status), gameId);
+  }
+
+  async recordEnding(playerId: string, gameId: string, ending: RunEnding): Promise<void> {
+    if (!hasValidKey(playerId, gameId)) throw new GameNotFoundError(playerId, gameId);
+    await this.query(
+      `UPDATE runtime.games SET heroine = $3, ending_id = $4, ending_kind = $5
+        WHERE player_id = $1 AND game_id = $2 AND status = 'active' AND ending_id IS NULL`,
+      [playerId, gameId, ending.heroine, ending.endingId, ending.kind],
+    );
+  }
+
+  /** One UPDATE decides the ending and canon together; when it matches nothing, the run's state says why. */
+  async completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game> {
+    if (!hasValidKey(playerId, gameId)) throw new GameNotFoundError(playerId, gameId);
+    try {
+      const { rows } = await this.query(
+        `UPDATE runtime.games SET status = 'completed', canon = $3, ended_at = clock_timestamp()
+          WHERE player_id = $1 AND game_id = $2 AND status = 'active' AND ending_id IS NOT NULL
+            AND (NOT $3::boolean OR ending_kind = 'romance')
+          RETURNING ${RUN_COLUMNS}`,
+        [playerId, gameId, canon],
+      );
+      if (rows[0]) return toRun(rows[0]);
+    } catch (err) {
+      const code = CANON_CONFLICTS[violatedIndex(err) ?? ''];
+      if (code) throw new RunConflictError(code, gameId);
+      throw err;
+    }
+    const run = await this.getGame(playerId, gameId);
+    if (!run) throw new GameNotFoundError(playerId, gameId);
+    if (run.status === 'completed' && run.canon === canon) return run; // a retry whose first answer was lost
+    if (run.status !== 'active') throw new RunConflictError('run_ended', gameId);
+    throw new RunConflictError(run.ending ? 'canon_requires_romance' : 'ending_not_reached', gameId);
+  }
+
+  async abandonRun(playerId: string, gameId: string): Promise<Game> {
+    if (!hasValidKey(playerId, gameId)) throw new GameNotFoundError(playerId, gameId);
+    const { rows } = await this.query(
+      `UPDATE runtime.games SET status = 'abandoned', ended_at = clock_timestamp()
+        WHERE player_id = $1 AND game_id = $2 AND status = 'active' RETURNING ${RUN_COLUMNS}`,
       [playerId, gameId],
     );
-    const row = rows[0];
-    return row === undefined ? undefined : { gameId: row.game_id, playerId: row.player_id, createdAt: row.created_at };
+    const run = rows[0] ? toRun(rows[0]) : await this.getGame(playerId, gameId);
+    if (!run) throw new GameNotFoundError(playerId, gameId);
+    if (run.status !== 'abandoned') throw new RunConflictError('run_ended', gameId);
+    return run;
   }
 }
 
@@ -56,7 +159,7 @@ export class PgGameFlagRepository implements GameFlagRepository {
   constructor(private readonly query: QueryFn = queryOLTP) {}
 
   async setFlag(playerId: string, gameId: string, flagSlug: string): Promise<SetFlagResult> {
-    validateFlagSlug(flagSlug);
+    validateWritableFlagSlug(flagSlug);
     if (!hasValidKey(playerId, gameId)) throw new GameNotFoundError(playerId, gameId);
     try {
       const { rows } = await this.query(
@@ -73,13 +176,24 @@ export class PgGameFlagRepository implements GameFlagRepository {
 
   async getTrueFlags(playerId: string, gameId: string): Promise<Set<string>> {
     if (!hasValidKey(playerId, gameId)) return new Set<string>();
-    const { rows } = await this.query('SELECT flag_slug FROM runtime.game_flags WHERE player_id = $1 AND game_id = $2', [
-      playerId,
-      gameId,
-    ]);
-    return new Set(rows.map((r) => r.flag_slug as string));
+    // Canon runs that ended before this one did; for the active run (no ended_at) that is all of them.
+    const { rows } = await this.query(
+      `SELECT flag_slug, NULL AS heroine FROM runtime.game_flags WHERE player_id = $1 AND game_id = $2
+       UNION ALL
+       SELECT NULL, past.heroine FROM runtime.games run
+         JOIN runtime.games past ON past.player_id = run.player_id AND past.canon AND past.game_id <> run.game_id
+        WHERE run.player_id = $1 AND run.game_id = $2 AND (run.ended_at IS NULL OR past.ended_at < run.ended_at)`,
+      [playerId, gameId],
+    );
+    const stored = rows.flatMap((r) => (r.flag_slug && !isReservedFlagSlug(r.flag_slug) ? [r.flag_slug as string] : []));
+    return new Set([...stored, ...rows.flatMap((r) => (r.heroine ? [canonCommittedFlag(r.heroine)] : []))]);
   }
 }
+
+/** Pinning runs as a single statement without a transaction, so it locks and checks the run itself. */
+const FROM_PLAYABLE_RUN = `SELECT run.player_id, run.game_id, $3, $4, $5::uuid, $6::jsonb
+           FROM (SELECT player_id, game_id FROM runtime.games
+                  WHERE player_id = $1 AND game_id = $2 AND status = 'active' AND ending_id IS NULL FOR UPDATE) run`;
 
 export class PgResolutionRepository implements ResolutionRepository {
   constructor(private readonly query: QueryFn = queryOLTP) {}
@@ -87,14 +201,16 @@ export class PgResolutionRepository implements ResolutionRepository {
   async upsert(input: GameResolutionInput): Promise<void> {
     if (!hasValidKey(input.playerId, input.gameId)) throw new GameNotFoundError(input.playerId, input.gameId);
     try {
-      await this.query(
+      const { rows } = await this.query(
         `INSERT INTO runtime.game_resolution (player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast)
-         VALUES ($1, $2, $3, $4, $5, $6)
+         ${FROM_PLAYABLE_RUN}
          ON CONFLICT (player_id, game_id) DO UPDATE
            SET scene_slug = EXCLUDED.scene_slug, artifact_id = EXCLUDED.artifact_id,
-               revision_id = EXCLUDED.revision_id, pinned_cast = EXCLUDED.pinned_cast, resolved_at = NOW()`,
+               revision_id = EXCLUDED.revision_id, pinned_cast = EXCLUDED.pinned_cast, resolved_at = NOW()
+         RETURNING game_id`,
         [input.playerId, input.gameId, input.sceneSlug, input.artifactId, input.revisionId, JSON.stringify(input.pinnedCast ?? {})],
       );
+      if (!rows[0]) await this.explainRefusal(input);
     } catch (err) {
       if (isFkViolation(err)) throw new GameNotFoundError(input.playerId, input.gameId);
       throw err;
@@ -106,7 +222,7 @@ export class PgResolutionRepository implements ResolutionRepository {
     try {
       const { rows } = await this.query(
         `INSERT INTO runtime.game_resolution (player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast)
-         VALUES ($1, $2, $3, $4, $5, $6)
+         ${FROM_PLAYABLE_RUN}
          ON CONFLICT (player_id, game_id) DO UPDATE
            SET scene_slug = EXCLUDED.scene_slug,
                artifact_id = CASE
@@ -131,7 +247,7 @@ export class PgResolutionRepository implements ResolutionRepository {
          RETURNING player_id, game_id, scene_slug, artifact_id, revision_id, pinned_cast, resolved_at`,
         [input.playerId, input.gameId, input.sceneSlug, input.artifactId, input.revisionId, JSON.stringify(input.pinnedCast ?? {})],
       );
-      const row = rows[0];
+      const row = rows[0] ?? (await this.explainRefusal(input));
       return {
         playerId: row.player_id,
         gameId: row.game_id,
@@ -145,6 +261,13 @@ export class PgResolutionRepository implements ResolutionRepository {
       if (isFkViolation(err)) throw new GameNotFoundError(input.playerId, input.gameId);
       throw err;
     }
+  }
+
+  /** The guarded insert wrote nothing: the game is unknown or its run is over. */
+  private async explainRefusal({ playerId, gameId }: GameResolutionInput): Promise<never> {
+    const { rows } = await this.query('SELECT status FROM runtime.games WHERE player_id = $1 AND game_id = $2', [playerId, gameId]);
+    if (!rows[0]) throw new GameNotFoundError(playerId, gameId);
+    throw new RunConflictError(blockedCode(rows[0].status), gameId);
   }
 
   async get(playerId: string, gameId: string): Promise<GameResolution | undefined> {

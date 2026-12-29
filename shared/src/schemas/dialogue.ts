@@ -108,7 +108,10 @@ export type RelationshipGate = z.infer<typeof RelationshipGateSchema>;
 export const EffectsSchema = z.object({
   // Established pattern: nested flag bag (see recordChoiceAndEffects).
   // Boolean on/off flags — overwrite-merged via mergeFlags().
-  flag_set: z.record(z.string(), z.boolean()).optional(),
+  // `canon_` is reserved for flags derived from canon runs (api/contracts canon-flag.ts).
+  flag_set: z
+    .record(z.string().refine((slug) => !slug.startsWith('canon_'), { message: "the 'canon_' flag prefix is reserved" }), z.boolean())
+    .optional(),
   // Categorical story variables (e.g. awakening_path: "understood",
   // sofia_status: "romanced") — overwrite-merged via mergeState().
   state_set: z.record(z.string(), z.string()).optional(),

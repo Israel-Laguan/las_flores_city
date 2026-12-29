@@ -127,7 +127,7 @@ export async function runServingBenchmark(
 
   const sceneHandler = createSceneHandler({ games, flags, threads: world.threads, lookup, resolutions, telemetry });
   const dlgHandler = createDialogueHandler({ games, flags, progress, lookup, telemetry });
-  const choiceHandler = createDialogueChoiceHandler({ games, lookup, ports: { flags, progress, world }, telemetry });
+  const choiceHandler = createDialogueChoiceHandler({ games, lookup, ports: { runs: games, flags, progress, world }, telemetry });
 
   const { gameId } = await games.startGame('bench_player');
   const headers = { 'x-revision-id': revId };

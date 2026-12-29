@@ -1,7 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  ActiveRunExistsError,
   GameNotFoundError,
+  type RunEnding,
   type GameFlagRepository,
   type GameRepository,
   type ResolutionRepository,
@@ -36,6 +38,11 @@ export function gameStateContract(
       players.push(id);
       return id;
     };
+    /** Ends the player's current run and starts the next one. */
+    const nextRun = async (playerId: string, gameId: string): Promise<{ gameId: string }> => {
+      await ctx.games.abandonRun(playerId, gameId);
+      return ctx.games.startGame(playerId);
+    };
     const ART_1 = 'a'.repeat(64);
     const ART_2 = 'b'.repeat(64);
 
@@ -52,7 +59,7 @@ export function gameStateContract(
     test('startGame generates a distinct server-side id per call and getGame reads it back', async () => {
       const p = newPlayer();
       const a = await ctx.games.startGame(p);
-      const b = await ctx.games.startGame(p);
+      const b = await nextRun(p, a.gameId);
       expect(a.gameId).not.toBe(b.gameId);
       const game = await ctx.games.getGame(p, a.gameId);
       expect(game?.gameId).toBe(a.gameId);
@@ -82,7 +89,7 @@ export function gameStateContract(
     test('flags are isolated per game: the same slug set in game A is not set in game B', async () => {
       const p = newPlayer();
       const a = await ctx.games.startGame(p);
-      const b = await ctx.games.startGame(p);
+      const b = await nextRun(p, a.gameId);
       await ctx.flags.setFlag(p, a.gameId, 'met_vera');
       expect((await ctx.flags.getTrueFlags(p, b.gameId)).size).toBe(0);
       expect(await ctx.flags.setFlag(p, b.gameId, 'met_vera')).toBe('set');
@@ -118,7 +125,7 @@ export function gameStateContract(
       const p = newPlayer();
       const old = await ctx.games.startGame(p);
       await ctx.flags.setFlag(p, old.gameId, 'met_vera');
-      const fresh = await ctx.games.startGame(p);
+      const fresh = await nextRun(p, old.gameId);
       expect((await ctx.flags.getTrueFlags(p, fresh.gameId)).size).toBe(0);
       expect([...(await ctx.flags.getTrueFlags(p, old.gameId))]).toEqual(['met_vera']);
     });
@@ -170,8 +177,8 @@ export function gameStateContract(
     test('resolution is per game: two games of one player hold independent rows', async () => {
       const p = newPlayer();
       const a = await ctx.games.startGame(p);
-      const b = await ctx.games.startGame(p);
       await ctx.resolutions.upsert({ playerId: p, gameId: a.gameId, sceneSlug: 'lobby', artifactId: ART_1, revisionId: randomUUID() });
+      const b = await nextRun(p, a.gameId);
       expect(await ctx.resolutions.get(p, b.gameId)).toBeUndefined();
     });
 
@@ -209,6 +216,126 @@ export function gameStateContract(
       const missing = randomUUID();
       await ctx.resolutions.upsert({ playerId: p, gameId, sceneSlug: 'lobby', artifactId: ART_1, revisionId: missing });
       expect((await ctx.resolutions.get(p, gameId))?.revisionId).toBe(missing);
+    });
+
+    const LOVER: RunEnding = { heroine: 'camila_santander', endingId: 'camila_santander_lover', kind: 'romance' };
+    const CANON_FLAG = 'canon_camila_santander_committed';
+    /** A new run that has reached `ending`. */
+    const endedRun = async (playerId: string, ending = LOVER): Promise<string> => {
+      const { gameId } = await ctx.games.startGame(playerId);
+      await ctx.games.recordEnding(playerId, gameId, ending);
+      return gameId;
+    };
+
+    test('a second active run is refused, also when two starts race', async () => {
+      const p = newPlayer();
+      const results = await Promise.allSettled([ctx.games.startGame(p), ctx.games.startGame(p), ctx.games.startGame(p)]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      for (const r of results) if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(ActiveRunExistsError);
+      expect(await ctx.games.listRuns(p)).toHaveLength(1);
+    });
+
+    test('active run and run list are per player; a new run has defaults', async () => {
+      const p = newPlayer();
+      const other = newPlayer();
+      expect(await ctx.games.getActiveRun(p)).toBeUndefined();
+      const a = await ctx.games.startGame(p);
+      const b = await nextRun(p, a.gameId);
+      expect(await ctx.games.getActiveRun(p)).toMatchObject({ gameId: b.gameId, status: 'active', protagonist: 'default', ending: null, endedAt: null, canon: false });
+      expect((await ctx.games.listRuns(p)).map((r) => [r.gameId, r.status])).toEqual([[b.gameId, 'active'], [a.gameId, 'abandoned']]);
+      expect(await ctx.games.getActiveRun(other)).toBeUndefined();
+      expect(await ctx.games.listRuns(other)).toEqual([]);
+    });
+
+    test('completing needs an ending; it is atomic with canon and safe to retry', async () => {
+      const p = newPlayer();
+      const { gameId } = await ctx.games.startGame(p);
+      await expect(ctx.games.completeRun(p, gameId, false)).rejects.toMatchObject({ code: 'ending_not_reached' });
+      await ctx.games.recordEnding(p, gameId, LOVER);
+      const done = await ctx.games.completeRun(p, gameId, true);
+      expect(done).toMatchObject({ status: 'completed', canon: true, ending: LOVER });
+      expect(await ctx.games.completeRun(p, gameId, true)).toEqual(done);
+      await expect(ctx.games.completeRun(p, gameId, false)).rejects.toMatchObject({ code: 'run_ended' });
+      await expect(ctx.games.abandonRun(p, gameId)).rejects.toMatchObject({ code: 'run_ended' });
+      expect(await ctx.games.getGame(p, gameId)).toEqual(done);
+    });
+
+    test('simultaneous opposite canon choices: exactly one wins', async () => {
+      const p = newPlayer();
+      const gameId = await endedRun(p);
+      const results = await Promise.allSettled([ctx.games.completeRun(p, gameId, true), ctx.games.completeRun(p, gameId, false)]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    });
+
+    test('duplicate canon is refused and leaves the run open to "keep open"', async () => {
+      const p = newPlayer();
+      await ctx.games.completeRun(p, await endedRun(p), true);
+      const again = await endedRun(p);
+      await expect(ctx.games.completeRun(p, again, true)).rejects.toMatchObject({ code: expect.stringMatching(/^(heroine|protagonist)_has_canon$/) });
+      expect((await ctx.games.getGame(p, again))?.status).toBe('active');
+      expect(await ctx.games.completeRun(p, again, false)).toMatchObject({ status: 'completed', canon: false });
+      // Another heroine, same protagonist.
+      const other = await endedRun(p, { ...LOVER, heroine: 'someone_else', endingId: 'someone_else_lover' });
+      await expect(ctx.games.completeRun(p, other, true)).rejects.toMatchObject({ code: 'protagonist_has_canon' });
+      // Canon is per player.
+      const p2 = newPlayer();
+      expect((await ctx.games.completeRun(p2, await endedRun(p2), true)).canon).toBe(true);
+    });
+
+    test('only a romance can be locked; the first ending recorded stands', async () => {
+      const p = newPlayer();
+      const gameId = await endedRun(p, { ...LOVER, endingId: 'camila_santander_friend', kind: 'friend' });
+      await ctx.games.recordEnding(p, gameId, LOVER);
+      await expect(ctx.games.completeRun(p, gameId, true)).rejects.toMatchObject({ code: 'canon_requires_romance' });
+      expect((await ctx.games.completeRun(p, gameId, false)).ending?.kind).toBe('friend');
+    });
+
+    test('assertPlayable and scene pins refuse a run that reached its ending or was abandoned', async () => {
+      const p = newPlayer();
+      const pin = (gameId: string) => ({ playerId: p, gameId, sceneSlug: 'lobby', artifactId: ART_1, revisionId: randomUUID() });
+      const { gameId } = await ctx.games.startGame(p);
+      await ctx.games.assertPlayable(p, gameId);
+      await ctx.games.recordEnding(p, gameId, LOVER);
+      await expect(ctx.games.assertPlayable(p, gameId)).rejects.toMatchObject({ code: 'run_ending_reached' });
+      await expect(ctx.resolutions.upsert(pin(gameId))).rejects.toMatchObject({ code: 'run_ending_reached' });
+      await ctx.games.abandonRun(p, gameId);
+      expect((await ctx.games.abandonRun(p, gameId)).status).toBe('abandoned');
+      await expect(ctx.games.assertPlayable(p, gameId)).rejects.toMatchObject({ code: 'run_ended' });
+      await expect(ctx.resolutions.pinIfUnpinned?.(pin(gameId))).rejects.toMatchObject({ code: 'run_ended' });
+      expect(await ctx.resolutions.get(p, gameId)).toBeUndefined();
+    });
+
+    test('another player cannot settle or play a run', async () => {
+      const p = newPlayer();
+      const other = newPlayer();
+      const gameId = await endedRun(p);
+      for (const attempt of [
+        () => ctx.games.completeRun(other, gameId, true), () => ctx.games.abandonRun(other, gameId), () => ctx.games.assertPlayable(other, gameId),
+      ]) await expect(attempt()).rejects.toBeInstanceOf(GameNotFoundError);
+      expect(await ctx.games.getGame(p, gameId)).toMatchObject({ status: 'active', canon: false });
+    });
+
+    test('canon flags appear only in later runs of the same player', async () => {
+      const p = newPlayer();
+      const earlier = await ctx.games.startGame(p);
+      await ctx.games.abandonRun(p, earlier.gameId);
+      const canon = await endedRun(p);
+      await ctx.games.completeRun(p, canon, true);
+      const later = await ctx.games.startGame(p);
+      const flags = async (id: string) => [...(await ctx.flags.getTrueFlags(p, id))];
+      expect([await flags(earlier.gameId), await flags(canon), await flags(later.gameId)]).toEqual([[], [], [CANON_FLAG]]);
+      await ctx.games.abandonRun(p, later.gameId);
+      expect(await flags(later.gameId)).toEqual([CANON_FLAG]);
+      const p2 = newPlayer();
+      expect((await ctx.flags.getTrueFlags(p2, (await ctx.games.startGame(p2)).gameId)).size).toBe(0);
+    });
+
+    test('a run kept open adds no canon flag, and the canon_ prefix cannot be written', async () => {
+      const p = newPlayer();
+      await ctx.games.completeRun(p, await endedRun(p), false);
+      const { gameId } = await ctx.games.startGame(p);
+      await expect(ctx.flags.setFlag(p, gameId, CANON_FLAG)).rejects.toThrow(/reserved/);
+      expect((await ctx.flags.getTrueFlags(p, gameId)).size).toBe(0);
     });
   });
 }

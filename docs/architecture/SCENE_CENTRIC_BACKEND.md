@@ -36,6 +36,16 @@ api/
 3. An atomic **revision pointer** (`PgRevisionRepository`) flips compare-and-swap to publish a revision; rollback is a re-flip.
 4. **Client-owned session pin**: clients receive a `revisionId` on session start and pass `X-Revision-Id` on runtime requests so mid-session pointer flips never break active play.
 
+### Runs (finite playthroughs)
+
+A row in `runtime.games` is one run: `active`, then `completed` or `abandoned`, with at most one active run per player.
+
+- **Ending.** The dialogue choice that sets a flag listed in `api/runtime/src/state/run-endings.ts` records the ending on the run in the same transaction. The run stays `active` but refuses gameplay writes until `POST /runtime/games/:gameId/complete { canon }` (or `/abandon`). The client never names an ending. Only Camila Santander is listed so far; the day-30 limit is not active yet, because sleep still moves the legacy per-account clock.
+- **Write guard.** Every gameplay write calls `GameRepository.assertPlayable` first, inside its transaction: it locks the run and answers 409 `run_ending_reached` / `run_ended`. New write endpoints must do the same.
+- **Canon.** Chosen once, on completion, for romance endings only; one run per heroine and one per protagonist (always `default` for now), enforced by partial unique indexes.
+- **Canon flags.** `canon_<heroine>_committed` is derived in `getTrueFlags` from canon runs that ended earlier and is never stored. Content may test it; the `canon_` prefix cannot be declared or set.
+- **Global save.** Not a store: it is the player's completed runs (`GET /runtime/games`).
+
 ## 4. Core Invariants (R1–R14)
 
 1. **R1 — Stage before migrate**: Validate YAML/contracts before any DB mutation.

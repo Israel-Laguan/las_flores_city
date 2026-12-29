@@ -1,4 +1,5 @@
 // SC-407 / SC-901: what a dialogue node or choice changes (effects) and how a node is staged (visual).
+import { isReservedFlagSlug } from '../flags/canon-flag.js';
 import { FLAG_SLUG_PATTERN } from '../flags/flag-definition.js';
 import {
   RELATIONSHIP_AXIS_RANGES,
@@ -76,6 +77,8 @@ export function validateEffects(raw: unknown, at: string, issues: ValidationIssu
       for (const [slug, val] of Object.entries(raw.flag_set)) {
         if (!isValidFlagSlug(slug)) {
           issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FLAG_INVALID, `${at}.flag_set.${slug}`, `invalid flag slug '${slug}'`));
+        } else if (isReservedFlagSlug(slug)) {
+          issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FLAG_INVALID, `${at}.flag_set.${slug}`, `flag '${slug}' is derived from canon runs and cannot be set`));
         }
         if (typeof val !== 'boolean') {
           issues.push(issue(DIALOGUE_ISSUE_CODES.DIALOGUE_FIELD_TYPE, `${at}.flag_set.${slug}`, 'flag_set value must be a boolean'));

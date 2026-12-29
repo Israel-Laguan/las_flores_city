@@ -1,54 +1,123 @@
 // SC-E9 P0a: runtime-backed drop-in for the legacy dialogue calls in api.ts. It speaks /api/runtime
-// (session pin -> game -> scene/dialogue/choose) and answers in the legacy *tree* shape DialogueUI already
+// (session pin -> active run -> scene/dialogue/choose) and answers in the legacy *tree* shape DialogueUI already
 // renders, so the UI is unchanged. Enabled by VITE_RUNTIME_DIALOGUE=true (see DialogueUI).
 // Known gaps vs legacy: no mystery side effects, and "resume" only works within the page session.
+import { eventBus } from './EventBus';
 import { requestRuntime } from './runtimeApi';
 import type { DialogueSpeakerInfo } from '../types/dialogue';
 
-const GAME_KEY = 'lf_runtime_game_id';
 const BLOCKS_PER_DAY = 48; // legacy time_blocks is *remaining*; runtime's is elapsed (see identity-bridge spike)
 
 interface RtChoice { id: string; text: string; next_node_id: string; time_block_cost?: number }
 interface RtNode { id: string; is_end?: boolean; choices?: RtChoice[]; [k: string]: unknown }
 interface RtDialogue { available?: boolean; restart?: boolean; currentNode: RtNode; availableChoices: RtChoice[]; speakers?: Record<string, DialogueSpeakerInfo & { id: string }> }
+interface RtRun { gameId: string; ending: { heroine: string } | null }
 interface Active { slug: string; nodeId: string; choices: RtChoice[]; restart?: boolean }
 
 let revisionId: string | undefined;
 let gameId: string | undefined;
 let active: Active | null = null;
 
-const storage = (): Storage | undefined => { try { return window.localStorage; } catch { return undefined; } };
-
 async function pinned<T>(path: string, init?: RequestInit): Promise<T> {
   if (!revisionId) revisionId = (await requestRuntime<{ revisionId: string }>('/sessions', { method: 'POST' })).revisionId;
   return requestRuntime<T>(path, { ...init, headers: { 'X-Revision-Id': revisionId } });
 }
 
+/** There is no run to play in. The player has already been asked what to do about it. */
+class NoPlayableRunError extends Error {}
+
+async function newGame(): Promise<string> {
+  gameId = (await requestRuntime<{ gameId: string }>('/games', { method: 'POST' })).gameId;
+  return gameId;
+}
+
+// The server knows which run is active. Only a player who never had one gets one without asking.
 async function ensureGame(): Promise<string> {
   if (gameId) return gameId;
-  gameId = storage()?.getItem(GAME_KEY) ?? undefined;
-  if (!gameId) await newGame();
-  return gameId as string;
+  const { run } = await requestRuntime<{ run: RtRun | null }>('/games/active');
+  if (run?.ending) {
+    askCanon(run.gameId);
+    throw new NoPlayableRunError('this run has ended');
+  }
+  if (run) return (gameId = run.gameId);
+  const { runs } = await requestRuntime<{ runs: unknown[] }>('/games');
+  if (runs.length === 0) return newGame();
+  askNewRun();
+  throw new NoPlayableRunError('no active run');
 }
 
-async function newGame(): Promise<void> {
-  gameId = (await requestRuntime<{ gameId: string }>('/games', { method: 'POST' })).gameId;
-  try { storage()?.setItem(GAME_KEY, gameId); } catch { /* private mode: game lives for this page only */ }
+const report = (err: unknown): void => console.error('[runtimeDialogue] run request failed', err);
+
+function askNewRun(): void {
+  eventBus.emit('ui:show_confirm', {
+    id: 'runtime-new-run',
+    title: 'Start a new run?',
+    message: 'Your last run is over. A new run starts from day 1; past runs are kept.',
+    confirmLabel: 'New run',
+    cancelLabel: 'Not now',
+    onConfirm: () => void newGame().catch(report),
+  });
 }
 
-// A stored game can be gone (new account/DB). Only the handler's exact "game not found" 404 means that: a missing
-// scene or dialogue is also a 404 and must not replace the stored game.
-const isGameMissing = (err: unknown): boolean => {
+async function complete(id: string, canon: boolean): Promise<void> {
+  try {
+    await requestRuntime(`/games/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({ canon }) });
+    gameId = undefined;
+    active = null;
+  } catch (err) {
+    const { message } = err as Error;
+    if (message === 'heroine_has_canon' || message === 'protagonist_has_canon') askKeepOpen(id, 'Another run is already canon. ');
+    else report(err);
+  }
+}
+
+// Both answers are final, and Escape counts as "cancel", so "keep open" is confirmed separately. Leaving both prompts
+// decides nothing: the server keeps the run waiting and the next conversation asks again.
+function askCanon(id: string): void {
+  eventBus.emit('ui:show_confirm', {
+    id: 'runtime-canon',
+    title: 'Run complete',
+    message: 'Lock this romance to canon? Later runs will remember it. This cannot be undone.',
+    confirmLabel: 'Lock to canon',
+    cancelLabel: 'Keep open',
+    onConfirm: () => void complete(id, true),
+    onCancel: () => askKeepOpen(id),
+  });
+}
+
+function askKeepOpen(id: string, reason = ''): void {
+  // The modal closes itself after calling back, so the next prompt has to wait for that.
+  setTimeout(() => eventBus.emit('ui:show_confirm', {
+    id: 'runtime-keep-open',
+    title: 'Keep it open?',
+    message: `${reason}Finish this run without making it canon? This cannot be undone.`,
+    confirmLabel: 'Finish run',
+    cancelLabel: 'Decide later',
+    onConfirm: () => void complete(id, false),
+  }), 0);
+}
+
+// The remembered run can be over (another tab) or gone (new account or DB): ask the server again, once. Only these exact
+// errors mean that: a missing scene or dialogue is also a 404.
+const isRunStale = (err: unknown): boolean => {
   const e = err as { status?: number; message?: string };
-  return e?.status === 404 && e.message === 'game not found';
+  return (e?.status === 404 && e.message === 'game not found')
+    || (e?.status === 409 && (e.message === 'run_ended' || e.message === 'run_ending_reached'));
 };
 
 async function inGame<T>(call: (id: string) => Promise<T>): Promise<T> {
   try { return await call(await ensureGame()); } catch (err) {
-    if (!isGameMissing(err) || !gameId) throw err;
-    storage()?.removeItem(GAME_KEY);
-    await newGame();
-    return call(gameId as string);
+    if (!isRunStale(err)) throw err;
+    gameId = undefined;
+    return call(await ensureGame());
+  }
+}
+
+/** Turns "no run to play in" into the legacy failure shape. */
+async function orNoRun(play: () => Promise<any>): Promise<any> {
+  try { return await play(); } catch (err) {
+    if (err instanceof NoPlayableRunError) return { success: false, error: err.message };
+    throw err;
   }
 }
 
@@ -70,7 +139,9 @@ function legacyNode(node: RtNode, choices: RtChoice[]) {
 const fetchDialogue = (slug: string): Promise<RtDialogue> => inGame((id) => pinned<RtDialogue>(
   `/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}`));
 
-export async function startDialogue(slug: string): Promise<any> {
+export const startDialogue = (slug: string): Promise<any> => orNoRun(() => openDialogue(slug));
+
+async function openDialogue(slug: string): Promise<any> {
   const d = await fetchDialogue(slug);
   active = { slug, nodeId: d.currentNode.id, choices: d.availableChoices, restart: d.restart };
   return { success: true, data: {
@@ -94,7 +165,10 @@ type SceneRes = { scene?: { dialogue_refs?: string[] }; dialogue_refs?: string[]
 // location UUID, which the runtime maps to the scenes authored at that location; a non-UUID is taken as a scene
 // slug. One ref -> use it; several -> take the one whose slug names the character, else the first one (authored
 // order) the character speaks in, else refuse rather than open the wrong conversation.
-export async function startDialogueWithCharacter(characterId: string, sceneId: string): Promise<any> {
+export const startDialogueWithCharacter = (characterId: string, sceneId: string): Promise<any> =>
+  orNoRun(() => openDialogueWithCharacter(characterId, sceneId));
+
+async function openDialogueWithCharacter(characterId: string, sceneId: string): Promise<any> {
   const refs = await inGame(async (id) => {
     const g = `/games/${encodeURIComponent(id)}`;
     const slugs = UUID.test(sceneId)
@@ -111,22 +185,37 @@ export async function startDialogueWithCharacter(characterId: string, sceneId: s
     : open.find((r) => r.toLowerCase().includes(characterId.toLowerCase()))
       ?? open.find((r) => Object.values(dialogues.get(r)?.speakers ?? {}).some((s) => s.id === characterId));
   if (!slug) return { success: false, error: 'ambiguous dialogue: scene has several and none features the character' };
-  return startDialogue(slug);
+  return openDialogue(slug);
 }
 
 // DialogueUI's tree path passes (treeId, choiceIndex); runtime wants the choice id + cursor.
-export async function makeDialogueChoice(_treeId: string, choiceIndex: number | string): Promise<any> {
+export const makeDialogueChoice = (_treeId: string, choiceIndex: number | string): Promise<any> => orNoRun(() => choose(choiceIndex));
+
+async function choose(choiceIndex: number | string): Promise<any> {
   if (!active) return { success: false, error: 'no active dialogue' };
   const { slug, nodeId, choices, restart } = active;
   const choice = typeof choiceIndex === 'number' ? choices[choiceIndex] : choices.find((c) => c.id === choiceIndex);
   if (!choice) return { success: false, error: 'unknown choice' };
-  const r = await inGame((id) => pinned<{
+  // Never retried in another run, unlike the reads: the choice was made in this one.
+  const id = await ensureGame();
+  const r = await pinned<{
     nextNode: RtNode; availableChoices: RtChoice[]; tickResult?: { clock: { timeBlocks: number } };
     unlockedVaultItems?: Array<{ id: string; title: string }>; alignmentChange?: 'loyalist' | 'fugitive';
+    runEnding?: { heroine: string };
   }>(`/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}/choose`, {
     method: 'POST', body: JSON.stringify({ choiceId: choice.id, currentNodeId: nodeId, ...(restart ? { restart } : {}) }),
-  }));
-  const end = isEnd(r.nextNode, r.availableChoices);
+  }).catch(async (err) => {
+    if (!isRunStale(err)) throw err;
+    gameId = undefined;
+    active = null;
+    await ensureGame(); // asks the player if there is something to decide
+    throw new NoPlayableRunError('this run has ended');
+  });
+  if (r.runEnding) {
+    askCanon(id);
+    gameId = undefined;
+  }
+  const end = r.runEnding !== undefined || isEnd(r.nextNode, r.availableChoices);
   active = end ? null : { slug, nodeId: r.nextNode.id, choices: r.availableChoices };
   return { success: true, data: {
     next_node: legacyNode(r.nextNode, r.availableChoices),
