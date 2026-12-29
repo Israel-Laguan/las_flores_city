@@ -12,7 +12,8 @@ interface RtChoice { id: string; text: string; next_node_id: string; time_block_
 interface RtNode { id: string; is_end?: boolean; choices?: RtChoice[]; [k: string]: unknown }
 interface RtDialogue { available?: boolean; restart?: boolean; currentNode: RtNode; availableChoices: RtChoice[]; speakers?: Record<string, DialogueSpeakerInfo & { id: string }> }
 interface RtRun { gameId: string; ending: { heroine: string } | null }
-interface Active { slug: string; nodeId: string; choices: RtChoice[]; restart?: boolean }
+/** `gameId`: the run these choices came from. The page may have moved on to another run since. */
+interface Active { gameId: string; slug: string; nodeId: string; choices: RtChoice[]; restart?: boolean }
 
 let revisionId: string | undefined;
 let gameId: string | undefined;
@@ -136,14 +137,15 @@ function legacyNode(node: RtNode, choices: RtChoice[]) {
 }
 
 // Read-only on the server: fetching a dialogue does not start or advance it.
-const fetchDialogue = (slug: string): Promise<RtDialogue> => inGame((id) => pinned<RtDialogue>(
-  `/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}`));
+const fetchDialogue = (slug: string): Promise<RtDialogue & { gameId: string }> => inGame(async (id) => ({
+  ...(await pinned<RtDialogue>(`/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}`)), gameId: id,
+}));
 
 export const startDialogue = (slug: string): Promise<any> => orNoRun(() => openDialogue(slug));
 
 async function openDialogue(slug: string): Promise<any> {
   const d = await fetchDialogue(slug);
-  active = { slug, nodeId: d.currentNode.id, choices: d.availableChoices, restart: d.restart };
+  active = { gameId: d.gameId, slug, nodeId: d.currentNode.id, choices: d.availableChoices, restart: d.restart };
   return { success: true, data: {
     tree: { id: slug },
     current_node: legacyNode(d.currentNode, d.availableChoices),
@@ -193,11 +195,10 @@ export const makeDialogueChoice = (_treeId: string, choiceIndex: number | string
 
 async function choose(choiceIndex: number | string): Promise<any> {
   if (!active) return { success: false, error: 'no active dialogue' };
-  const { slug, nodeId, choices, restart } = active;
+  const { gameId: id, slug, nodeId, choices, restart } = active;
   const choice = typeof choiceIndex === 'number' ? choices[choiceIndex] : choices.find((c) => c.id === choiceIndex);
   if (!choice) return { success: false, error: 'unknown choice' };
-  // Never retried in another run, unlike the reads: the choice was made in this one.
-  const id = await ensureGame();
+  // Sent only to the run the choice came from, and never retried in another one, unlike the reads.
   const r = await pinned<{
     nextNode: RtNode; availableChoices: RtChoice[]; tickResult?: { clock: { timeBlocks: number } };
     unlockedVaultItems?: Array<{ id: string; title: string }>; alignmentChange?: 'loyalist' | 'fugitive';
@@ -216,7 +217,7 @@ async function choose(choiceIndex: number | string): Promise<any> {
     gameId = undefined;
   }
   const end = r.runEnding !== undefined || isEnd(r.nextNode, r.availableChoices);
-  active = end ? null : { slug, nodeId: r.nextNode.id, choices: r.availableChoices };
+  active = end ? null : { gameId: id, slug, nodeId: r.nextNode.id, choices: r.availableChoices };
   return { success: true, data: {
     next_node: legacyNode(r.nextNode, r.availableChoices),
     available_choices: r.availableChoices.map(toLegacyChoice),

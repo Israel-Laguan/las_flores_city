@@ -44,8 +44,8 @@ export function checkTier3AntiJoins(input: Tier3AntiJoinInput): ValidationResult
       else if (e.edge_kind === 'sets_flag' || e.edge_kind === 'clears_flag') writtenFlags.add(e.to_slug);
     }
 
-    // Canon flags are derived at runtime: no definition and no writer exists for them.
-    if (e.to_type === 'flag' && canonFlagHeroine(e.to_slug) !== undefined) continue;
+    // Canon flags are derived at runtime: reading one needs no definition and no writer.
+    if (e.edge_kind === 'requires_flag' && canonFlagHeroine(e.to_slug) !== undefined) continue;
     const known =
       input.knownTargets && Object.hasOwn(input.knownTargets, e.to_type)
         ? input.knownTargets[e.to_type]

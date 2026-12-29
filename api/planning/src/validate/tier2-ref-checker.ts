@@ -63,8 +63,10 @@ function extractDeltaRefs(d: PlanDelta, prefix: string): RefItem[] {
   const p = d.payload;
   const out: RefItem[] = [];
   const add = (kind: RefItem['kind'], id: string, path: string) => {
-    // A canon flag is derived, so no registry lists it: what must exist is the character it names.
-    const heroine = kind === 'flag' ? canonFlagHeroine(id) : undefined;
+    // A canon flag is derived, so no registry lists it: what must exist is the character it names. Only reading one is
+    // allowed; a write stays a 'flag' ref and is reported as unknown.
+    const isRead = kind === 'flag' && !/\.flag_set\b/.test(path);
+    const heroine = isRead ? canonFlagHeroine(id) : undefined;
     out.push(heroine ? { kind: 'character', id: heroine, path } : { kind, id, path });
   };
 

@@ -142,10 +142,13 @@ export class PgEntityEdgesRepository {
          ON e.to_type = 'location' AND (loc.slug = e.to_slug OR loc.content_id::text = e.to_slug) AND loc.retired_at IS NULL
        LEFT JOIN planning.flag_definitions fd
          ON e.to_type = 'flag' AND fd.slug = e.to_slug AND fd.retired_at IS NULL
+       -- Reading a derived canon flag needs the character it names, not a definition.
+       LEFT JOIN planning.characters heroine
+         ON e.edge_kind = 'requires_flag' AND e.to_slug = 'canon_' || heroine.slug || '_committed' AND heroine.retired_at IS NULL
        WHERE (e.to_type = 'scene_def' AND sd.slug IS NULL)
           OR (e.to_type = 'character' AND ch.slug IS NULL)
           OR (e.to_type = 'location' AND loc.slug IS NULL)
-          OR (e.to_type = 'flag' AND fd.slug IS NULL)
+          OR (e.to_type = 'flag' AND fd.slug IS NULL AND heroine.slug IS NULL)
        ORDER BY e.from_type, e.from_slug, e.edge_kind, e.to_slug`,
     );
     return rows as DanglingTargetRow[];

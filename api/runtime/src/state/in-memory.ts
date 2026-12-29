@@ -47,10 +47,15 @@ export class InMemoryGameRepository implements GameRepository {
   }
 
   async listRuns(playerId: string): Promise<Game[]> {
-    return this.runsOf(playerId).map((g) => ({ ...g })).reverse();
+    return this.runsOf(playerId).map((g) => structuredClone(g)).reverse();
   }
 
   async assertPlayable(playerId: string, gameId: string): Promise<void> {
+    this.assertPlayableNow(playerId, gameId);
+  }
+
+  /** Synchronous, for writes that must not let the run end between the check and the write. */
+  assertPlayableNow(playerId: string, gameId: string): void {
     const run = this.require(playerId, gameId);
     if (run.status !== 'active') throw new RunConflictError('run_ended', gameId);
     if (run.ending) throw new RunConflictError('run_ending_reached', gameId);
@@ -63,7 +68,7 @@ export class InMemoryGameRepository implements GameRepository {
 
   async completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game> {
     const run = this.require(playerId, gameId);
-    if (run.status === 'completed' && run.canon === canon) return { ...run };
+    if (run.status === 'completed' && run.canon === canon) return structuredClone(run);
     if (run.status !== 'active') throw new RunConflictError('run_ended', gameId);
     if (!run.ending) throw new RunConflictError('ending_not_reached', gameId);
     if (canon) {
@@ -78,7 +83,7 @@ export class InMemoryGameRepository implements GameRepository {
   async abandonRun(playerId: string, gameId: string): Promise<Game> {
     const run = this.require(playerId, gameId);
     if (run.status === 'completed') throw new RunConflictError('run_ended', gameId);
-    return run.status === 'abandoned' ? { ...run } : this.end(run, 'abandoned', false);
+    return run.status === 'abandoned' ? structuredClone(run) : this.end(run, 'abandoned', false);
   }
 
   /** Canon runs that ended before `gameId` did; for an active run, all of them. */
@@ -104,12 +109,12 @@ export class InMemoryGameRepository implements GameRepository {
   private end(run: Game, status: 'completed' | 'abandoned', canon: boolean): Game {
     Object.assign(run, { status, canon, endedAt: new Date() });
     this.endedOrder.push(run.gameId);
-    return { ...run };
+    return structuredClone(run);
   }
 
   async getGame(playerId: string, gameId: string): Promise<Game | undefined> {
     const game = this.games.get(key(playerId, gameId));
-    return game === undefined ? undefined : { ...game };
+    return game === undefined ? undefined : structuredClone(game);
   }
 }
 
@@ -141,10 +146,10 @@ export class InMemoryGameFlagRepository implements GameFlagRepository {
 export class InMemoryResolutionRepository implements ResolutionRepository {
   private rows = new Map<string, GameResolution>();
 
-  constructor(private readonly games: GameRepository) {}
+  constructor(private readonly games: InMemoryGameRepository) {}
 
   async upsert(input: GameResolutionInput): Promise<void> {
-    await this.games.assertPlayable(input.playerId, input.gameId);
+    this.games.assertPlayableNow(input.playerId, input.gameId);
     this.rows.set(key(input.playerId, input.gameId), {
       ...input,
       pinnedCast: { ...(input.pinnedCast ?? {}) },
@@ -153,7 +158,7 @@ export class InMemoryResolutionRepository implements ResolutionRepository {
   }
 
   async pinIfUnpinned(input: GameResolutionInput): Promise<GameResolution> {
-    await this.games.assertPlayable(input.playerId, input.gameId);
+    this.games.assertPlayableNow(input.playerId, input.gameId);
     const existing = this.rows.get(key(input.playerId, input.gameId));
     if (existing && existing.sceneSlug === input.sceneSlug && existing.revisionId === input.revisionId) {
       return { ...existing, pinnedCast: { ...existing.pinnedCast } };

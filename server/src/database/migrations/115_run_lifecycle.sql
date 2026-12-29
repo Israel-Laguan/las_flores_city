@@ -4,6 +4,8 @@
 -- Mirrors db/migrations/oltp/014_run_lifecycle.sql: keep the statements identical until the legacy runner is retired.
 -- Transactional DDL (`oltp` array). Idempotent. Forward-only. Depends on 108, 109 and 113.
 
+BEGIN;
+
 ALTER TABLE runtime.games
   ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active',
   ADD COLUMN IF NOT EXISTS protagonist TEXT NOT NULL DEFAULT 'default',
@@ -23,6 +25,7 @@ UPDATE runtime.games g
              ORDER BY GREATEST(
                         a.created_at,
                         (SELECT MAX(p.updated_at) FROM runtime.game_dialogue_progress p WHERE p.player_id = a.player_id AND p.game_id = a.game_id),
+                        (SELECT MAX(l.updated_at) FROM runtime.relationships l WHERE l.game_id = a.game_id), -- hangouts
                         (SELECT r.resolved_at FROM runtime.game_resolution r WHERE r.player_id = a.player_id AND r.game_id = a.game_id)
                       ) DESC, a.created_at DESC, a.game_id
            ) AS recency
@@ -69,3 +72,5 @@ ALTER TABLE runtime.game_flags ADD CONSTRAINT game_flags_not_canon_check CHECK (
 
 -- Not protagonist, player_id or created_at: those are fixed when the run starts.
 GRANT UPDATE (status, heroine, ending_id, ending_kind, ended_at, canon) ON runtime.games TO runtime;
+
+COMMIT;

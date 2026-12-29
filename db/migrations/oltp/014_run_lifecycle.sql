@@ -21,6 +21,7 @@ UPDATE runtime.games g
              ORDER BY GREATEST(
                         a.created_at,
                         (SELECT MAX(p.updated_at) FROM runtime.game_dialogue_progress p WHERE p.player_id = a.player_id AND p.game_id = a.game_id),
+                        (SELECT MAX(l.updated_at) FROM runtime.relationships l WHERE l.game_id = a.game_id), -- hangouts
                         (SELECT r.resolved_at FROM runtime.game_resolution r WHERE r.player_id = a.player_id AND r.game_id = a.game_id)
                       ) DESC, a.created_at DESC, a.game_id
            ) AS recency

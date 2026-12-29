@@ -13,14 +13,15 @@ const DB = `lf_runs_${randomBytes(4).toString('hex')}`;
 const MIGRATIONS = path.resolve(process.cwd(), '../db/migrations');
 const SERVER_SQL = path.resolve(process.cwd(), 'src/database/migrations/115_run_lifecycle.sql');
 const DB_SQL = path.join(MIGRATIONS, 'oltp/014_run_lifecycle.sql');
-const statements = (sql: string) => sql.slice(sql.indexOf('ALTER TABLE'));
+/** Without the header and the server file's own BEGIN/COMMIT (the db runner opens the transaction itself). */
+const statements = (sql: string) => sql.slice(sql.indexOf('ALTER TABLE')).replace(/\n+COMMIT;\s*$/, '\n');
 
 describe('run lifecycle migration', () => {
   let admin: pg.Client;
   let pool: pg.Pool;
   let before: string; // db/migrations as they were before 014
-  const [many, one, ended] = [randomUUID(), randomUUID(), randomUUID()];
-  const id = { oldest: '', played: '', newest: '', one: '', ended: '' };
+  const [many, one, ended, hangouts] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const id = { oldest: '', played: '', newest: '', one: '', ended: '', hungOut: '', idle: '' };
   const sqlstate = async (text: string, params: unknown[] = []) => pool.query(text, params).then(() => undefined, (e) => e.constraint ?? e.code);
 
   beforeAll(async () => {
@@ -38,12 +39,16 @@ describe('run lifecycle migration', () => {
 
     const game = async (player: string, at: string) =>
       (await pool.query('INSERT INTO runtime.games (player_id, created_at) VALUES ($1, $2) RETURNING game_id', [player, at])).rows[0].game_id as string;
-    for (const [i, p] of [many, one, ended].entries()) await pool.query('INSERT INTO identity.players (player_id, handle) VALUES ($1, $2)', [p, `runs_${i}`]);
+    for (const [i, p] of [many, one, ended, hangouts].entries()) await pool.query('INSERT INTO identity.players (player_id, handle) VALUES ($1, $2)', [p, `runs_${i}`]);
     id.oldest = await game(many, '2026-01-01');
     id.played = await game(many, '2026-01-02');
     id.newest = await game(many, '2026-01-03');
     id.one = await game(one, '2026-01-01');
     id.ended = await game(ended, '2026-01-01');
+    id.hungOut = await game(hangouts, '2026-01-01');
+    id.idle = await game(hangouts, '2026-01-02');
+    // A hangout touches only the relationship row.
+    await pool.query(`INSERT INTO runtime.relationships (game_id, character_id, updated_at) VALUES ($1, 'hana', '2026-02-01')`, [id.hungOut]);
     await pool.query(
       `INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id, updated_at)
        VALUES ($1, $2, 'd', 'n', gen_random_uuid(), '2026-02-01')`, [many, id.played]);
@@ -68,9 +73,9 @@ describe('run lifecycle migration', () => {
 
   test('keeps the game played last, abandons the others, deletes nothing; running it again changes nothing', async () => {
     const rows = await snapshot();
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(7);
     const status = Object.fromEntries(rows.map((r) => [r.game_id, r.status]));
-    expect(status).toEqual({ [id.oldest]: 'abandoned', [id.played]: 'active', [id.newest]: 'abandoned', [id.one]: 'active', [id.ended]: 'active' });
+    expect(status).toEqual({ [id.oldest]: 'abandoned', [id.played]: 'active', [id.newest]: 'abandoned', [id.one]: 'active', [id.ended]: 'active', [id.hungOut]: 'active', [id.idle]: 'abandoned' });
     expect((await pool.query('SELECT 1 FROM runtime.game_flags')).rowCount).toBe(3);
     await pool.query(await readFile(DB_SQL, 'utf8'));
     expect(await snapshot()).toEqual(rows);

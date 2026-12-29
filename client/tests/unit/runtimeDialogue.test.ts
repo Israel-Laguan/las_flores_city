@@ -98,6 +98,25 @@ describe('runtimeDialogue', () => {
     expect(calls.filter((c) => c.path.endsWith('/choose')).map((c) => c.path)).toEqual(['/games/old/dialogues/d1/choose']);
   });
 
+  it('sends a choice to the run it was shown for, even after the page moved to another run', async () => {
+    let current = 'old';
+    let release = (): void => undefined;
+    respond((p) => {
+      if (p === '/games/active') return { run: { gameId: current, ending: null } };
+      if (p === '/games/old/dialogues/slow') return new Promise((r) => { release = () => r({ currentNode: { id: 'n1' }, availableChoices: choices }); });
+      if (p.startsWith('/games/old/')) return fail(409, 'run_ended');
+      return undefined;
+    });
+    const slow = rd.startDialogue('slow');
+    await tick();
+    current = 'new';
+    await rd.startDialogue('d1'); // the old run answers 409, so the page switches to the new one
+    release();
+    await slow;
+    expect((await rd.makeDialogueChoice('slow', 0)).success).toBe(false);
+    expect(calls.filter((c) => c.path.endsWith('/choose')).map((c) => c.path)).toEqual(['/games/old/dialogues/slow/choose']);
+  });
+
   it('does NOT look for another run on a 404 for missing content', async () => {
     respond((p) => (p.includes('/dialogues/') ? fail(404, 'artifact_not_in_revision') : undefined));
     await expect(rd.startDialogue('missing')).rejects.toThrow('artifact_not_in_revision');

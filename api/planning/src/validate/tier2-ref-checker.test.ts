@@ -104,6 +104,15 @@ describe('checkTier2PlanRefs (SC-604)', () => {
     expect(await check('canon_typo')).toEqual([TIER2_ISSUE_CODES.TIER2_FLAG_MISSING]);
   });
 
+  it('a patch that sets a canon flag is refused even when its character exists', async () => {
+    const effects = { flag_set: { canon_camila_santander_committed: true } };
+    const res = await checkTier2PlanRefs(
+      [{ entity_type: 'dialogue', entity_slug: 'canon_dlg', op: 'MODIFY', payload: { nodes: { n: { effects, choices: [{ id: 'c', effects }] } } }, position: 0 }],
+      { ...makeLookup({ flags: [] }), characters: async (slugs) => new Set(slugs) },
+    );
+    expect(res.issues.map((i) => i.code)).toEqual([TIER2_ISSUE_CODES.TIER2_FLAG_MISSING, TIER2_ISSUE_CODES.TIER2_FLAG_MISSING]);
+  });
+
   it('checks dialogue speakers/flags, overlay ops, fact owners, and MODIFY $add patches', async () => {
     const deltas: PlanDelta[] = [
       {
