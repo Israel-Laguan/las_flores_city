@@ -157,6 +157,26 @@ describe('map, travel and sleep', () => {
     expect(overlay.hide).toHaveBeenCalled();
   });
 
+  it('shows the place, time and credits of a new run without travelling there', async () => {
+    const scene = makeScene();
+    scene.events = new EventEmitter();
+    scene.registerEventHandlers();
+    scene.currentPayload = payload('old');
+    window.history.replaceState(null, '', '/city/loc/old');
+    const loaded = vi.fn();
+    eventBus.on('player:state-loaded', loaded);
+    vi.mocked(api.getPlayerState).mockResolvedValue({ success: true, data: { locationId: 'start', timeBlocks: 48, credits: 100 } });
+    vi.mocked(api.getLocation).mockResolvedValue({ success: true, data: payload('start') });
+
+    eventBus.emit('run:started');
+
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/city/loc/start'));
+    expect(loaded).toHaveBeenCalledWith({ timeBlocks: 48, credits: 100 });
+    expect(scene.locationValueText.setText).toHaveBeenLastCalledWith('start');
+    expect(api.movePlayer).not.toHaveBeenCalled();
+    scene.events.emit('shutdown');
+  });
+
   it('shows the real time and credits when the player enters', async () => {
     const loaded = vi.fn();
     eventBus.on('player:state-loaded', loaded);

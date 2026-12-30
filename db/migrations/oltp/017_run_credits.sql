@@ -33,11 +33,11 @@ BEGIN
     DROP CONSTRAINT IF EXISTS mission_reward_claims_claim_game_key,
     ADD CONSTRAINT mission_reward_claims_claim_game_key UNIQUE NULLS NOT DISTINCT (claim_key, game_id);
 
-  -- The run each player sees: the active one, or else the latest.
+  -- The run each player sees: the active one, or else the one that ended last.
   CREATE TEMP TABLE run_of ON COMMIT DROP AS
     SELECT DISTINCT ON (m.user_id) m.user_id, g.game_id
       FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id
-     ORDER BY m.user_id, (g.status = 'active') DESC, g.created_at DESC;
+     ORDER BY m.user_id, (g.status = 'active') DESC, g.ended_at DESC, g.created_at DESC;
 
   UPDATE runtime.games g SET credits = ps.credits
     FROM run_of r JOIN public.player_states ps ON ps.user_id = r.user_id WHERE g.game_id = r.game_id;

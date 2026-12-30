@@ -7,7 +7,7 @@ import { deleteCache, invalidatePattern, closeRedis } from '@las-flores/infra';
 import { compileDialogueTree } from '../../src/content/compiler.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
 import type { DialogueNode } from '@las-flores/shared';
-import { removeRuns } from '../helpers/runClock.js';
+import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 // ============================================================
 // D2 · Choice-reachability validation — regression test
@@ -179,9 +179,10 @@ afterAll(async () => {
 async function resetDialogueState() {
   await queryOLTP(`DELETE FROM player_dialogue_states WHERE user_id = $1`, [TEST_USER_ID]);
   await queryOLTP(
-    `UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL, time_blocks = 48, flags = '{}', stats = '{}', state = '{}' WHERE user_id = $1`,
+    `UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL, flags = '{}', stats = '{}', state = '{}' WHERE user_id = $1`,
     [TEST_USER_ID],
   );
+  await startRunAt(TEST_USER_ID);
   await deleteCache(`user:state:${TEST_USER_ID}`);
   await invalidatePattern(`dialogue:resolved:chunk:${TEST_TREE_ID}:*`);
 }
@@ -209,12 +210,13 @@ describe('D2 choice-reachability validation', () => {
     expect(startChunkId).toBe(currentChunkId);
 
     // Snapshot side-effects before the sibling submission
-    const beforeState = await queryOLTP<{ time_blocks: number; flags: any; stats: any; current_node_id: string | null }>(
-      `SELECT time_blocks, flags, stats, current_node_id FROM player_states WHERE user_id = $1`,
+    const beforeState = await queryOLTP<{ flags: any; stats: any; current_node_id: string | null }>(
+      `SELECT flags, stats, current_node_id FROM player_states WHERE user_id = $1`,
       [TEST_USER_ID],
     );
     const beforeRow = beforeState.rows[0];
-    expect(beforeRow.time_blocks).toBe(48);
+    const beforeClock = await readClock(TEST_USER_ID);
+    expect(beforeClock.time_blocks).toBe(48);
     const beforeChoices = await queryOLTP<{ choices_made: any; current_node_id: string }>(
       `SELECT choices_made, current_node_id FROM player_dialogue_states WHERE user_id = $1 AND dialogue_tree_id = $2`,
       [TEST_USER_ID, TEST_TREE_ID],
@@ -237,11 +239,11 @@ describe('D2 choice-reachability validation', () => {
     expect(chooseBody.error).toBe('invalid_choice');
 
     // Zero effects: TB unchanged
-    const afterState = await queryOLTP<{ time_blocks: number; flags: any; stats: any; current_node_id: string | null }>(
-      `SELECT time_blocks, flags, stats, current_node_id FROM player_states WHERE user_id = $1`,
+    const afterState = await queryOLTP<{ flags: any; stats: any; current_node_id: string | null }>(
+      `SELECT flags, stats, current_node_id FROM player_states WHERE user_id = $1`,
       [TEST_USER_ID],
     );
-    expect(afterState.rows[0].time_blocks).toBe(beforeRow.time_blocks);
+    expect(await readClock(TEST_USER_ID)).toEqual(beforeClock);
     expect(afterState.rows[0].flags).toEqual(beforeRow.flags);
     expect(afterState.rows[0].stats).toEqual(beforeRow.stats);
     // No flag from guarded_target was set
@@ -266,8 +268,7 @@ describe('D2 choice-reachability validation', () => {
     const currentChunkId = startBody.data.current_chunk_id as string;
     const dialogueId = startBody.data.dialogue_id as string;
 
-    const before = await queryOLTP<{ time_blocks: number }>(`SELECT time_blocks FROM player_states WHERE user_id = $1`, [TEST_USER_ID]);
-    const beforeTB = before.rows[0].time_blocks;
+    const beforeClock = await readClock(TEST_USER_ID);
 
     // Sibling next_node_id (guarded_target) submitted while at chunk_start
     const chooseRes = await fetch(`http://localhost:${port}/dialogue/${dialogueId}/choose`, {
@@ -280,8 +281,7 @@ describe('D2 choice-reachability validation', () => {
     expect(chooseRes.status).toBe(400);
     expect(chooseBody.error).toBe('invalid_choice');
 
-    const after = await queryOLTP<{ time_blocks: number }>(`SELECT time_blocks FROM player_states WHERE user_id = $1`, [TEST_USER_ID]);
-    expect(after.rows[0].time_blocks).toBe(beforeTB);
+    expect(await readClock(TEST_USER_ID)).toEqual(beforeClock);
   });
 
   test('valid current-node choice still succeeds (no regression)', async () => {

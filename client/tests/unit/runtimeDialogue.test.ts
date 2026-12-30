@@ -77,9 +77,11 @@ describe('runtimeDialogue', () => {
     respond((p, init) => (p === '/games' && init?.method !== 'POST' ? { runs: [{}] } : undefined));
     expect(await rd.startDialogue('d1')).toEqual({ success: false, error: 'no active run' });
     expect(posts('/games')).toHaveLength(0);
+    const started = vi.fn(() => expect(posts('/games')).toHaveLength(1));
+    eventBus.once('run:started', started);
     prompts[0].onConfirm();
     await tick();
-    expect(posts('/games')).toHaveLength(1);
+    expect(started).toHaveBeenCalledTimes(1);
     expect((await rd.startDialogue('d1')).success).toBe(true);
   });
 

@@ -12,23 +12,23 @@ import type pg from 'pg';
 /** Where every run starts: the Welcome Center (content/scenes/welcome_center). */
 export const START_LOCATION_ID = '550e8400-e29b-41d4-a716-446655440002';
 
-/** The active run, or the latest one: a finished run stays readable. `userId` is a SQL expression. */
+/** The active run, or the one that ended last: a finished run stays readable. `userId` is a SQL expression. */
 const currentRun = (userId: string): string => `
   SELECT g.player_id, g.game_id, g.current_day, g.time_blocks, g.credits,
          COALESCE(g.location_id, '${START_LOCATION_ID}') AS location_id
     FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id
    WHERE m.user_id = ${userId}
-   ORDER BY (g.status = 'active') DESC, g.created_at DESC LIMIT 1`;
+   ORDER BY (g.status = 'active') DESC, g.ended_at DESC, g.created_at DESC LIMIT 1`;
 
 /** SQL: the id of that run. After `lockRun` in the same transaction it is the locked run, also once the run has ended. */
 export const currentGameId = (userId: string): string => `(SELECT r.game_id FROM (${currentRun(userId)}) r)`;
 
 /**
- * SQL: adds `clock(current_day, time_blocks, location_id, credits)`, with blocks remaining, to a query over `player_states ps`.
+ * SQL: adds `clock(game_id, current_day, time_blocks, location_id, credits)`, with blocks remaining, to a query over `player_states ps`.
  * Lock such a query with FOR UPDATE OF ps.
  */
 export const RUN_CLOCK_JOIN = `CROSS JOIN LATERAL (
-  SELECT COALESCE(run.current_day, ps.current_day) AS current_day,
+  SELECT run.game_id, COALESCE(run.current_day, ps.current_day) AS current_day,
          COALESCE(${DEFAULT_BLOCKS_PER_DAY} - run.time_blocks, ps.time_blocks) AS time_blocks,
          COALESCE(run.location_id, ps.current_location_id) AS location_id,
          COALESCE(run.credits, ps.credits) AS credits

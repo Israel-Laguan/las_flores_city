@@ -129,6 +129,20 @@ describe('sleep and rent', () => {
     expect(await readClock(USER)).toEqual({ current_day: 5, time_blocks: 20 });
     expect(await rents()).toBe(0);
   });
+
+  test('a late retry from an earlier run does not touch the new one', async () => {
+    await at(1, 20);
+    const { gameId } = await state();
+    const retry = () => call('POST', '/player/sleep', { day: 1, gameId });
+    expect((await retry()).body.data.current_day).toBe(2);
+    expect((await retry()).body.data.already_slept).toBe(true);
+    await call('POST', `/runtime/games/${gameId}/abandon`);
+    await call('POST', '/runtime/games');
+    await placeAt(USER, HOME);
+    expect(await retry()).toMatchObject({ status: 409, body: { error: 'run_ended' } });
+    expect(await readClock(USER)).toEqual({ current_day: 1, time_blocks: 48 });
+    expect([await credits(), await rents()]).toEqual([100, 1]);
+  });
 });
 
 describe('movement', () => {
@@ -220,6 +234,24 @@ describe('a finished run', () => {
   });
 });
 
+test('a check-in locks the player before the relationship, like the decay worker', async () => {
+  const checkIn = () => call('POST', `/relationships/${CHARACTER}/interact`, { interactionKey: 'check_in' });
+  await at(1, 20);
+  expect((await checkIn()).status).toBe(200); // now there is a row to lock
+  await at(2, 20);
+  const { pending } = await withOLTPTransaction(async (worker) => {
+    await worker.query('SELECT 1 FROM player_states WHERE user_id = $1 FOR UPDATE', [USER]);
+    const { pid } = (await worker.query('SELECT pg_backend_pid() AS pid')).rows[0];
+    const request = checkIn();
+    const waits = async () => (await queryOLTP('SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))', [pid])).rows.length > 0;
+    for (let i = 0; i < 100 && !(await waits()); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await waits()).toBe(true);
+    await worker.query('SELECT 1 FROM user_relationships WHERE user_id = $1 FOR UPDATE NOWAIT', [USER]);
+    return { pending: request };
+  });
+  expect((await pending).status).toBe(200);
+});
+
 describe('day 30', () => {
   test('is off unless the setting is on', async () => {
     await at(30, 5);
@@ -243,6 +275,15 @@ describe('day 30', () => {
     expect(await credits()).toBe(150);
     expect((await run(gameId)).status).toBe('completed');
     expect((await sleep(30)).body.error).toBe('run_ended');
+  });
+
+  test('the run that just ended stays the current one, also when a newer one was abandoned before', async () => {
+    process.env.RUN_DAY_LIMIT_ENABLED = 'true';
+    const { playerId, gameId } = await at(30, 16);
+    await queryOLTP(`INSERT INTO runtime.games (player_id, status, created_at, ended_at) VALUES ($1, 'abandoned', NOW() + INTERVAL '1 second', NOW())`, [playerId]);
+    expect((await call('POST', '/gigs/execute', { gigId: GIG_NOODLE })).status).toBe(200);
+    expect(await run(gameId)).toMatchObject({ status: 'completed', credits: 150 });
+    expect(await state()).toMatchObject({ gameId, currentDay: 30, timeBlocks: 0, credits: 150 });
   });
 
   test('dialogue: a costly choice is refused, the last block ends the run, a romance on it wins', async () => {

@@ -273,8 +273,8 @@ test.describe('Full First Hour Loop', () => {
 
     // 5. Sleep — advances day, resets TB
     const stateRes = await page.request.get(`${API_URL}/api/player/state`);
-    const { currentDay } = (await stateRes.json()).data;
-    const sleepRes = await page.request.post(`${API_URL}/api/player/sleep`, { data: { day: currentDay } });
+    const { currentDay, gameId } = (await stateRes.json()).data;
+    const sleepRes = await page.request.post(`${API_URL}/api/player/sleep`, { data: { day: currentDay, gameId } });
     expect(sleepRes.ok()).toBeTruthy();
     const sleepData = await sleepRes.json();
     expect(sleepData.data.time_blocks).toBe(48);

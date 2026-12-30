@@ -54,7 +54,7 @@ function askNewRun(): void {
     message: 'Your last run is over. A new run starts from day 1; past runs are kept.',
     confirmLabel: 'New run',
     cancelLabel: 'Not now',
-    onConfirm: () => void newGame().catch(report),
+    onConfirm: () => void newGame().then(() => eventBus.emit('run:started')).catch(report),
   });
 }
 

@@ -64,7 +64,7 @@ export class SleepOverlay {
     // Call the sleep endpoint
     try {
       const { data: player } = await api.getPlayerState();
-      const result = await api.sleepPlayer(player.currentDay);
+      const result = await api.sleepPlayer(player.currentDay, player.gameId);
       if (result.success) {
         eventBus.emit('sleep:complete', result.data);
       } else {

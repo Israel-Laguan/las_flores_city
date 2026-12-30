@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { RunConflictError } from '@las-flores/api-runtime';
 import { queryOLAP, withOLTPTransaction } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { lockRun, sleepRun } from '../database/repositories/RunClock.js';
@@ -14,6 +15,7 @@ export async function assemblePlayerState(userId: string) {
   return {
     userId: row.id,
     username: row.username,
+    gameId: row.game_id,
     locationId: row.current_location_id,
     timeBlocks: row.time_blocks,
     credits: row.credits,
@@ -114,13 +116,16 @@ export type SleepResult = {
   run_ended?: true;
 };
 
-/** 'day_mismatch' when `day` is neither the current day nor the one just slept through. */
+/** 'day_mismatch' when `day` is neither the current day nor the one just slept through. Throws when `gameId` is a past run. */
 export async function performSleepTransaction(
   userId: string,
-  day: number
+  day: number,
+  gameId?: string | null
 ): Promise<SleepResult | 'not_sleep_location' | 'day_mismatch'> {
   return withOLTPTransaction(async (client) => {
     const run = await lockRun(client, userId);
+    // Only one run is active, so a request for another one is a late retry from a run that is over.
+    if (gameId && gameId !== run.gameId) throw new RunConflictError('run_ended', gameId);
     if (!(await isSleepLocation(client, run.locationId))) return 'not_sleep_location';
     if (day !== run.day && day !== run.day - 1) return 'day_mismatch';
 

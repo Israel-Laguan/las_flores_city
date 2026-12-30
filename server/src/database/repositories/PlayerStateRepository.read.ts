@@ -8,6 +8,7 @@ export async function getFullState(userId: string): Promise<FullStateRow | null>
     `SELECT
        ps.user_id          AS id,
        u.username,
+       clock.game_id,
        clock.location_id AS current_location_id,
        clock.time_blocks,
        clock.credits,

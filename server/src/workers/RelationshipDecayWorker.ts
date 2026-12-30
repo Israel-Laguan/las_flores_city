@@ -261,6 +261,7 @@ export class RelationshipDecayWorker {
                ${RUN_CLOCK_JOIN}
               WHERE ur.last_interaction_day IS NOT NULL
                 AND ur.status <> 'ENDED'
+                -- shortcut: a second run waits until it passes the first run's days; ends when relationships move into the run and this worker goes
                 AND clock.current_day > GREATEST(ur.last_interaction_day, COALESCE(ur.last_decay_day, ur.last_interaction_day))
                 ${cursor ? 'AND ur.user_id > $1' : ''}
               ORDER BY ur.user_id

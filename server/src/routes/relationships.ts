@@ -44,6 +44,8 @@ relationshipsRouter.post('/:characterId/interact', authMiddleware, async (req: A
       const player = await client.query('SELECT 1 FROM player_states WHERE user_id = $1', [req.userId]);
       if (player.rows.length === 0) return { error: 'player_not_found' as const };
       const { day: currentDay } = await lockRun(client, req.userId!);
+      // Before the relationship, like the decay worker and applyRelationshipDelta, or they could wait for each other.
+      await client.query('SELECT 1 FROM player_states WHERE user_id = $1 FOR UPDATE', [req.userId]);
       const existing = await client.query<{ last_interaction_day: number | null }>(
         `SELECT last_interaction_day FROM user_relationships
           WHERE user_id = $1 AND character_id = $2 FOR UPDATE`,

@@ -58,11 +58,15 @@ async function seedUsers(): Promise<void> {
          alignment = 'neutral'`,
       [userId]
     );
-    // A user from an earlier seed already has a run, and the clock, location and credits live there.
+    // A user from an earlier seed has runs, and the clock, location and credits live there: give them a fresh one.
     await queryOLTP(
-      `UPDATE runtime.games g SET current_day = 1, time_blocks = 0, credits = 100, location_id = NULL
+      `UPDATE runtime.games g SET status = 'abandoned', ended_at = clock_timestamp()
          FROM identity.legacy_user_map m
-        WHERE m.user_id = $1 AND g.player_id = m.player_id AND g.status = 'active' AND g.ending_id IS NULL`,
+        WHERE m.user_id = $1 AND g.player_id = m.player_id AND g.status = 'active'`,
+      [userId]
+    );
+    await queryOLTP(
+      `INSERT INTO runtime.games (player_id) SELECT player_id FROM identity.legacy_user_map WHERE user_id = $1`,
       [userId]
     );
 

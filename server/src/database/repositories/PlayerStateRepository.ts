@@ -3,6 +3,7 @@
 export interface FullStateRow {
   id: string;
   username: string;
+  game_id: string | null;
   current_location_id: string | null;
   time_blocks: number;
   credits: number;

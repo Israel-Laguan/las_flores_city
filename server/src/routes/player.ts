@@ -134,8 +134,9 @@ function formatMoveError(error: 'already_here' | 'exhausted') {
   return { success: false, error: 'exhausted', reason: 'You are too exhausted to move. You need to sleep.' };
 }
 
-// POST /player/sleep { day } - End `day` and start the next one (requires auth)
-// `day` is the day the player sees: a repeated or parallel request for a day that is already over charges nothing.
+// POST /player/sleep { day, gameId? } - End `day` of that run and start the next one (requires auth)
+// `day` and `gameId` are what the player sees: a repeated or parallel request for a day that is already over charges
+// nothing, and one from an earlier run is refused.
 // 2.2.2a: Location Verification
 // 2.2.2b: Atomic Reset & Date Increment
 // 2.2.2c: Redis Invalidation
@@ -150,12 +151,12 @@ playerRouter.post('/sleep', authMiddleware, async (req: AuthRequest, res) => {
       return res.status(401).json({ success: false, error: 'Unauthorized', timestamp: new Date().toISOString() });
     }
 
-    const { day } = req.body ?? {};
+    const { day, gameId } = req.body ?? {};
     if (!Number.isInteger(day)) {
       return res.status(400).json({ success: false, error: 'day is required', timestamp: new Date().toISOString() });
     }
 
-    const result = await performSleepTransaction(userId, day);
+    const result = await performSleepTransaction(userId, day, gameId);
     if (result === 'not_sleep_location') {
       return res.status(403).json({
         success: false, error: 'You cannot sleep here. Return to your apartment.', timestamp: new Date().toISOString(),

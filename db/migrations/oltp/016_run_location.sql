@@ -12,11 +12,11 @@ BEGIN
     RETURN;
   END IF;
 
-  -- The run each player sees: the active one, or else the latest. Older runs did not record where they were.
+  -- The run each player sees: the active one, or else the one that ended last. Older runs did not record where they were.
   UPDATE runtime.games g SET location_id = ps.current_location_id
     FROM public.player_states ps JOIN identity.legacy_user_map m ON m.user_id = ps.user_id
    WHERE g.game_id = (SELECT r.game_id FROM runtime.games r WHERE r.player_id = m.player_id
-                       ORDER BY (r.status = 'active') DESC, r.created_at DESC LIMIT 1);
+                       ORDER BY (r.status = 'active') DESC, r.ended_at DESC, r.created_at DESC LIMIT 1);
 
   INSERT INTO runtime.legacy_copies (part) VALUES ('location');
 END
