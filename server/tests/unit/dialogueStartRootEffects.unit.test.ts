@@ -89,9 +89,9 @@ const withOLTPTransactionMock = jest.fn(async (callback: any) => {
       // Relationship version revalidation under the player lock (getRelationshipUpdatedAts).
       // The pre-lock capture (oltpPool.query) returns no rows ⇒ relVersions[id] === null;
       // the in-tx read must match (no rows) OR abort when simulating a relationship race.
-      if (sql.includes('runtime.relationships') && sql.includes('ANY($')) {
+      if (sql.includes('runtime.relationships') && sql.includes('unnest($')) {
         if (simulateRelationshipRace) {
-          return { rows: [{ character_id: CHARACTER_ID, flags: {}, updated_at: new Date() }] };
+          return { rows: [{ asked_id: CHARACTER_ID, character_id: CHARACTER_ID, flags: {}, updated_at: new Date() }] };
         }
         return { rows: [] };
       }

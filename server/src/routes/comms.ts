@@ -8,7 +8,7 @@ import {
 import {
   queryOLTP,
 } from '@las-flores/infra';
-import { getCache, setCache, deleteCache } from '@las-flores/infra';
+import { deleteCache } from '@las-flores/infra';
 import { userStateCacheKey } from './player-helpers.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { performStartThreadTransaction, emitStartThreadAnalytics } from './comms-start-helpers.js';
@@ -30,6 +30,7 @@ import {
   type RelationshipStateByTarget,
 } from '@las-flores/shared';
 import { fetchNodesFromContentUrl } from '../services/contentFetch.js';
+import { cachedForRun } from '../services/runCache.js';
 
 export const commsRouter = express.Router();
 
@@ -103,15 +104,12 @@ export async function loadThread(
 }
 
 async function loadInbox(userId: string): Promise<SMSThreadPreview[]> {
-  const cached = await getCache<SMSThreadPreview[]>(inboxCacheKey(userId));
-  if (cached) return cached;
-
   const result = await queryOLTP<ThreadRow>(
     `${THREAD_BASE_SELECT} ORDER BY pst.last_npc_message_at DESC, pst.character_id`,
     [userId]
   );
 
-  const threads: SMSThreadPreview[] = result.rows.map((row) => {
+  return result.rows.map((row) => {
     const history = Array.isArray(row.chat_history) ? row.chat_history : [];
     const last = history.length > 0 ? history[history.length - 1] : null;
     return {
@@ -128,8 +126,6 @@ async function loadInbox(userId: string): Promise<SMSThreadPreview[]> {
     };
   });
 
-  await setCache(inboxCacheKey(userId), threads, INBOX_TTL_SECONDS);
-  return threads;
 }
 
 function relationshipSummary(row: Pick<ThreadRow, 'friendship_level' | 'romance_level' | 'trust' | 'familiarity' | 'alignment' | 'tension' | 'debt' | 'visibility' | 'bond_level' | 'daily_vibe' | 'relationship_status'>) {
@@ -416,7 +412,7 @@ commsRouter.get(
   async (req: AuthRequest, res: Response, _next: NextFunction) => {
     const userId = req.userId!;
     try {
-      const threads = await loadInbox(userId);
+      const threads = await cachedForRun(userId, inboxCacheKey(userId), INBOX_TTL_SECONDS, () => loadInbox(userId));
       const body: SMSInboxResponse = { threads };
       return res.json(ok(body));
     } catch (e: any) {

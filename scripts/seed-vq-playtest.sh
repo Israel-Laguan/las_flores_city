@@ -132,8 +132,8 @@ case "${1:-}" in
     psql_run -c "SELECT flags FROM player_states WHERE user_id='$USER_ID';"
     ;;
   clean)
-    psql_run -q -c "DELETE FROM runtime.relationships r USING runtime.games g, identity.legacy_user_map m, characters c WHERE r.game_id = g.game_id AND g.player_id = m.player_id AND m.user_id='$USER_ID' AND r.character_id = c.slug AND c.id='$VQ_ID'; DELETE FROM player_states WHERE user_id='$USER_ID'; DELETE FROM users WHERE id='$USER_ID';"
-    echo "Playtest player + relationship rows removed."
+    psql_run -q -c "DELETE FROM runtime.relationships WHERE game_id IN (SELECT game_id FROM runtime.games JOIN identity.legacy_user_map USING (player_id) WHERE user_id='$USER_ID'); DELETE FROM runtime.message_threads WHERE game_id IN (SELECT game_id FROM runtime.games JOIN identity.legacy_user_map USING (player_id) WHERE user_id='$USER_ID'); DELETE FROM player_states WHERE user_id='$USER_ID'; DELETE FROM users WHERE id='$USER_ID';"
+    echo "Playtest player removed, with the relationships and messages of all their runs."
     ;;
   *)
     echo "Usage: $0 <1|2|3|4|5|5 re|6|6 re|7|7 low|show|clean>" >&2

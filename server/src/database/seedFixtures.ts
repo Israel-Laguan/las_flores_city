@@ -34,12 +34,13 @@ export const SMS_CHAT_HISTORY = [
 export async function seedMessageThread(userId: string): Promise<void> {
   await withOLTPTransaction(async (client) => {
     const { gameId } = await lockRun(client, userId);
-    await client.query(
+    const { rowCount } = await client.query(
       `INSERT INTO runtime.message_threads (game_id, character_id, current_node_id, chat_history)
        SELECT $1, ${characterKey('c')}, 'msg_1', $3::jsonb FROM characters c WHERE c.id = $2
        ON CONFLICT (game_id, character_id) DO UPDATE SET
          current_node_id = EXCLUDED.current_node_id, chat_history = EXCLUDED.chat_history, unread = TRUE, last_npc_message_at = NOW()`,
       [gameId, ARIA_CHARACTER_ID, JSON.stringify(SMS_CHAT_HISTORY)]
     );
+    if (!rowCount) throw new Error(`No thread seeded: character ${ARIA_CHARACTER_ID} (ARIA) does not exist, run the content migration first`);
   });
 }

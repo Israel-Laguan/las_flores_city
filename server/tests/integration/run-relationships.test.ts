@@ -4,13 +4,15 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { PgRelationshipRepository } from '@las-flores/db';
-import { deleteCache, queryOLAP, queryOLTP, withOLTPTransaction } from '@las-flores/infra';
+import { deleteCache, getCache, queryOLAP, queryOLTP, setCache, withOLTPTransaction } from '@las-flores/infra';
+import { upsertCharacter } from '../../src/content/content-upserts.js';
 import { applyLegacyRelationshipChange, getRelationshipForFilter } from '../../src/database/repositories/RelationshipRepository.js';
 import { lockRun } from '../../src/database/repositories/RunClock.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { performReplyTransaction } from '../../src/routes/comms-reply-helpers.js';
 import { performStartThreadTransaction } from '../../src/routes/comms-start-helpers.js';
 import { commsRouter } from '../../src/routes/comms.js';
+import { locationRouter } from '../../src/routes/location.js';
 import { getSceneRelationships } from '../../src/routes/location.npcs.js';
 import { playerRouter } from '../../src/routes/player.js';
 import { relationshipsRouter } from '../../src/routes/relationships.js';
@@ -19,7 +21,7 @@ import { readClock, readGameId, removeRuns, seedRelationship, startRunAt } from 
 
 // Relationships and messages belong to the run: a new run starts without them, a finished one stays readable, and only
 // sleep makes a relationship decay. Collision avoidance: every id is random and removed in afterAll.
-const [USER, HOME, DISTRICT, HANA] = Array.from({ length: 4 }, () => randomUUID());
+const [USER, HOME, DISTRICT, HANA, UNNAMED] = Array.from({ length: 5 }, () => randomUUID());
 const tag = USER.slice(0, 8);
 const SLUG = `hana_${tag}`;
 
@@ -28,6 +30,7 @@ app.use(express.json());
 app.use('/player', playerRouter);
 app.use('/relationships', relationshipsRouter);
 app.use('/comms', commsRouter);
+app.use('/location', locationRouter);
 app.use('/runtime', createRuntimeRouter());
 let server: Server;
 
@@ -63,7 +66,7 @@ afterAll(async () => {
   await queryOLTP('DELETE FROM bank_transactions WHERE user_id = $1', [USER]);
   await queryOLTP('DELETE FROM player_states WHERE user_id = $1', [USER]);
   await queryOLTP('DELETE FROM users WHERE id = $1', [USER]);
-  await queryOLTP('DELETE FROM characters WHERE id = $1', [HANA]);
+  await queryOLTP('DELETE FROM characters WHERE id = ANY($1::uuid[])', [[HANA, UNNAMED]]);
   await queryOLTP('DELETE FROM scenes WHERE id = $1', [HOME]);
   await queryOLTP('DELETE FROM districts WHERE id = $1', [DISTRICT]);
   await queryOLAP('DELETE FROM player_events WHERE user_id = $1', [USER]);
@@ -95,6 +98,49 @@ test('a finished run stays readable; the next one starts with strangers and an e
   expect((await getSceneRelationships(USER, [HANA])).size).toBe(0);
   expect((await checkIn()).status).toBe(200);
   expect(await inRun(gameId)).toMatchObject({ familiarity: 1, lastEncounterDay: 20 });
+});
+
+test('what a slow request cached about the previous run is not shown in the next one', async () => {
+  const { gameId } = await startRunAt(USER, { day: 20 });
+  await performStartThreadTransaction(USER, HANA, TREE);
+  const keys = [`user:sms:inbox:${USER}`, `user:state:${USER}`, `user:location:${USER}:${HOME}`];
+  const reads = async () => [(await inbox()).length, (await call('GET', '/player/state')).body.data.currentDay];
+  expect(await reads()).toEqual([1, 20]);
+  expect((await call('GET', `/location/${HOME}`)).status).toBe(200);
+  const entries = await Promise.all(keys.map((key) => getCache<{ gameId: string }>(key)));
+  expect(entries.map((entry) => entry?.gameId)).toEqual([gameId, gameId, gameId]);
+  await call('POST', `/runtime/games/${gameId}/abandon`);
+  await call('POST', '/runtime/games');
+  await Promise.all(keys.map((key, i) => setCache(key, entries[i], 60))); // the slow request writes after the clear
+  expect(await reads()).toEqual([0, 1]);
+  await call('GET', `/location/${HOME}`);
+  expect((await getCache<{ gameId: string }>(keys[2]))?.gameId).toBe(await readGameId(USER));
+});
+
+test('a character that gets its slug later keeps its relationships and messages', async () => {
+  const slug = `late_${tag}`;
+  const data = { id: UNNAMED, name: slug, description: 'x' };
+  await upsertCharacter(data);
+  const { gameId } = await startRunAt(USER, { day: 4 });
+  await seedRelationship(USER, UNNAMED, { trust: 12, friendship: 7, lastEncounterDay: 2 });
+  await performStartThreadTransaction(USER, UNNAMED, TREE);
+  // Runtime dialogue names characters by slug, so it may have met them already.
+  await queryOLTP(`INSERT INTO runtime.relationships (game_id, character_id, trust, flags, last_encounter_day) VALUES ($1, $2, 1, '{"hangout": {"day": 3}}', 3)`, [gameId, slug]);
+  await upsertCharacter(data, slug);
+  await upsertCharacter(data, slug);
+  expect(await getRelationshipForFilter(USER, UNNAMED)).toMatchObject({ axes: { trust: 12 }, friendshipLevel: 7, lastInteractionDay: 3 });
+  expect(await inbox()).toMatchObject([{ characterId: UNNAMED, relationship: { axes: { trust: 12 } } }]);
+  expect((await queryOLTP('SELECT character_id, flags->\'hangout\' AS hangout FROM runtime.relationships WHERE game_id = $1', [gameId])).rows)
+    .toEqual([{ character_id: slug, hangout: { day: 3 } }]);
+});
+
+test('a check-in counts once however the id is written', async () => {
+  await startRunAt(USER, { day: 1, remaining: 20 });
+  const ids = [HANA.toUpperCase(), HANA.replaceAll('-', ''), HANA];
+  const results = [];
+  for (const id of ids) results.push(await call('POST', `/relationships/${id}/interact`, { interactionKey: 'check_in' }));
+  expect(results.map((r) => r.status)).toEqual([200, 409, 409]);
+  expect(results[0].body.data.snapshot).toMatchObject({ characterId: HANA, bondLevel: 1 });
 });
 
 describe('neglect', () => {

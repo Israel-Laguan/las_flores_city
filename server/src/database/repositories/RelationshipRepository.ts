@@ -9,10 +9,30 @@ import { RelationshipDeltaSchema, type RelationshipDelta, type RelationshipSnaps
 
 /**
  * SQL: what runtime tables call a character. `character` is the alias of a `characters` row.
- * shortcut: a character without a slug goes by its id, and is not found again once it gets a slug. Content migration has
- * filled slugs since 102, so this is for rows made by hand; rename the run's rows with the slug if that stops being true.
+ * One without a slug goes by its id, until `renameToSlug`.
  */
 export const characterKey = (character: string): string => `COALESCE(${character}.slug, ${character}.id::text)`;
+
+/** A character got its slug: runs that know it by its id now know it by the slug. Merges the way migration 119 does. */
+export async function renameToSlug(client: pg.PoolClient, characterId: string, slug: string): Promise<void> {
+  const params = [characterId, slug];
+  await client.query(
+    `INSERT INTO runtime.relationships AS r (game_id, character_id, trust, familiarity, alignment, tension, debt, visibility,
+                                             status, posture, daily_vibe, memory, flags, last_encounter_day, last_decay_day)
+     SELECT game_id, $2, trust, familiarity, alignment, tension, debt, visibility,
+            status, posture, daily_vibe, memory, flags, last_encounter_day, last_decay_day
+       FROM runtime.relationships WHERE character_id = $1
+     ON CONFLICT (game_id, character_id) DO UPDATE SET
+       trust = EXCLUDED.trust, familiarity = EXCLUDED.familiarity, alignment = EXCLUDED.alignment, tension = EXCLUDED.tension,
+       debt = EXCLUDED.debt, visibility = EXCLUDED.visibility, status = EXCLUDED.status, flags = r.flags || EXCLUDED.flags,
+       last_encounter_day = GREATEST(r.last_encounter_day, EXCLUDED.last_encounter_day),
+       last_decay_day = GREATEST(r.last_decay_day, EXCLUDED.last_decay_day)`,
+    params
+  );
+  await client.query('DELETE FROM runtime.relationships WHERE character_id = $1', [characterId]);
+  // Only the server makes threads, and always under `characterKey`, so none has the slug yet.
+  await client.query('UPDATE runtime.message_threads SET character_id = $2 WHERE character_id = $1', params);
+}
 
 const meter = (name: string): string => `COALESCE((r.flags#>>'{meters,${name}}')::int, 0)`;
 
@@ -24,22 +44,26 @@ export const RELATIONSHIP_COLUMNS = `
   COALESCE(r.tension, 0) AS tension, COALESCE(r.debt, 0) AS debt, COALESCE(r.visibility, 0) AS visibility,
   COALESCE(r.status, 'STRANGER') AS relationship_status`;
 
-/** The player's relationships with these characters in their current run. No row means they have not met in it. */
+/**
+ * The player's relationships with these characters in their current run, by the ids as given: a UUID can be written in
+ * more than one way. No entry means they have not met in it.
+ */
 export async function getRelationships(
   db: Pick<pg.PoolClient, 'query'>,
   userId: string,
   characterIds: readonly string[]
 ): Promise<Map<string, RelationshipSnapshot>> {
   const { rows } = await db.query(
-    `SELECT c.id AS character_id, ${RELATIONSHIP_COLUMNS}, r.last_encounter_day, r.flags, r.updated_at
-       FROM characters c JOIN runtime.relationships r ON r.character_id = ${characterKey('c')}
-      WHERE c.id = ANY($2::uuid[]) AND r.game_id = ${currentGameId('$1')}`,
+    `SELECT asked.id AS asked_id, c.id AS character_id, ${RELATIONSHIP_COLUMNS}, r.last_encounter_day, r.flags, r.updated_at
+       FROM unnest($2::text[]) asked(id) JOIN characters c ON c.id = asked.id::uuid
+       JOIN runtime.relationships r ON r.character_id = ${characterKey('c')}
+      WHERE r.game_id = ${currentGameId('$1')}`,
     [userId, characterIds]
   );
   return new Map(rows.map((row) => {
     // `meters`, `memory` and `hangout` are the runtime's own keys, not flags a script set.
     const { meters: _meters, memory, hangout: _hangout, ...flags } = row.flags;
-    return [row.character_id, {
+    return [row.asked_id, {
       characterId: row.character_id,
       friendshipLevel: row.friendship_level,
       romanceLevel: row.romance_level,

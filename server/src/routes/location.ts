@@ -9,6 +9,7 @@ import {
   buildNpcPayload,
   getSceneRelationships,
 } from './location.npcs.js';
+import { cachedForRun } from '../services/runCache.js';
 import { resolveAssetUrl, resolveStageOrderedPool } from '../services/AssetStageResolver.js';
 
 export const locationRouter = express.Router();
@@ -124,17 +125,8 @@ locationRouter.get('/:id', authMiddleware, async (req: AuthRequest, res) => {
 
     // Try user-specific cache first (includes relationship data)
     const userCacheKey = userLocationCacheKey(userId, id);
-    const cached = await getCache(userCacheKey);
-    if (cached) {
-      return res.json({
-        success: true,
-        data: cached,
-        timestamp: new Date().toISOString(),
-      });
-    }
-
-    // Cache miss - assemble from DB
-    const payload = await assembleScenePayload(id, userId);
+    // (TTL: 30 seconds - shorter due to relationship changes)
+    const payload = await cachedForRun(userId, userCacheKey, 30, () => assembleScenePayload(id, userId));
     if (!payload) {
       return res.status(404).json({
         success: false,
@@ -142,9 +134,6 @@ locationRouter.get('/:id', authMiddleware, async (req: AuthRequest, res) => {
         timestamp: new Date().toISOString(),
       });
     }
-
-    // Cache user-specific payload (TTL: 30 seconds - shorter due to relationship changes)
-    await setCache(userCacheKey, payload, 30);
 
     res.json({
       success: true,
