@@ -126,10 +126,12 @@ test('a character that gets its slug later keeps its relationships and messages'
   await performStartThreadTransaction(USER, UNNAMED, TREE);
   // Runtime dialogue names characters by slug, so it may have met them already.
   await queryOLTP(`INSERT INTO runtime.relationships (game_id, character_id, trust, flags, last_encounter_day) VALUES ($1, $2, 1, '{"hangout": {"day": 3}}', 3)`, [gameId, slug]);
+  await queryOLTP(`INSERT INTO runtime.message_threads (game_id, character_id, chat_history) VALUES ($1, $2, '[{"text": "stray"}]')`, [gameId, slug]);
   await upsertCharacter(data, slug);
   await upsertCharacter(data, slug);
   expect(await getRelationshipForFilter(USER, UNNAMED)).toMatchObject({ axes: { trust: 12 }, friendshipLevel: 7, lastInteractionDay: 3 });
-  expect(await inbox()).toMatchObject([{ characterId: UNNAMED, relationship: { axes: { trust: 12 } } }]);
+  expect(await inbox()).toMatchObject([{ characterId: UNNAMED, lastMessage: { text: 'hi' }, relationship: { axes: { trust: 12 } } }]);
+  expect((await queryOLTP('SELECT character_id FROM runtime.message_threads WHERE game_id = $1', [gameId])).rows).toEqual([{ character_id: slug }]);
   expect((await queryOLTP('SELECT character_id, flags->\'hangout\' AS hangout FROM runtime.relationships WHERE game_id = $1', [gameId])).rows)
     .toEqual([{ character_id: slug, hangout: { day: 3 } }]);
 });

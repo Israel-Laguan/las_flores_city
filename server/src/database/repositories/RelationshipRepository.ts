@@ -30,8 +30,16 @@ export async function renameToSlug(client: pg.PoolClient, characterId: string, s
     params
   );
   await client.query('DELETE FROM runtime.relationships WHERE character_id = $1', [characterId]);
-  // Only the server makes threads, and always under `characterKey`, so none has the slug yet.
-  await client.query('UPDATE runtime.message_threads SET character_id = $2 WHERE character_id = $1', params);
+  // Not expected to meet a thread under the slug: only the server makes threads, under `characterKey`. If one does, the thread under the id wins.
+  await client.query(
+    `INSERT INTO runtime.message_threads (game_id, character_id, current_node_id, chat_history, unread, last_npc_message_at)
+     SELECT game_id, $2, current_node_id, chat_history, unread, last_npc_message_at FROM runtime.message_threads WHERE character_id = $1
+     ON CONFLICT (game_id, character_id) DO UPDATE SET
+       current_node_id = EXCLUDED.current_node_id, chat_history = EXCLUDED.chat_history, unread = EXCLUDED.unread,
+       last_npc_message_at = EXCLUDED.last_npc_message_at`,
+    params
+  );
+  await client.query('DELETE FROM runtime.message_threads WHERE character_id = $1', [characterId]);
 }
 
 const meter = (name: string): string => `COALESCE((r.flags#>>'{meters,${name}}')::int, 0)`;
