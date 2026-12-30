@@ -70,7 +70,7 @@ const own = (scene_slug: string, code: string, path: string, message: string, se
 });
 
 /** Every dialogue ref and cast the compiled scene mentions, with the path it was found at. */
-function references(resolved: ResolvedScene): Pick<Pending, 'dialogueRefs' | 'casts'> {
+export function sceneReferences(resolved: ResolvedScene): Pick<Pending, 'dialogueRefs' | 'casts'> {
   const dialogueRefs: Pending['dialogueRefs'] = resolved.base.dialogue_refs.map((ref, i) => ({ ref, path: `dialogue_refs[${i}]` }));
   const casts: Pending['casts'] = [];
   resolved.base.role_slots.forEach((s, i) => {
@@ -117,7 +117,7 @@ export async function compileScenes(deps: CompileDeps, options: CompileScenesOpt
     const composed = composeScene(record.scene, overlays);
     p.issues.push(...composed.issues.map((i) => issueOf(slug, i)));
     p.resolved = composed.scene;
-    Object.assign(p, references(composed.scene));
+    Object.assign(p, sceneReferences(composed.scene));
   }
 
   // 2. Required content (R10): one batched lookup per kind across ALL scenes.
