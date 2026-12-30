@@ -106,7 +106,8 @@
     "116_run_clock.sql",
     "117_run_location.sql",
     "118_run_credits.sql",
-    "119_run_relationships.sql"
+    "119_run_relationships.sql",
+    "120_run_story_state.sql"
   ],
   "nontransactional": {
     "075_job_runs_run_token_backfill.sql": "las_flores",

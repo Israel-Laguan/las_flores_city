@@ -17,6 +17,7 @@
 import { queryOLTP, queryContent } from '@las-flores/infra';
 import { getCache, setCache } from '@las-flores/infra';
 import { DialogueNode, Leaf } from '@las-flores/shared';
+import { RUN_CLOCK_JOIN } from '../database/repositories/RunClock.js';
 import { fetchNodesFromContentUrl, fetchChunkFromContentUrl } from './contentFetch.js';
 import { buildOverlayFingerprint, contentVersionFromUrl, deepMergeNodes } from './dialogueResolverUtils.js';
 import { fetchContentJson } from './StorageService.js';
@@ -121,26 +122,10 @@ export class DialogueResolver {
     }
   }
 
-  /**
-   * Fetch the player's current `story_beat` slug (defaults to
-   * 'prologue' when the player has no row yet). Mirrors the
-   * default used in `server/src/routes/location.ts:252`.
-   */
-  private static async getUserStoryBeat(userId: string): Promise<string> {
-    const result = await queryOLTP<{ story_beat: string | null }>(
-      `SELECT story_beat FROM player_states WHERE user_id = $1`,
-      [userId]
-    );
-    return result.rows[0]?.story_beat || 'prologue';
-  }
-
-  /**
-   * Combined query for alignment and story_beat from player_states.
-   * Avoids two separate DB round-trips for the same table.
-   */
+  /** Alignment and story beat of the player's current run. */
   private static async getUserState(userId: string): Promise<{ alignment: 'neutral' | 'loyalist' | 'fugitive'; storyBeat: string }> {
     const result = await queryOLTP<{ alignment: 'neutral' | 'loyalist' | 'fugitive'; story_beat: string | null }>(
-      `SELECT alignment, story_beat FROM player_states WHERE user_id = $1`,
+      `SELECT clock.alignment, clock.story_beat FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     );
     return {
@@ -346,19 +331,6 @@ export class DialogueResolver {
       [userId]
     );
     return result.rows[0]?.is_nsfw_unlocked ?? false;
-  }
-
-  /**
-   * Meta-plot finale alignment. Defaults to 'neutral'
-   * for users with no player_states row (shouldn't happen, but mirrors
-   * the `NOT NULL DEFAULT 'neutral'` constraint on the column).
-   */
-  public static async getUserAlignment(userId: string): Promise<'neutral' | 'loyalist' | 'fugitive'> {
-    const result = await queryOLTP<{ alignment: 'neutral' | 'loyalist' | 'fugitive' }>(
-      `SELECT alignment FROM player_states WHERE user_id = $1`,
-      [userId]
-    );
-    return result.rows[0]?.alignment ?? 'neutral';
   }
 
   /**

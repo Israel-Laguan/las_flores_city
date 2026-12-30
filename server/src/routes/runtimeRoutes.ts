@@ -13,6 +13,7 @@ import {
   PgGameRepository, PgPlayerIdentityBridge, PgRelationshipRepository, PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository,
   pgWorldPorts, withOLTPTransaction,
 } from '@las-flores/db';
+import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { lastRunDay } from '../database/repositories/RunClock.js';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 import { resolveSpeakersBySlug } from '../services/dialogueSpeakers.js';
@@ -33,7 +34,14 @@ export function createRuntimeRouter(): express.Router {
   const lookup = new RevisionScopedLookup({ revisions, artifacts: new PgArtifactReader() });
   const handlers = {
     session: createSessionHandler({ revisions }),
-    game: createGameHandler({ games }),
+    // A dialogue left open must not go on in the next run: it would also skip the effects of its opening node.
+    game: (userId: string) => createGameHandler({ games: {
+      startGame: (playerId) => withOLTPTransaction(async (client) => {
+        const started = await new PgGameRepository(client.query.bind(client) as never).startGame(playerId);
+        await PlayerStateRepository.clearDialogueAndSimulation(client, userId);
+        return started;
+      }),
+    } }),
     listGames: createListGamesHandler({ games }),
     activeGame: createActiveGameHandler({ games }),
     completeGame: createCompleteGameHandler({ games }),
@@ -86,8 +94,8 @@ export function createRuntimeRouter(): express.Router {
     }
   };
 
-  const settling = (h: (r: HandlerRequest) => Promise<HandlerResponse>) => mount(async (r, userId) => {
-    const out = await h(r);
+  const settling = (h: (r: HandlerRequest, userId: string) => Promise<HandlerResponse>) => mount(async (r, userId) => {
+    const out = await h(r, userId);
     if (out.status < 300) await clearRunCaches(userId);
     return out;
   });
@@ -95,7 +103,7 @@ export function createRuntimeRouter(): express.Router {
   const router = express.Router();
   router.use(authMiddleware);
   router.post('/sessions', mount(handlers.session));
-  router.post('/games', settling(handlers.game));
+  router.post('/games', settling((r, userId) => handlers.game(userId)(r)));
   router.get('/games', mount(handlers.listGames));
   router.get('/games/active', mount(handlers.activeGame));
   router.post('/games/:gameId/complete', settling(handlers.completeGame));
@@ -109,7 +117,7 @@ export function createRuntimeRouter(): express.Router {
       const { data } = out.body as { data: Partial<ApplyDialogueChoiceResult> };
       await afterRuntimeRewards(userId, r.params?.slug ?? '', data);
       if (data.runEnding || data.runEnded) await clearRunCaches(userId);
-      else if (data.timeBlocksRemaining !== undefined) await deleteCache(userStateCacheKey(userId));
+      else await deleteCache(userStateCacheKey(userId)); // flags, state and beat show there too
     }
     return out;
   }));

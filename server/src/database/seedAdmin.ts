@@ -63,9 +63,9 @@ export async function seedDevAdmin(): Promise<void> {
   await queryOLTP(
     `INSERT INTO player_states (
        user_id, current_location_id, current_node_id,
-       flags, time_blocks, credits, gold_credits, current_day, story_beat, alignment
+       time_blocks, credits, gold_credits, current_day
      )
-     VALUES ($1, $2, NULL, '{}'::jsonb, 48, 100, 0, 1, 'prologue', 'neutral')
+     VALUES ($1, $2, NULL, 48, 100, 0, 1)
      ON CONFLICT (user_id) DO NOTHING`,
     [userId, DEV_START_LOCATION]
   );

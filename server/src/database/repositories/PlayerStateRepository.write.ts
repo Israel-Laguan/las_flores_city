@@ -1,8 +1,9 @@
 import pg from 'pg';
+import { validateWritableFlagSlug } from '@las-flores/api-contracts';
 import { queryOLTP } from '@las-flores/infra';
 import { RELATIONSHIP_STAT_PREFIXES } from '@las-flores/shared';
 import { modifyBalance } from './PlayerStateRepository.write.currency.js';
-import { lockRun, setRunLocation, spendRunTime } from './RunClock.js';
+import { currentGameId, lockRun, setRunLocation, spendRunTime } from './RunClock.js';
 
 export { spendRunTime as spendTimeBlocks } from './RunClock.js';
 
@@ -103,16 +104,14 @@ export async function chargeRent(
   return (await modifyBalance(client, userId, -rentAmount)).credits;
 }
 
+// Alignment, story beat, state, stats and flags belong to the run. Call these in the transaction that locked the run
+// (lockRun): they do not check it again, because the action that ends a run still finishes.
 export async function setStoryBeat(
   client: pg.PoolClient,
   userId: string,
   beat: string
 ): Promise<void> {
-  await client.query(
-    `UPDATE player_states SET story_beat = $1, updated_at = NOW()
-     WHERE user_id = $2`,
-    [beat, userId]
-  );
+  await client.query(`UPDATE runtime.games SET story_beat = $2 WHERE game_id = ${currentGameId('$1')}`, [userId, beat]);
 }
 
 export async function setAlignment(
@@ -120,11 +119,7 @@ export async function setAlignment(
   userId: string,
   alignment: string
 ): Promise<void> {
-  await client.query(
-    `UPDATE player_states SET alignment = $1, updated_at = NOW()
-     WHERE user_id = $2`,
-    [alignment, userId]
-  );
+  await client.query(`UPDATE runtime.games SET alignment = $2 WHERE game_id = ${currentGameId('$1')}`, [userId, alignment]);
 }
 
 export async function enterSimulation(
@@ -148,21 +143,30 @@ export async function enterSimulation(
   );
 }
 
+/**
+ * Sets the flags that are `true`, for the rest of the run. A `false` is ignored, as in runtime dialogue: a flag is never
+ * taken back, and gates treat `false` like a flag that was never set.
+ */
 export async function mergeFlags(
   client: pg.PoolClient,
   userId: string,
   flags: Record<string, boolean>
 ): Promise<void> {
+  const slugs = Object.keys(flags).filter((slug) => flags[slug]);
+  if (slugs.length === 0) return;
+  slugs.forEach(validateWritableFlagSlug);
+  // shortcut: a listed romance ending set here does not end the run yet, because this path's client has no ending prompt;
+  // runtime dialogue records it, and replaces this path in Phase 2, step 7.
   await client.query(
-    `UPDATE player_states SET flags = COALESCE(flags, '{}'::jsonb) || $1, updated_at = NOW()
-     WHERE user_id = $2`,
-    [JSON.stringify(flags), userId]
+    `INSERT INTO runtime.game_flags (player_id, game_id, flag_slug)
+     SELECT g.player_id, g.game_id, slug FROM runtime.games g, unnest($2::text[]) slug WHERE g.game_id = ${currentGameId('$1')}
+     ON CONFLICT DO NOTHING`,
+    [userId, slugs]
   );
 }
 
 /**
- * Overwrite-merge categorical story variables (string values).
- * Mirrors `mergeFlags` semantics: right-hand value wins per key.
+ * Overwrite-merge categorical story variables (string values): the right-hand value wins per key.
  * e.g. state_set: { sofia_status: "romanced" } overwrites any prior
  * sofia_status, leaving other state keys untouched.
  */
@@ -172,38 +176,8 @@ export async function mergeState(
   state: Record<string, string>
 ): Promise<void> {
   await client.query(
-    `UPDATE player_states SET state = COALESCE(state, '{}'::jsonb) || $1, updated_at = NOW()
-     WHERE user_id = $2`,
-    [JSON.stringify(state), userId]
-  );
-}
-
-/**
- * Additive-merge numeric stats. Unlike `mergeFlags`/`mergeState`
- * (which overwrite), stats accumulate: for each key in `stats`,
- * the stored value becomes `coalesce(existing, 0) + delta`.
- * e.g. stat_set: { sofia_trust: 10 } applied twice yields 20.
- *
- * This is the one place the established `flags || $1` overwrite
- * pattern does NOT suffice, so the merge is done per-key in SQL
- * via jsonb_object_agg over the delta keys, then overlaid on the
- * existing stats with `||` (preserving all non-delta keys).
- */
-export async function mergeStats(
-  client: pg.PoolClient,
-  userId: string,
-  stats: Record<string, number>
-): Promise<void> {
-  await client.query(
-    `UPDATE player_states ps
-       SET stats = COALESCE(ps.stats, '{}'::jsonb) || COALESCE(
-             (SELECT jsonb_object_agg(deltas.key,
-                       (COALESCE((ps.stats->deltas.key)::numeric, 0) + deltas.value::numeric))
-              FROM jsonb_each($1) AS deltas),
-             '{}'::jsonb),
-           updated_at = NOW()
-     WHERE ps.user_id = $2`,
-    [JSON.stringify(stats), userId]
+    `UPDATE runtime.games SET state = state || $2::jsonb WHERE game_id = ${currentGameId('$1')}`,
+    [userId, JSON.stringify(state)]
   );
 }
 
@@ -212,8 +186,8 @@ export async function createForNewUser(
   startLocationId: string
 ): Promise<void> {
   await queryOLTP(
-    `INSERT INTO player_states (user_id, current_location_id, time_blocks, credits, gold_credits, current_day, story_beat, flags, alignment)
-     VALUES ($1, $2, 48, 100, 0, 1, 'prologue', '{}'::jsonb, 'neutral')`,
+    `INSERT INTO player_states (user_id, current_location_id, time_blocks, credits, gold_credits, current_day)
+     VALUES ($1, $2, 48, 100, 0, 1)`,
     [userId, startLocationId]
   );
 }
@@ -255,7 +229,7 @@ export async function mergeStatsClamped(
   let i = 2;
   // Build one nested jsonb_set chain: the outermost call is the only
   // `stats =` assignment in the generated UPDATE.
-  let expr = `COALESCE(stats, '{}'::jsonb)`;
+  let expr = 'stats';
   for (const [key, delta] of entries) {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) {
       throw new Error(`Unsafe stat key rejected: ${key}`);
@@ -278,7 +252,7 @@ export async function mergeStatsClamped(
   }
 
   await client.query(
-    `UPDATE player_states SET stats = ${expr}, updated_at = NOW() WHERE user_id = $1`,
+    `UPDATE runtime.games SET stats = ${expr} WHERE game_id = ${currentGameId('$1')}`,
     params
   );
 }

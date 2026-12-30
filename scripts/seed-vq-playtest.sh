@@ -2,7 +2,7 @@
 # ============================================================
 # M48 Valentina Quan posture playtest seeder.
 #
-# Seeds the relationship in the active run + player_states flags for each of the
+# Seeds the relationship and the flags in the active run for each of the
 # 7 playtest scenarios against a dedicated dev-login player.
 #
 # Usage:
@@ -30,8 +30,8 @@ ensure_player() {
 INSERT INTO users (id, email, username, display_name)
 VALUES ('$USER_ID', 'vq_playtest@test.com', 'vq_playtest', 'VQ Playtest')
 ON CONFLICT (id) DO NOTHING;
-INSERT INTO player_states (user_id, current_location_id, time_blocks, credits, gold_credits, current_day, story_beat, flags, state, stats)
-VALUES ('$USER_ID', '$SCENE_ID', 48, 100, 0, 1, 'prologue', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb)
+INSERT INTO player_states (user_id, current_location_id, time_blocks, credits, gold_credits, current_day)
+VALUES ('$USER_ID', '$SCENE_ID', 48, 100, 0, 1)
 ON CONFLICT (user_id) DO UPDATE SET updated_at = NOW();
 SQL
 }
@@ -62,29 +62,29 @@ SQL
 }
 
 set_flags() {
-  psql_run -q -c "UPDATE player_states SET flags = flags || '$1'::jsonb WHERE user_id = '$USER_ID';"
+  psql_run -q -c "INSERT INTO runtime.game_flags (player_id, game_id, flag_slug) SELECT g.player_id, g.game_id, f.flag FROM runtime.games g JOIN identity.legacy_user_map m USING (player_id), unnest(string_to_array('$*', ' ')) f(flag) WHERE m.user_id = '$USER_ID' AND g.status = 'active' ON CONFLICT DO NOTHING;"
 }
 
 clear_arc_flags() {
-  set_flags '{"vq_met": false, "vq_intro_done": false, "vq_layover_done": false, "vq_push_done": false, "vq_father_revealed": false, "vq_gave_space": false, "vq_pushed_away": false, "vq_arc": null}'
+  psql_run -q -c "DELETE FROM runtime.game_flags f USING runtime.games g, identity.legacy_user_map m WHERE f.game_id = g.game_id AND g.player_id = m.player_id AND m.user_id = '$USER_ID' AND g.status = 'active' AND f.flag_slug LIKE 'vq\_%';"
 }
 
 case "${1:-}" in
   1)
     clear_arc_flags
-    set_flags '{"vq_met": true, "vq_intro_done": true, "vq_layover_done": true, "vq_push_done": true, "vq_father_revealed": true, "vq_gave_space": true}'
+    set_flags vq_met vq_intro_done vq_layover_done vq_push_done vq_father_revealed vq_gave_space
     seed_rel 50 60 0 10 20 30 CONFIDANT
     echo "Scenario 1 seeded: trust=50 fam=60 tension=10 vibe=20 rom=30 CONFIDANT + gave_space"
     ;;
   2)
     clear_arc_flags
-    set_flags '{"vq_met": true, "vq_intro_done": true, "vq_layover_done": true, "vq_push_done": true, "vq_father_revealed": true, "vq_gave_space": true}'
+    set_flags vq_met vq_intro_done vq_layover_done vq_push_done vq_father_revealed vq_gave_space
     seed_rel 10 40 0 20 10 35 ACQUAINTANCE
     echo "Scenario 2 seeded: trust=10 fam=40 tension=20 vibe=10 rom=35 ACQUAINTANCE + gave_space"
     ;;
   3)
     clear_arc_flags
-    set_flags '{"vq_met": true, "vq_intro_done": true, "vq_layover_done": true, "vq_push_done": true}'
+    set_flags vq_met vq_intro_done vq_layover_done vq_push_done
     seed_rel 12 15 0 65 0 0 STRANGER
     echo "Scenario 3 seeded: trust=12 fam=15 tension=65 (GUARDED expected)"
     ;;
@@ -95,7 +95,7 @@ case "${1:-}" in
     ;;
   5)
     clear_arc_flags
-    set_flags '{"vq_met": true, "vq_intro_done": true, "vq_layover_done": true, "vq_push_done": true, "vq_father_revealed": true, "vq_gave_space": true}'
+    set_flags vq_met vq_intro_done vq_layover_done vq_push_done vq_father_revealed vq_gave_space
     if [ "${2:-}" = "re" ]; then
       seed_rel 55 60 0 15 25 30 CONFIDANT
       echo "Scenario 5 (re-engagement) seeded: vibe=25 -> pacing hidden, Grounded back"
@@ -107,18 +107,18 @@ case "${1:-}" in
   6)
     clear_arc_flags
     if [ "${2:-}" = "re" ]; then
-      set_flags '{"vq_met": true, "vq_intro_done": true, "vq_layover_done": true, "vq_push_done": true, "vq_father_revealed": true, "vq_pushed_away": false}'
+      set_flags vq_met vq_intro_done vq_layover_done vq_push_done vq_father_revealed
       seed_rel 45 60 0 10 20 20 CONFIDANT
       echo "Scenario 6 (warm re-engage) seeded: trust=45 -> shut_out hidden"
     else
-      set_flags '{"vq_met": true, "vq_intro_done": true, "vq_pushed_away": true, "vq_gave_space": false}'
+      set_flags vq_met vq_intro_done vq_pushed_away
       seed_rel 5 30 0 40 0 0 ACQUAINTANCE
       echo "Scenario 6 (pushed-away) seeded: trust=5 + pushed_away -> shut_out shown"
     fi
     ;;
   7)
     clear_arc_flags
-    set_flags '{"vq_met": true, "vq_intro_done": true, "vq_layover_done": true, "vq_push_done": true, "vq_father_revealed": true, "vq_gave_space": true, "vq_pushed_away": false}'
+    set_flags vq_met vq_intro_done vq_layover_done vq_push_done vq_father_revealed vq_gave_space
     if [ "${2:-}" = "low" ]; then
       seed_rel 50 60 0 10 20 10 CONFIDANT
       echo "Scenario 7 (low romance) seeded: rom=10 -> Grounded hidden"
@@ -129,7 +129,7 @@ case "${1:-}" in
     ;;
   show)
     psql_run -c "SELECT r.trust, r.familiarity, r.alignment, r.tension, r.flags#>>'{meters,vibe}' AS vibe, r.flags#>>'{meters,romance}' AS romance, r.status FROM runtime.relationships r JOIN runtime.games g USING (game_id) JOIN identity.legacy_user_map m USING (player_id) JOIN characters c ON c.slug = r.character_id WHERE m.user_id='$USER_ID' AND c.id='$VQ_ID' AND g.status = 'active';"
-    psql_run -c "SELECT flags FROM player_states WHERE user_id='$USER_ID';"
+    psql_run -c "SELECT f.flag_slug FROM runtime.game_flags f JOIN runtime.games g USING (game_id) JOIN identity.legacy_user_map m ON m.player_id = g.player_id WHERE m.user_id='$USER_ID' AND g.status='active' ORDER BY 1;"
     ;;
   clean)
     psql_run -q -c "DELETE FROM runtime.relationships WHERE game_id IN (SELECT game_id FROM runtime.games JOIN identity.legacy_user_map USING (player_id) WHERE user_id='$USER_ID'); DELETE FROM runtime.message_threads WHERE game_id IN (SELECT game_id FROM runtime.games JOIN identity.legacy_user_map USING (player_id) WHERE user_id='$USER_ID'); DELETE FROM player_states WHERE user_id='$USER_ID'; DELETE FROM users WHERE id='$USER_ID';"

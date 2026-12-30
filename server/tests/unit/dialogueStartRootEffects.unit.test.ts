@@ -73,8 +73,8 @@ const withOLTPTransactionMock = jest.fn(async (callback: any) => {
         return { rows: hasStartChunk ? [{ id: 'chunk-1', chunk_key: 'root' }] : [] };
       }
       // Context revalidation queries (cheap SELECTs under lock for race abort)
-      // Match on SELECT ps.alignment alone; the lock query uses FOR UPDATE, not SELECT ps.alignment
-      if (sql.includes('SELECT ps.alignment')) {
+      // Match on SELECT clock.alignment alone; the lock query uses FOR UPDATE
+      if (sql.includes('SELECT clock.alignment')) {
         if (simulateContextRace) {
           return { rows: [{ alignment: 'fugitive', story_beat: 'mid_start_beat', flags: {}, state: {}, stats: {}, time_blocks: 0 }] };
         }
