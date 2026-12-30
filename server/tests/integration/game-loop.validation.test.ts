@@ -20,6 +20,7 @@ import { authRouter } from '../../src/routes/auth.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { getCache, deleteCache, closeRedis } from '@las-flores/infra';
 import { SocialFeedService } from '../../src/services/SocialFeedService.js';
+import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -61,9 +62,10 @@ async function apiFetch(method: 'GET' | 'POST', path: string, body?: object) {
 
 async function resetPlayer(timeBlocks: number, credits: number) {
   await oltpPool.query(
-    'UPDATE player_states SET time_blocks = $1, credits = $2, updated_at = NOW() WHERE user_id = $3',
-    [timeBlocks, credits, TEST_USER_ID]
+    'UPDATE player_states SET credits = $1, updated_at = NOW() WHERE user_id = $2',
+    [credits, TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID, { remaining: timeBlocks });
 }
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
@@ -131,6 +133,7 @@ afterAll(async () => {
   // not just TEST_USER_ID, because parallel test suites may have created their own
   // player_states rows referencing the same scene.
   await oltpPool.query('UPDATE player_states SET current_location_id = NULL WHERE current_location_id = $1', [APARTMENT_ID]);
+  await removeRuns(TEST_USER_ID);
   await oltpPool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM scenes WHERE id = $1', [APARTMENT_ID]);
@@ -191,9 +194,9 @@ describe(' POST /gigs/execute happy path is atomic', () => {
     expect(body.newTimeBlocks).toBe(32); // 48 - 16
 
     const row = await oltpPool.query(
-      'SELECT time_blocks, credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
+      'SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
     );
-    expect(row.rows[0].time_blocks).toBe(32);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(32);
     expect(row.rows[0].credits).toBe(150); // 100 + 50 payout
 
     const ledger = await oltpPool.query(
@@ -216,9 +219,9 @@ describe(' POST /gigs/execute with insufficient TBs rolls back atomically', () =
     expect(body.error).toBe('INSUFFICIENT_TIME_BLOCKS');
 
     const row = await oltpPool.query(
-      'SELECT time_blocks, credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
+      'SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
     );
-    expect(row.rows[0].time_blocks).toBe(5);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(5);
     expect(row.rows[0].credits).toBe(100);
 
     const ledger = await oltpPool.query(

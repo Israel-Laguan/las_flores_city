@@ -6,8 +6,6 @@ import { eventBus } from './EventBus';
 import { requestRuntime } from './runtimeApi';
 import type { DialogueSpeakerInfo } from '../types/dialogue';
 
-const BLOCKS_PER_DAY = 48; // legacy time_blocks is *remaining*; runtime's is elapsed (see identity-bridge spike)
-
 interface RtChoice { id: string; text: string; next_node_id: string; time_block_cost?: number }
 interface RtNode { id: string; is_end?: boolean; choices?: RtChoice[]; [k: string]: unknown }
 interface RtDialogue { available?: boolean; restart?: boolean; currentNode: RtNode; availableChoices: RtChoice[]; speakers?: Record<string, DialogueSpeakerInfo & { id: string }> }
@@ -200,9 +198,9 @@ async function choose(choiceIndex: number | string): Promise<any> {
   if (!choice) return { success: false, error: 'unknown choice' };
   // Sent only to the run the choice came from, and never retried in another one, unlike the reads.
   const r = await pinned<{
-    nextNode: RtNode; availableChoices: RtChoice[]; tickResult?: { clock: { timeBlocks: number } };
+    nextNode: RtNode; availableChoices: RtChoice[]; timeBlocksRemaining?: number;
     unlockedVaultItems?: Array<{ id: string; title: string }>; alignmentChange?: 'loyalist' | 'fugitive';
-    runEnding?: { heroine: string };
+    runEnding?: { heroine: string }; runEnded?: true;
   }>(`/games/${encodeURIComponent(id)}/dialogues/${encodeURIComponent(slug)}/choose`, {
     method: 'POST', body: JSON.stringify({ choiceId: choice.id, currentNodeId: nodeId, ...(restart ? { restart } : {}) }),
   }).catch(async (err) => {
@@ -212,11 +210,11 @@ async function choose(choiceIndex: number | string): Promise<any> {
     await ensureGame(); // asks the player if there is something to decide
     throw new NoPlayableRunError('this run has ended');
   });
-  if (r.runEnding) {
-    askCanon(id);
-    gameId = undefined;
-  }
-  const end = r.runEnding !== undefined || isEnd(r.nextNode, r.availableChoices);
+  if (r.runEnding) askCanon(id);
+  else if (r.runEnded) askNewRun();
+  const over = r.runEnding !== undefined || r.runEnded === true;
+  if (over) gameId = undefined;
+  const end = over || isEnd(r.nextNode, r.availableChoices);
   active = end ? null : { gameId: id, slug, nodeId: r.nextNode.id, choices: r.availableChoices };
   return { success: true, data: {
     next_node: legacyNode(r.nextNode, r.availableChoices),
@@ -225,7 +223,7 @@ async function choose(choiceIndex: number | string): Promise<any> {
     // The legacy shape has room for one; the UI only uses it as a "vault changed" signal and reloads the list.
     ...(r.unlockedVaultItems?.[0] ? { unlocked_vault_item: r.unlockedVaultItems[0] } : {}),
     ...(r.alignmentChange ? { alignment_change: r.alignmentChange } : {}),
-    ...(r.tickResult ? { time_blocks_remaining: BLOCKS_PER_DAY - r.tickResult.clock.timeBlocks } : {}),
+    ...(r.timeBlocksRemaining !== undefined ? { time_blocks_remaining: r.timeBlocksRemaining } : {}),
   } };
 }
 

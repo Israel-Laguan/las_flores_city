@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'js-yaml';
 import { authMiddleware, AuthRequest } from '../middleware/auth.js';
+import { RunConflictError } from '@las-flores/api-runtime';
 import { oltpPool, queryOLAP } from '@las-flores/infra';
 import { deleteCache } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
@@ -100,6 +101,7 @@ gigsRouter.post('/execute', authMiddleware, async (req: AuthRequest, res, next) 
       res.json({ success: true, newTimeBlocks });
     } catch (txError: any) {
       await client.query('ROLLBACK');
+      if (txError instanceof RunConflictError) return res.status(409).json({ error: txError.code });
       res.status(400).json({ error: txError.message });
     } finally {
       client.release();

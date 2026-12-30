@@ -1,6 +1,9 @@
 import pg from 'pg';
 import { queryOLTP } from '@las-flores/infra';
 import { RELATIONSHIP_STAT_PREFIXES } from '@las-flores/shared';
+import { lockRun, spendRunTime } from './RunClock.js';
+
+export { spendRunTime as spendTimeBlocks } from './RunClock.js';
 
 export type MoveResultOk = {
   success: true;
@@ -17,16 +20,6 @@ export type MoveResultFail = {
 
 export type MoveResultType = MoveResultOk | MoveResultFail;
 
-export interface SleepResult {
-  time_blocks: number;
-  credits: number;
-  current_day: number;
-  credits_deducted: number;
-  previous_day: number;
-  rent_paid: true;
-  overdraft: boolean;
-}
-
 export { modifyBalance, chargeCurrency, getBalances } from './PlayerStateRepository.write.currency.js';
 export { setDialogueChunkCursor, initDialogueChunkState } from './PlayerStateRepository.write.dialogue.js';
 
@@ -35,38 +28,10 @@ export async function spendTimeBlocksWithLocation(
   userId: string,
   amount: number
 ): Promise<{ time_blocks: number; current_location_id: string | null } | null> {
-  const result = await client.query(
-    `UPDATE player_states
-       SET time_blocks = time_blocks - $1, updated_at = NOW()
-     WHERE user_id = $2 AND time_blocks >= $1
-     RETURNING time_blocks, current_location_id`,
-    [amount, userId]
-  );
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
-}
-
-export async function spendTimeBlocks(
-  client: pg.PoolClient,
-  userId: string,
-  amount: number
-): Promise<{ success: true; remaining: number } | { success: false }> {
-  const lockResult = await client.query(
-    `SELECT time_blocks FROM player_states WHERE user_id = $1 FOR UPDATE`,
-    [userId]
-  );
-  if (lockResult.rows.length === 0) throw new Error('Player not found');
-
-  const currentTB = lockResult.rows[0].time_blocks;
-  if (currentTB < amount) return { success: false };
-
-  await client.query(
-    `UPDATE player_states SET time_blocks = time_blocks - $1, updated_at = NOW()
-     WHERE user_id = $2`,
-    [amount, userId]
-  );
-
-  return { success: true, remaining: currentTB - amount };
+  const spend = await spendRunTime(client, userId, amount);
+  if (!spend.success) return null;
+  const { rows } = await client.query('SELECT current_location_id FROM player_states WHERE user_id = $1', [userId]);
+  return { time_blocks: spend.remaining, current_location_id: rows[0]?.current_location_id ?? null };
 }
 
 export async function setDialogueCursor(
@@ -107,30 +72,23 @@ export async function move(
   targetLocationId: string,
   tbCost: number
 ): Promise<MoveResultType> {
+  await lockRun(client, userId);
   const lockResult = await client.query(
-    `SELECT time_blocks, current_location_id FROM player_states
-     WHERE user_id = $1 FOR UPDATE`,
+    `SELECT current_location_id FROM player_states WHERE user_id = $1 FOR UPDATE`,
     [userId]
   );
-  if (lockResult.rows.length === 0) throw new Error('Player not found');
-
-  const currentTB = lockResult.rows[0].time_blocks;
   const fromLocationId = lockResult.rows[0].current_location_id;
-
   if (fromLocationId === targetLocationId) {
     return { success: false, error: 'already_here' };
   }
-  if (currentTB < tbCost) {
+  const spend = await spendRunTime(client, userId, tbCost);
+  if (!spend.success) {
     return { success: false, error: 'exhausted' };
   }
 
   await client.query(
-    `UPDATE player_states
-       SET time_blocks = time_blocks - $1,
-           current_location_id = $2,
-           updated_at = NOW()
-     WHERE user_id = $3`,
-    [tbCost, targetLocationId, userId]
+    `UPDATE player_states SET current_location_id = $1, updated_at = NOW() WHERE user_id = $2`,
+    [targetLocationId, userId]
   );
 
   return {
@@ -138,52 +96,23 @@ export async function move(
     from_location_id: fromLocationId,
     to_location_id: targetLocationId,
     tb_cost: tbCost,
-    time_blocks_remaining: currentTB - tbCost,
+    time_blocks_remaining: spend.remaining,
   };
 }
 
-export async function sleep(
+/** Rent is always charged, into the red if need be. Waking up also leaves any open dialogue. */
+export async function chargeRent(
   client: pg.PoolClient,
   userId: string,
   rentAmount: number
-): Promise<SleepResult> {
-  const lockResult = await client.query(
-    `SELECT time_blocks, credits, current_day FROM player_states
-     WHERE user_id = $1 FOR UPDATE`,
-    [userId]
-  );
-  if (lockResult.rows.length === 0) throw new Error('Player not found');
-
-  const previousDay = lockResult.rows[0].current_day;
-
-  await client.query(
+): Promise<number> {
+  const { rows } = await client.query(
     `UPDATE player_states
-       SET time_blocks = 48,
-           current_day = current_day + 1,
-           current_node_id = NULL,
-           credits = credits - $1,
-           updated_at = NOW()
-     WHERE user_id = $2`,
+       SET current_node_id = NULL, credits = credits - $1, updated_at = NOW()
+     WHERE user_id = $2 RETURNING credits`,
     [rentAmount, userId]
   );
-
-  const newResult = await client.query(
-    `SELECT time_blocks, credits, current_day FROM player_states
-     WHERE user_id = $1`,
-    [userId]
-  );
-
-  const newCredits = newResult.rows[0].credits;
-
-  return {
-    time_blocks: newResult.rows[0].time_blocks,
-    credits: newCredits,
-    current_day: newResult.rows[0].current_day,
-    credits_deducted: rentAmount,
-    previous_day: previousDay,
-    rent_paid: true,
-    overdraft: newCredits < 0,
-  };
+  return rows[0].credits;
 }
 
 export async function setStoryBeat(
@@ -287,51 +216,6 @@ export async function mergeStats(
            updated_at = NOW()
      WHERE ps.user_id = $2`,
     [JSON.stringify(stats), userId]
-  );
-}
-
-export async function partialUpdate(
-  userId: string,
-  updates: {
-    time_blocks?: number;
-    credits?: number;
-    gold_credits?: number;
-    current_location_id?: string;
-    current_node_id?: string;
-  }
-): Promise<void> {
-  const clauses: string[] = [];
-  const params: any[] = [];
-  let i = 1;
-
-  if (updates.time_blocks !== undefined) {
-    clauses.push(`time_blocks = $${i++}`);
-    params.push(updates.time_blocks);
-  }
-  if (updates.credits !== undefined) {
-    clauses.push(`credits = $${i++}`);
-    params.push(updates.credits);
-  }
-  if (updates.gold_credits !== undefined) {
-    clauses.push(`gold_credits = $${i++}`);
-    params.push(updates.gold_credits);
-  }
-  if (updates.current_location_id !== undefined) {
-    clauses.push(`current_location_id = $${i++}`);
-    params.push(updates.current_location_id);
-  }
-  if (updates.current_node_id !== undefined) {
-    clauses.push(`current_node_id = $${i++}`);
-    params.push(updates.current_node_id);
-  }
-
-  if (clauses.length === 0) return;
-  clauses.push(`updated_at = NOW()`);
-  params.push(userId);
-
-  await queryOLTP(
-    `UPDATE player_states SET ${clauses.join(', ')} WHERE user_id = $${i}`,
-    params
   );
 }
 

@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { queryOLAP, withOLTPTransaction } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun, sleepRun } from '../database/repositories/RunClock.js';
 
 export function userStateCacheKey(userId: string): string {
   return `user:state:${userId}`;
@@ -32,57 +33,6 @@ export async function assemblePlayerState(userId: string) {
   };
 }
 
-export function validateUpdateField(value: any, name: string, min?: number, max?: number): { valid: boolean; error?: string } {
-  if (value === undefined) return { valid: true };
-
-  if (typeof value !== 'number' || !Number.isInteger(value)) {
-    return { valid: false, error: `${name} must be an integer` };
-  }
-
-  if (min !== undefined && value < min) {
-    return { valid: false, error: `${name} cannot be negative` };
-  }
-
-  if (max !== undefined && value > max) {
-    return { valid: false, error: `${name} must be between ${min} and ${max}` };
-  }
-
-  return { valid: true };
-}
-
-export function buildUpdateQuery(updates: { time_blocks?: number; credits?: number; gold_credits?: number; current_location_id?: string; current_node_id?: string }): { sql: string; values: any[] } {
-  const updateClauses: string[] = [];
-  const values: any[] = [];
-  let paramIndex = 1;
-
-  if (updates.time_blocks !== undefined) {
-    updateClauses.push(`time_blocks = $${paramIndex++}`);
-    values.push(updates.time_blocks);
-  }
-
-  if (updates.credits !== undefined) {
-    updateClauses.push(`credits = $${paramIndex++}`);
-    values.push(updates.credits);
-  }
-
-  if (updates.gold_credits !== undefined) {
-    updateClauses.push(`gold_credits = $${paramIndex++}`);
-    values.push(updates.gold_credits);
-  }
-
-  if (updates.current_location_id !== undefined) {
-    updateClauses.push(`current_location_id = $${paramIndex++}`);
-    values.push(updates.current_location_id);
-  }
-
-  if (updates.current_node_id !== undefined) {
-    updateClauses.push(`current_node_id = $${paramIndex++}`);
-    values.push(updates.current_node_id);
-  }
-
-  return { sql: updateClauses.join(', '), values };
-}
-
 export const MOVEMENT_TB_COST = 1;
 
 export type MoveResult =
@@ -110,20 +60,26 @@ export async function performMoveTransaction(
   targetLocationId: string
 ): Promise<MoveResult> {
   return withOLTPTransaction(async (client) => {
+    const run = await lockRun(client, userId);
     const fromResult = await client.query(
       'SELECT current_location_id FROM player_states WHERE user_id = $1',
       [userId]
     );
-    if (fromResult.rows.length === 0) throw new Error('Player not found');
     const fromLocationId = fromResult.rows[0].current_location_id;
 
-    const tbCost = fromLocationId === targetLocationId
+    let tbCost = fromLocationId === targetLocationId
       ? 0
       : await getTravelCost(client, fromLocationId, targetLocationId);
+    // The way home is always open: without it a player who is out of time could neither travel nor sleep.
+    if (tbCost > run.remaining && await isSleepLocation(client, targetLocationId)) tbCost = run.remaining;
 
-    const result = await PlayerStateRepository.move(client, userId, targetLocationId, tbCost);
-    return result;
+    return PlayerStateRepository.move(client, userId, targetLocationId, tbCost);
   });
+}
+
+async function isSleepLocation(client: PoolClient, sceneId: string): Promise<boolean> {
+  const { rows } = await client.query('SELECT metadata FROM scenes WHERE id = $1', [sceneId]);
+  return !!rows[0]?.metadata?.is_sleep_location;
 }
 
 export async function emitMoveAnalytics(
@@ -156,40 +112,44 @@ export type SleepResult = {
   current_day: number;
   credits_deducted: number;
   previous_day: number;
-  rent_paid: true;
+  rent_paid: boolean;
   overdraft: boolean;
+  /** This night was already slept: the answer to a retry. Nothing was charged now. */
+  already_slept?: true;
+  /** That was the run's last day: the run is over, there is no next day and no rent. */
+  run_ended?: true;
 };
 
+/** Null when `day` is neither the current day nor the one just slept through. */
 export async function performSleepTransaction(
-  userId: string
-): Promise<SleepResult> {
+  userId: string,
+  day: number
+): Promise<SleepResult | null> {
   return withOLTPTransaction(async (client) => {
-    // First: get the current day for analytics (before sleep overwrites it)
-    const stateResult = await client.query(
-      `SELECT current_day FROM player_states WHERE user_id = $1`,
-      [userId]
-    );
-    if (stateResult.rows.length === 0) throw new Error('Player not found');
-    const previousDay = stateResult.rows[0].current_day;
+    const run = await lockRun(client, userId);
+    if (day !== run.day && day !== run.day - 1) return null;
 
-    // Perform the sleep via repo (atomic under this transaction's client)
-    const result = await PlayerStateRepository.sleep(client, userId, RENT_AMOUNT);
+    const slept = day === run.day ? await sleepRun(client, run) : undefined;
+    if (slept && !slept.runEnded) {
+      const credits = await PlayerStateRepository.chargeRent(client, userId, RENT_AMOUNT);
+      await client.query(
+        `INSERT INTO bank_transactions (user_id, transaction_type, amount, description, balance_after, reference_type)
+         VALUES ($1, 'debit', $2, 'Daily Rent - Nakamura & Morgan LTD', $3, 'rent')`,
+        [userId, RENT_AMOUNT, credits]
+      );
+    }
 
-    // Bank transaction ledger entry
-    await client.query(
-      `INSERT INTO bank_transactions (user_id, transaction_type, amount, description, balance_after, reference_type)
-       VALUES ($1, 'debit', $2, 'Daily Rent - Nakamura & Morgan LTD', $3, 'rent')`,
-      [userId, RENT_AMOUNT, result.credits]
-    );
-
+    const { credits } = (await client.query('SELECT credits FROM player_states WHERE user_id = $1', [userId])).rows[0];
     return {
-      time_blocks: result.time_blocks,
-      credits: result.credits,
-      current_day: result.current_day,
-      credits_deducted: RENT_AMOUNT,
-      previous_day: previousDay,
-      rent_paid: true,
-      overdraft: result.overdraft,
+      time_blocks: slept?.remaining ?? run.remaining,
+      credits,
+      current_day: slept?.day ?? run.day,
+      credits_deducted: slept?.runEnded ? 0 : RENT_AMOUNT,
+      previous_day: day,
+      rent_paid: !slept?.runEnded,
+      overdraft: credits < 0,
+      ...(slept ? {} : { already_slept: true as const }),
+      ...(slept?.runEnded ? { run_ended: true as const } : {}),
     };
   });
 }

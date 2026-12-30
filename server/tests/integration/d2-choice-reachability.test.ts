@@ -7,6 +7,7 @@ import { deleteCache, invalidatePattern, closeRedis } from '@las-flores/infra';
 import { compileDialogueTree } from '../../src/content/compiler.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
 import type { DialogueNode } from '@las-flores/shared';
+import { removeRuns } from '../helpers/runClock.js';
 
 // ============================================================
 // D2 · Choice-reachability validation — regression test
@@ -165,6 +166,7 @@ afterAll(async () => {
   await queryOLTP(`UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL WHERE user_id = $1`, [TEST_USER_ID]);
   await queryOLTP(`DELETE FROM dialogue_chunks WHERE tree_id = $1`, [TEST_TREE_ID]);
   await queryOLTP(`DELETE FROM dialogue_trees WHERE id = $1`, [TEST_TREE_ID]);
+  await removeRuns(TEST_USER_ID);
   await queryOLTP(`DELETE FROM player_states WHERE user_id = $1`, [TEST_USER_ID]);
   await queryOLTP(`DELETE FROM users WHERE id = $1`, [TEST_USER_ID]);
   await queryOLTP(`DELETE FROM characters WHERE id = $1`, [MOCK_CHARACTER_ID]);

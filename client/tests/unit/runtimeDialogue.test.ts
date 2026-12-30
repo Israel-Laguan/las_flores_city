@@ -26,7 +26,7 @@ beforeEach(() => {
     if (path === '/sessions') return { revisionId: 'rev1' };
     if (path === '/games/active') return { run: null };
     if (path === '/games') return { gameId: GAME, runs: [] };
-    if (path.endsWith('/choose')) return { nextNode: { id: 'n2', text: 'bye', is_end: true }, availableChoices: [], tickResult: { clock: { timeBlocks: 6 } } };
+    if (path.endsWith('/choose')) return { nextNode: { id: 'n2', text: 'bye', is_end: true }, availableChoices: [], timeBlocksRemaining: 42 };
     return { currentNode: { id: 'n1', text: 'yo' }, availableChoices: choices };
   };
 });
@@ -62,6 +62,15 @@ describe('runtimeDialogue', () => {
     expect((await rd.startDialogue('d1')).success).toBe(true);
     expect(calls.some((c) => c.path === '/games/server-run/dialogues/d1')).toBe(true);
     expect(posts('/games')).toHaveLength(0);
+  });
+
+  it('a choice that ends the run closes the dialogue and offers a new run, with no canon question', async () => {
+    respond((p) => (p.endsWith('/choose')
+      ? { nextNode: { id: 'n2', text: 'late' }, availableChoices: choices, timeBlocksRemaining: 0, runEnded: true } : undefined));
+    await rd.startDialogue('d1');
+    expect((await rd.makeDialogueChoice('d1', 0)).data).toMatchObject({ is_end: true, time_blocks_remaining: 0 });
+    expect(prompts.map((p) => p.id)).toEqual(['runtime-new-run']);
+    expect((await rd.getActiveDialogue()).success).toBe(false);
   });
 
   it('with only past runs, asks before starting a new one', async () => {

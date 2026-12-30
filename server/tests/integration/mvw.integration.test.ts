@@ -20,6 +20,7 @@ import { playerRouter } from '../../src/routes/player.js';
 import { dialogueRouter } from '../../src/routes/dialogue.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis, getRedis } from '@las-flores/infra';
+import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -160,6 +161,7 @@ afterAll(async () => {
     server.close((e) => (e ? reject(e) : resolve()))
   );
   await pool.query('DELETE FROM player_dialogue_states WHERE user_id = $1', [TEST_USER_ID]);
+  await removeRuns(TEST_USER_ID);
   await pool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await pool.end();
@@ -174,10 +176,11 @@ async function resetPlayer(overrides: Partial<{
   const tb   = overrides.timeBlocks ?? 48;
   const node = 'nodeId' in overrides ? overrides.nodeId! : null;
   await pool.query(
-    `UPDATE player_states SET time_blocks = $1, current_location_id = $2,
-      current_node_id = $3, active_dialogue_id = NULL WHERE user_id = $4`,
-    [tb, loc, node, TEST_USER_ID]
+    `UPDATE player_states SET current_location_id = $1,
+      current_node_id = $2, active_dialogue_id = NULL WHERE user_id = $3`,
+    [loc, node, TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID, { remaining: tb });
   // Flush cached player state so every route reads fresh DB values
   await getRedis().del(`user:state:${TEST_USER_ID}`);
 }
@@ -355,11 +358,10 @@ describe(' Exhaustion Lock (49th move blocked)', () => {
     await resetPlayer({ timeBlocks: 0 });
     await post('/player/move', { target_location_id: CAFE_ID });
 
-    const row = await pool.query('SELECT time_blocks FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
-    expect(row.rows[0].time_blocks).toBe(0);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(0);
   });
 
-  test('Iterative drain: 48th move succeeds, simulated 49th blocked', async () => {
+  test('Iterative drain: 48th move succeeds, and the way home stays open after it', async () => {
     // Set to exactly 1 TB remaining
     await resetPlayer({ timeBlocks: 1 });
 
@@ -367,9 +369,10 @@ describe(' Exhaustion Lock (49th move blocked)', () => {
     expect(last.status).toBe(200);
     expect((await last.json()).data.time_blocks_remaining).toBe(0);
 
-    // Now at 0 TB — next move must be rejected
-    const over = await post('/player/move', { target_location_id: APARTMENT_ID });
-    expect(over.status).toBe(403);
+    // Now at 0 TB — the way home still works, for the time that is left
+    const home = await post('/player/move', { target_location_id: APARTMENT_ID });
+    expect(home.status).toBe(200);
+    expect((await home.json()).data).toMatchObject({ tb_cost: 0, time_blocks_remaining: 0 });
   });
 });
 
@@ -380,7 +383,7 @@ describe(' Illegal Sleep Locations', () => {
   test('Sleep at Café returns 403', async () => {
     await resetPlayer({ location: CAFE_ID });
 
-    const res  = await post('/player/sleep', {});
+    const res  = await post('/player/sleep', { day: 1 });
     const data = await res.json();
 
     expect(res.status).toBe(403);
@@ -390,20 +393,20 @@ describe(' Illegal Sleep Locations', () => {
 
   test('DB state is unchanged after rejected sleep', async () => {
     await resetPlayer({ location: CAFE_ID, timeBlocks: 10 });
-    await post('/player/sleep', {});
+    await post('/player/sleep', { day: 1 });
 
     const row = await pool.query(
-      'SELECT current_location_id, time_blocks FROM player_states WHERE user_id = $1',
+      'SELECT current_location_id FROM player_states WHERE user_id = $1',
       [TEST_USER_ID]
     );
     expect(row.rows[0].current_location_id).toBe(CAFE_ID);
-    expect(row.rows[0].time_blocks).toBe(10);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(10);
   });
 
   test('Sleep at Apartment succeeds (control case)', async () => {
     await resetPlayer({ location: APARTMENT_ID });
 
-    const res  = await post('/player/sleep', {});
+    const res  = await post('/player/sleep', { day: 1 });
     const data = await res.json();
 
     expect(res.status).toBe(200);

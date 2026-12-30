@@ -15,7 +15,8 @@ import {
 } from '@las-flores/api-contracts';
 import type { RelationshipStore, WorldPorts } from '../effects/ports.js';
 import { applyRelationshipDeltas, relationshipSnapshot, type RelationshipDeltaResult } from '../effects/relationship-delta.js';
-import { advanceTime, type TickResult } from '../effects/tick.js';
+import { endIfLastDayIsOver } from '../effects/run-clock.js';
+import { remainingBlocks, spendTime } from '../effects/tick.js';
 import type { DialogueProgress, DialogueProgressRepository, GameFlagRepository, GameRepository, GameVars } from '../state/ports.js';
 import { runEndingFor, type RunEnding } from '../state/run-endings.js';
 
@@ -28,6 +29,7 @@ export type DialogueChoiceErrorCode =
   | 'target_node_not_found'
   | 'target_condition_unmet'
   | 'cursor_mismatch'
+  | 'insufficient_time_blocks'
   | 'vault_item_missing'
   | 'world_ports_required';
 
@@ -147,7 +149,7 @@ export interface DialogueRewardResult {
 }
 
 export interface DialogueEffectPorts {
-  runs: Pick<GameRepository, 'assertPlayable' | 'recordEnding' | 'runExclusive'>;
+  runs: Pick<GameRepository, 'assertPlayable' | 'recordEnding' | 'endByTimeLimit' | 'runExclusive'>;
   flags: Pick<GameFlagRepository, 'getTrueFlags' | 'setFlag'>;
   progress: DialogueProgressRepository;
   world?: WorldPorts;
@@ -166,6 +168,8 @@ export interface ApplyDialogueChoiceInput {
   currentNodeId?: string;
   /** Drops relationship effects on characters that are not `named`; without it every authored target is trusted. */
   tierOf?: (characterSlug: string) => ContentTier | undefined;
+  /** The run is over once this day has no time left. Undefined: no limit. */
+  lastDay?: number;
 }
 
 export interface ApplyDialogueChoiceResult extends DialogueRewardResult {
@@ -177,10 +181,13 @@ export interface ApplyDialogueChoiceResult extends DialogueRewardResult {
   stateSet: Record<string, string>;
   statSet: Record<string, number>;
   storyBeat?: string;
-  tickResult?: TickResult;
+  /** What is left of today. Set when the choice took time. */
+  timeBlocksRemaining?: number;
   relationshipDelta?: RelationshipDeltaResult;
   /** This choice reached the run's ending: no further gameplay, the run now waits to be completed. */
   runEnding?: RunEnding;
+  /** This choice used up the run's last day: the run is completed. */
+  runEnded?: true;
 }
 
 interface EffectSource { claim: string; effects: DialogueEffects | undefined }
@@ -250,7 +257,7 @@ export function dialogueCursor(
 
 /**
  * Validates choice reachability (R11) and applies choice + destination node effects
- * (flags, time_block_cost via World Tick, and progress cursor).
+ * (flags, time_block_cost on the run's clock, and progress cursor).
  * Pass a transaction-bound `ports` (e.g. via `runInTransaction`) for atomic persistence.
  */
 export async function applyDialogueChoice(
@@ -318,17 +325,18 @@ async function applyLockedChoice(ports: DialogueEffectPorts, input: ApplyDialogu
     );
   }
 
+  // Before the other writes, so an adapter without transactions keeps nothing of a refused choice.
+  const clock = timeCost > 0 && ports.world ? await spendTime(ports.world, gameId, timeCost) : undefined;
+  if (timeCost > 0 && !clock) {
+    throw new DialogueChoiceError('insufficient_time_blocks', `choice '${choice.id}' takes ${timeCost} blocks, more than is left today`);
+  }
+
   const rewardResult = ports.rewards ? await applyRewards(ports.rewards, playerId, rewards) : {};
 
   const appliedFlags: string[] = [];
   for (const flagSlug of flagsToSet) {
     const res = await ports.flags.setFlag(playerId, gameId, flagSlug);
     if (res === 'set') appliedFlags.push(flagSlug);
-  }
-
-  let tickResult: TickResult | undefined;
-  if (timeCost > 0 && ports.world) {
-    tickResult = await advanceTime(ports.world, gameId, timeCost);
   }
 
   const relationshipDelta =
@@ -360,6 +368,8 @@ async function applyLockedChoice(ports: DialogueEffectPorts, input: ApplyDialogu
   });
   const runEnding = runEndingFor(postChoiceFlags);
   if (runEnding) await ports.runs.recordEnding(playerId, gameId, runEnding);
+  const runEnded = clock !== undefined && ports.world !== undefined
+    && (await endIfLastDayIsOver(ports.runs, ports.world.clock, playerId, gameId, input.lastDay));
 
   return {
     previousNodeId,
@@ -370,9 +380,10 @@ async function applyLockedChoice(ports: DialogueEffectPorts, input: ApplyDialogu
     stateSet,
     statSet,
     ...(storyBeat !== undefined ? { storyBeat } : {}),
-    ...(tickResult !== undefined ? { tickResult } : {}),
+    ...(clock ? { timeBlocksRemaining: remainingBlocks(clock) } : {}),
     ...(relationshipDelta !== undefined ? { relationshipDelta } : {}),
     ...rewardResult,
     ...(runEnding ? { runEnding } : {}),
+    ...(runEnded ? { runEnded } : {}),
   };
 }

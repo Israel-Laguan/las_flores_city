@@ -1,3 +1,4 @@
+import { RUN_CLOCK_JOIN } from '../database/repositories/RunClock.js';
 import { oltpPool } from '@las-flores/infra';
 
 /**
@@ -257,9 +258,10 @@ export class RelationshipDecayWorker {
             `SELECT DISTINCT ON (ur.user_id) ur.user_id AS id
                FROM user_relationships ur
                JOIN player_states ps ON ps.user_id = ur.user_id
+               ${RUN_CLOCK_JOIN}
               WHERE ur.last_interaction_day IS NOT NULL
                 AND ur.status <> 'ENDED'
-                AND ps.current_day > GREATEST(ur.last_interaction_day, COALESCE(ur.last_decay_day, ur.last_interaction_day))
+                AND clock.current_day > GREATEST(ur.last_interaction_day, COALESCE(ur.last_decay_day, ur.last_interaction_day))
                 ${cursor ? 'AND ur.user_id > $1' : ''}
               ORDER BY ur.user_id
               LIMIT ${DECAY_BATCH_SIZE}`,
@@ -320,7 +322,7 @@ export class RelationshipDecayWorker {
 
     try {
       const { rows: stateRows } = await client.query<{ current_day: number }>(
-        `SELECT current_day FROM player_states WHERE user_id = $1 FOR UPDATE`, [userId]
+        `SELECT clock.current_day FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1 FOR UPDATE OF ps`, [userId]
       );
 
       if (stateRows.length === 0) {

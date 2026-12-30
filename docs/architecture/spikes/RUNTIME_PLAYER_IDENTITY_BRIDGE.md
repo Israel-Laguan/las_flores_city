@@ -21,8 +21,7 @@ The tables exist in both databases: baseline migrations `004`/`010`/`013` in `db
 Option A behind a small `resolvePlayerId(userId)` port in `server/`, so C can replace it later without touching `api/runtime` handlers (they only see an opaque `playerId`).
 
 ## Other follow-ups found during #165/#169
-- **Clock mapping:** tick `timeBlocks` is *elapsed* in the day (0..47); legacy `player_states.time_blocks` is *remaining* (48 = 08:00). For remaining values 1..48, `elapsed = 48 - remaining`. A remaining value of 0 is an exhausted day, not a valid runtime time-of-day: the spike must decide whether to roll it to the next day at elapsed 0, and when to apply the resulting daily tick effects, or defer conversion until legacy rollover. Do not bridge this case until that policy and the single source of truth are decided.
-- **Tick callers:** `advanceTime` / `sleep` have no HTTP or event caller yet. Decide which endpoint/event drives them and run each tick inside `withOLTPTransaction` using `pgWorldPorts((t, p) => client.query(t, p))`.
+- **Clock mapping and tick callers:** decided and built. An exhausted day (0 remaining) is 48 blocks used, and only `POST /player/sleep` runs the daily tick. See "Runs" in [SCENE_CENTRIC_BACKEND.md](../SCENE_CENTRIC_BACKEND.md).
 - **Thread owner:** `runtime.story_threads` has no character column; inbox events fall back to `metadata.characterId`, then the thread id. Add a column or standardise the metadata key.
 - **dailyVibe decay:** legacy decayed a numeric vibe; the new column is a label. Define the label ladder or drop it.
 - **Integration coverage:** the Pg tick test lives in `server/tests/integration/db-baseline.test.ts`; it has not been run against a real DB yet.

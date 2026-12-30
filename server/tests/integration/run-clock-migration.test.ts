@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, test } from '@jest/globals';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import pg from 'pg';
+import { runMigrations } from '../../../db/src/migrate.js';
+
+// Migrations 116 (server/) and 015 (db/): legacy clocks are copied into runs, once.
+// Collision avoidance: a private scratch database (random suffix, dropped in afterAll), so no shared rows or locks.
+const ADMIN_URL = process.env.DATABASE_URL || 'postgresql://las_flores:las_flores_dev_password@localhost:5434/las_flores';
+const DB = `lf_clock_${randomBytes(4).toString('hex')}`;
+const MIGRATIONS = path.resolve(process.cwd(), '../db/migrations');
+const SERVER_SQL = path.resolve(process.cwd(), 'src/database/migrations/116_run_clock.sql');
+const DB_SQL = path.join(MIGRATIONS, 'oltp/015_run_clock.sql');
+const statements = (sql: string) => sql.slice(sql.indexOf('ALTER TABLE')).replace(/\n+COMMIT;\s*$/, '\n');
+
+describe('run clock migration', () => {
+  let admin: pg.Client;
+  let pool: pg.Pool;
+  let before: string; // db/migrations as they were before 015
+  const [noRun, playing, waiting, past] = Array.from({ length: 4 }, () => randomUUID()); // users
+  const game: Record<string, string> = {};
+  const clocks = async () => (await pool.query(
+    `SELECT m.user_id, g.game_id, g.status, g.current_day, g.time_blocks FROM runtime.games g JOIN identity.legacy_user_map m USING (player_id) ORDER BY g.created_at, g.game_id`)).rows;
+  const activeClock = async (user: string) => (await clocks()).filter((r) => r.user_id === user && r.status === 'active').map((r) => [r.current_day, r.time_blocks]);
+
+  beforeAll(async () => {
+    admin = new pg.Client({ connectionString: ADMIN_URL });
+    await admin.connect();
+    await admin.query(`CREATE DATABASE ${DB}`);
+    const url = new URL(ADMIN_URL);
+    url.pathname = `/${DB}`;
+    pool = new pg.Pool({ connectionString: url.toString(), max: 2 });
+    pool.on('error', () => undefined); // DROP DATABASE ... WITH (FORCE) may reach a closing client
+    before = await mkdtemp(path.join(os.tmpdir(), 'clock-migration-'));
+    await cp(MIGRATIONS, before, { recursive: true });
+    await rm(path.join(before, 'oltp/015_run_clock.sql'));
+    await runMigrations('oltp', before, { pool, env: {} });
+
+    // The part of the legacy table the copy reads.
+    await pool.query('CREATE TABLE public.player_states (user_id UUID PRIMARY KEY, current_day INT NOT NULL, time_blocks INT NOT NULL)');
+    const legacy = async (user: string, day: number, remaining: number) => pool.query('INSERT INTO public.player_states VALUES ($1, $2, $3)', [user, day, remaining]);
+    await legacy(noRun, 12, 0);
+    await legacy(playing, 9, 30);
+    await legacy(waiting, 20, 40);
+    await legacy(past, 3, 48);
+    const mint = async (key: string, user: string, status: string, clock: [number, number], ending = false) => {
+      const player = (await pool.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = $1', [user])).rows[0]?.player_id ?? randomUUID();
+      await pool.query('INSERT INTO identity.players (player_id, handle) VALUES ($1, $2) ON CONFLICT DO NOTHING', [player, `c_${player.slice(0, 8)}`]);
+      await pool.query('INSERT INTO identity.legacy_user_map (user_id, player_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [user, player]);
+      game[key] = (await pool.query(
+        `INSERT INTO runtime.games (player_id, status, ended_at, current_day, time_blocks, heroine, ending_id, ending_kind)
+         VALUES ($1, $2, CASE WHEN $2 <> 'active' THEN NOW() END, $3, $4, $5, $6, $7) RETURNING game_id`,
+        [player, status, ...clock, ...(ending ? ['camila_santander', 'camila_santander_lover', 'romance'] : [null, null, null])])).rows[0].game_id;
+    };
+    await mint('playing', playing, 'active', [2, 5]);
+    await mint('waiting', waiting, 'active', [4, 7], true);
+    await mint('past', past, 'abandoned', [15, 3]);
+    await pool.query(`INSERT INTO runtime.relationships (game_id, character_id, last_encounter_day, last_decay_day) VALUES ($1, 'hana', 1, 2)`, [game.playing]);
+    await pool.query(
+      `INSERT INTO runtime.commitments (game_id, commitment_id, character_id, deadline_day, status) VALUES ($1, 'open', 'hana', 4, 'PENDING'), ($1, 'done', 'hana', 1, 'MET')`, [game.playing]);
+  }, 60_000);
+
+  afterAll(async () => {
+    await pool?.end();
+    await admin?.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);
+    await admin?.end();
+    if (before) await rm(before, { recursive: true, force: true });
+  });
+
+  test('both migration sets run the same statements', async () => {
+    expect(statements(await readFile(SERVER_SQL, 'utf8'))).toBe(statements(await readFile(DB_SQL, 'utf8')));
+  });
+
+  test('a copy that fails leaves nothing behind, and the next run does it all', async () => {
+    await pool.query('ALTER TABLE public.player_states RENAME COLUMN time_blocks TO broken');
+    await expect(runMigrations('oltp', MIGRATIONS, { pool, env: {} })).rejects.toThrow(/015_run_clock/);
+    expect((await pool.query(`SELECT to_regclass('runtime.legacy_copies') AS t`)).rows[0].t).toBeNull();
+    await pool.query('ALTER TABLE public.player_states RENAME COLUMN broken TO time_blocks');
+    expect((await runMigrations('oltp', MIGRATIONS, { pool, env: {} })).applied).toEqual(['015_run_clock.sql']);
+  });
+
+  test('every player has an active run on the clock they saw; ended and past runs keep theirs', async () => {
+    expect(await activeClock(noRun)).toEqual([[12, 48]]); // no time left that day
+    expect(await activeClock(playing)).toEqual([[9, 18]]);
+    expect(await activeClock(waiting)).toEqual([[4, 7]]);
+    expect(await activeClock(past)).toEqual([[3, 0]]);
+    expect((await clocks()).find((r) => r.game_id === game.past)).toMatchObject({ status: 'abandoned', current_day: 15, time_blocks: 3 });
+    expect((await pool.query('SELECT 1 FROM public.player_states')).rowCount).toBe(4);
+  });
+
+  test('days stored with a run move with its clock, settled promises do not', async () => {
+    expect((await pool.query('SELECT last_encounter_day, last_decay_day FROM runtime.relationships')).rows).toEqual([{ last_encounter_day: 8, last_decay_day: 9 }]);
+    expect((await pool.query('SELECT commitment_id, deadline_day FROM runtime.commitments ORDER BY 1')).rows).toEqual([{ commitment_id: 'done', deadline_day: 1 }, { commitment_id: 'open', deadline_day: 11 }]);
+  });
+
+  test('running it again overwrites nothing players did since', async () => {
+    await pool.query('UPDATE runtime.games SET current_day = 10, time_blocks = 1 WHERE game_id = $1', [game.playing]);
+    const rows = await clocks();
+    await pool.query(await readFile(DB_SQL, 'utf8'));
+    expect(await clocks()).toEqual(rows);
+  });
+
+  test('the runtime role cannot touch the copy marker', async () => {
+    const { rows } = await pool.query(`SELECT has_table_privilege('runtime', 'runtime.legacy_copies', 'SELECT, INSERT, UPDATE, DELETE') AS ok`);
+    expect(rows[0].ok).toBe(false);
+  });
+});

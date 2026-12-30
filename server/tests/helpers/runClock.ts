@@ -1,0 +1,36 @@
+import { oltpPool, withOLTPTransaction } from '@las-flores/infra';
+import { RUN_CLOCK_JOIN, lockRun } from '../../src/database/repositories/RunClock.js';
+
+const removePlayers = (userIds: string[], identities: boolean) => withOLTPTransaction(async (client) => {
+  const { rows } = await client.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
+  const players = rows.map((r) => r.player_id);
+  for (const table of ['relationships', 'story_threads', 'commitments', 'inbox_events']) {
+    await client.query(`DELETE FROM runtime.${table} WHERE game_id IN (SELECT game_id FROM runtime.games WHERE player_id = ANY($1))`, [players]);
+  }
+  for (const table of ['game_resolution', 'game_dialogue_progress', 'game_flags', 'discovered_endings', 'games']) {
+    await client.query(`DELETE FROM runtime.${table} WHERE player_id = ANY($1)`, [players]);
+  }
+  if (!identities) return;
+  await client.query('DELETE FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
+  await client.query('DELETE FROM identity.players WHERE player_id = ANY($1)', [players]);
+});
+
+/** Removes every run and the identity of these users. Call it in afterAll: deleting a user does not reach its runs. */
+export const removeRuns = (...userIds: string[]): Promise<void> => removePlayers(userIds, true);
+
+/** Gives the user one fresh active run at this clock. The user needs a player_states row. */
+export async function startRunAt(userId: string, clock: { day?: number; remaining?: number } = {}): Promise<{ playerId: string; gameId: string }> {
+  await removePlayers([userId], false); // the identity stays: a running router remembers it
+  return withOLTPTransaction(async (client) => {
+    const { playerId, gameId } = await lockRun(client, userId);
+    await client.query('UPDATE runtime.games SET current_day = $2, time_blocks = 48 - $3::int WHERE game_id = $1',
+      [gameId, clock.day ?? 1, clock.remaining ?? 48]);
+    return { playerId, gameId };
+  });
+}
+
+/** The clock as the API shows it, with blocks remaining. */
+export async function readClock(userId: string): Promise<{ current_day: number; time_blocks: number }> {
+  const { rows } = await oltpPool.query(`SELECT clock.current_day, clock.time_blocks FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0];
+}

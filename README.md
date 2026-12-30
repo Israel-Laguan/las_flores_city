@@ -270,8 +270,8 @@ The `admin/` Next.js panel is a 28-page App Router app that talks directly to th
 |----------|--------|-------------|
 | `/health` | GET | Server health check |
 | `/player/state` | GET | Get player state (authenticated) |
-| `/player/spend-time-blocks` | POST | Spend time blocks |
-| `/player/set-flag` | POST | Set a player flag |
+| `/player/move` | POST | Travel to a location |
+| `/player/sleep` | POST | End the given day (`{ day }`) and pay rent |
 | `/location/:id` | GET | Get location details |
 | `/location/:id/dialogues` | GET | Get available dialogues |
 | `/dialogue/:id` | GET | Get dialogue tree |

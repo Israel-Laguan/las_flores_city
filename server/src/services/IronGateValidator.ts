@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { withOLTPTransaction } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun } from '../database/repositories/RunClock.js';
 import {
   processBreakthroughSolve,
   type BreakthroughResult,
@@ -122,6 +123,7 @@ export class IronGateValidator {
     targetSpeakerId?: string
   ): Promise<ValidationResult> {
     return withOLTPTransaction(async (client: pg.PoolClient) => {
+      await lockRun(client, userId);
       const result: ValidationResult = { success: true };
       const effectiveSpeakerId = leaf.target_speaker_id ?? targetSpeakerId;
 

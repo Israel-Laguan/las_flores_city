@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ActiveRunExistsError,
   GameNotFoundError,
+  TIME_LIMIT_ENDING,
   type RunEnding,
   type GameFlagRepository,
   type GameRepository,
@@ -305,6 +306,23 @@ export function gameStateContract(
       expect(await ctx.resolutions.get(p, gameId)).toBeUndefined();
     });
 
+    test('the day limit ends a run once, without canon, and never replaces an ending', async () => {
+      const p = newPlayer();
+      const { gameId } = await ctx.games.startGame(p);
+      expect((await ctx.games.getGame(p, gameId))?.status).toBe('active');
+      expect(await ctx.games.endByTimeLimit(p, gameId)).toBe(true);
+      expect(await ctx.games.endByTimeLimit(p, gameId)).toBe(false);
+      const over = await ctx.games.getGame(p, gameId);
+      expect(over).toMatchObject({ status: 'completed', canon: false, ending: TIME_LIMIT_ENDING });
+      expect(over?.endedAt).not.toBeNull();
+      await expect(ctx.games.assertPlayable(p, gameId)).rejects.toMatchObject({ code: 'run_ended' });
+      await expect(ctx.games.completeRun(p, gameId, true)).rejects.toMatchObject({ code: 'run_ended' });
+
+      const romance = await endedRun(p);
+      expect(await ctx.games.endByTimeLimit(p, romance)).toBe(false);
+      expect(await ctx.games.getGame(p, romance)).toMatchObject({ status: 'active', ending: LOVER });
+    });
+
     test('another player cannot settle or play a run', async () => {
       const p = newPlayer();
       const other = newPlayer();
@@ -313,6 +331,9 @@ export function gameStateContract(
         () => ctx.games.completeRun(other, gameId, true), () => ctx.games.abandonRun(other, gameId), () => ctx.games.assertPlayable(other, gameId),
       ]) await expect(attempt()).rejects.toBeInstanceOf(GameNotFoundError);
       expect(await ctx.games.getGame(p, gameId)).toMatchObject({ status: 'active', canon: false });
+      const open = (await nextRun(p, gameId)).gameId;
+      await ctx.games.endByTimeLimit(other, open).catch((e) => expect(e).toBeInstanceOf(GameNotFoundError));
+      expect((await ctx.games.getGame(p, open))?.status).toBe('active');
     });
 
     test('canon flags appear only in later runs of the same player', async () => {

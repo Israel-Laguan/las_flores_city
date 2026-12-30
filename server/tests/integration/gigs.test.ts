@@ -13,6 +13,7 @@ import express from 'express';
 import { gigsRouter } from '../../src/routes/gigs.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis } from '@las-flores/infra';
+import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -50,9 +51,10 @@ async function get(path: string) {
 
 async function resetPlayer(timeBlocks: number, credits: number) {
   await oltpPool.query(
-    `UPDATE player_states SET time_blocks = $1, credits = $2, updated_at = NOW() WHERE user_id = $3`,
-    [timeBlocks, credits, TEST_USER_ID]
+    `UPDATE player_states SET credits = $1, updated_at = NOW() WHERE user_id = $2`,
+    [credits, TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID, { remaining: timeBlocks });
 }
 
 beforeAll(async () => {
@@ -107,6 +109,7 @@ afterAll(async () => {
     );
   }
   await oltpPool.query('DELETE FROM bank_transactions WHERE user_id = $1', [TEST_USER_ID]);
+  await removeRuns(TEST_USER_ID);
   await oltpPool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM scenes WHERE id = $1', [APARTMENT_ID]);
@@ -146,10 +149,10 @@ describe(' POST /gigs/execute happy path', () => {
     expect(data.newTimeBlocks).toBe(48 - 16); // 32
 
     const row = await oltpPool.query(
-      'SELECT time_blocks, credits FROM player_states WHERE user_id = $1',
+      'SELECT credits FROM player_states WHERE user_id = $1',
       [TEST_USER_ID]
     );
-    expect(row.rows[0].time_blocks).toBe(32);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(32);
     expect(row.rows[0].credits).toBe(150); // 100 + 50
   });
 });
@@ -166,10 +169,10 @@ describe(' Insufficient TBs', () => {
     expect(data.error).toBe('INSUFFICIENT_TIME_BLOCKS');
 
     const row = await oltpPool.query(
-      'SELECT time_blocks, credits FROM player_states WHERE user_id = $1',
+      'SELECT credits FROM player_states WHERE user_id = $1',
       [TEST_USER_ID]
     );
-    expect(row.rows[0].time_blocks).toBe(10);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(10);
     expect(row.rows[0].credits).toBe(100);
   });
 });

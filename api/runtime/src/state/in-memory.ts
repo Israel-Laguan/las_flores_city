@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { canonCommittedFlag, validateWritableFlagSlug } from '@las-flores/api-contracts';
 import type { FlagStateRepository } from '../flags.js';
-import type { RunEnding } from './run-endings.js';
+import { TIME_LIMIT_ENDING, type RunEnding } from './run-endings.js';
 import {
   ActiveRunExistsError,
   GameNotFoundError,
@@ -81,6 +81,14 @@ export class InMemoryGameRepository implements GameRepository {
     if (run.status === 'active') run.ending ??= { ...ending };
   }
 
+  async endByTimeLimit(playerId: string, gameId: string): Promise<boolean> {
+    const run = this.require(playerId, gameId);
+    if (run.status !== 'active' || run.ending) return false;
+    run.ending = { ...TIME_LIMIT_ENDING };
+    this.end(run, 'completed', false);
+    return true;
+  }
+
   async completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game> {
     return this.runExclusive(gameId, async () => this.completeNow(playerId, gameId, canon));
   }
@@ -114,7 +122,7 @@ export class InMemoryGameRepository implements GameRepository {
     const own = this.endedOrder.indexOf(gameId);
     return (own < 0 ? this.endedOrder : this.endedOrder.slice(0, own)).flatMap((id) => {
       const g = this.games.get(key(playerId, id));
-      return g?.canon && g.ending ? [g.ending.heroine] : [];
+      return g?.canon && g.ending?.heroine ? [g.ending.heroine] : [];
     });
   }
 

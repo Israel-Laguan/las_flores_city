@@ -5,6 +5,7 @@ import express from 'express';
 import { playerRouter } from '../../src/routes/player.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis } from '@las-flores/infra';
+import { removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -82,6 +83,7 @@ afterAll(async () => {
   await pool.query('DELETE FROM bank_transactions WHERE user_id = $1', [TEST_USER_ID]);
   // Null out FK references to scenes before deleting them
   await pool.query('UPDATE player_states SET current_location_id = NULL WHERE current_location_id IN ($1, $2)', [APARTMENT_ID, CAFE_ID]);
+  await removeRuns(TEST_USER_ID);
   await pool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   // Clean up test-specific fixtures: scenes and district created by this suite.
@@ -96,9 +98,10 @@ afterAll(async () => {
 beforeEach(async () => {
   await ensureSleepFixtures(pool, analyticsPool);
   await pool.query(
-    `UPDATE player_states SET time_blocks = 48, credits = 100, current_location_id = $1, current_day = 1, current_node_id = NULL WHERE user_id = $2`,
+    `UPDATE player_states SET credits = 100, current_location_id = $1, current_node_id = NULL WHERE user_id = $2`,
     [APARTMENT_ID, TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID);
   await pool.query('DELETE FROM bank_transactions WHERE user_id = $1', [TEST_USER_ID]);
   await analyticsPool.query('DELETE FROM player_events WHERE user_id = $1 AND event_type = $2', [TEST_USER_ID, 'sleep']);
 });
@@ -109,6 +112,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
     const data = await res.json();
 
@@ -123,6 +127,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
     const data = await res.json();
 
@@ -142,6 +147,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
     const data = await res.json();
 
@@ -160,6 +166,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
     const data = await res.json();
 
@@ -173,6 +180,7 @@ describe('POST /player/sleep', () => {
     await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
 
     const result = await pool.query(
@@ -201,6 +209,7 @@ describe('POST /player/sleep', () => {
     await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
 
     const result = await pool.query(
@@ -216,6 +225,7 @@ describe('POST /player/sleep', () => {
     await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
 
     const result = await analyticsPool.query(
@@ -252,6 +262,7 @@ describe('POST /player/sleep', () => {
     const res1 = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 1 }),
     });
     const data1 = await res1.json();
     expect(data1.data.current_day).toBe(2);
@@ -259,6 +270,7 @@ describe('POST /player/sleep', () => {
     const res2 = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ day: 2 }),
     });
     const data2 = await res2.json();
     expect(data2.data.current_day).toBe(3);

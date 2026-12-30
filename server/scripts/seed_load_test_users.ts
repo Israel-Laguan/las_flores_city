@@ -56,9 +56,15 @@ async function seedUsers(): Promise<void> {
        VALUES ($1, '550e8400-e29b-41d4-a716-446655440002', 48, 100, 0, 1, 'prologue', '{}'::jsonb, 'neutral')
        ON CONFLICT (user_id) DO UPDATE SET
          current_location_id = EXCLUDED.current_location_id,
-         time_blocks = 48,
          credits = 100,
          alignment = 'neutral'`,
+      [userId]
+    );
+    // A user from an earlier seed already has a run, and the clock lives there.
+    await queryOLTP(
+      `UPDATE runtime.games g SET current_day = 1, time_blocks = 0
+         FROM identity.legacy_user_map m
+        WHERE m.user_id = $1 AND g.player_id = m.player_id AND g.status = 'active' AND g.ending_id IS NULL`,
       [userId]
     );
 

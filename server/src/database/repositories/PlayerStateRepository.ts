@@ -38,16 +38,6 @@ export type MoveResultFail = {
 
 export type MoveResultType = MoveResultOk | MoveResultFail;
 
-export interface SleepResult {
-  time_blocks: number;
-  credits: number;
-  current_day: number;
-  credits_deducted: number;
-  previous_day: number;
-  rent_paid: true;
-  overdraft: boolean;
-}
-
 // ── Read Methods ───────────────────────────────────────────────
 
 export {
@@ -72,7 +62,7 @@ export {
   initDialogueChunkState,
   clearDialogueAndSimulation,
   move,
-  sleep,
+  chargeRent,
   setStoryBeat,
   setAlignment,
   enterSimulation,
@@ -80,7 +70,6 @@ export {
   mergeState,
   mergeStats,
   mergeStatsClamped,
-  partialUpdate,
   createForNewUser,
 } from './PlayerStateRepository.write.js';
 
@@ -106,7 +95,7 @@ export class PlayerStateRepository {
   static initDialogueChunkState = writeMethods.initDialogueChunkState;
   static clearDialogueAndSimulation = writeMethods.clearDialogueAndSimulation;
   static move = writeMethods.move;
-  static sleep = writeMethods.sleep;
+  static chargeRent = writeMethods.chargeRent;
   static setStoryBeat = writeMethods.setStoryBeat;
   static setAlignment = writeMethods.setAlignment;
   static enterSimulation = writeMethods.enterSimulation;
@@ -114,6 +103,5 @@ export class PlayerStateRepository {
   static mergeState = writeMethods.mergeState;
   static mergeStats = writeMethods.mergeStats;
   static mergeStatsClamped = writeMethods.mergeStatsClamped;
-  static partialUpdate = writeMethods.partialUpdate;
   static createForNewUser = writeMethods.createForNewUser;
 }

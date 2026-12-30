@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { RunConflictError } from '@las-flores/api-runtime';
 import express, { Response, NextFunction } from 'express';
 import {
   AuthRequest,
@@ -462,6 +463,7 @@ commsRouter.post(
       const isEnd = !startNode.choices || startNode.choices.length === 0;
       return res.json(ok(toDetail(created, choices, isEnd)));
     } catch (e: any) {
+      if (e instanceof RunConflictError) return res.status(409).json(err(e.code));
       console.error('comms.start error:', e);
       return res.status(500).json(err(e?.message ?? 'internal_error'));
     }

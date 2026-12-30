@@ -5,6 +5,7 @@ import {
   type BreakthroughResult,
 } from './dialogue-breakthrough-helpers.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { RUN_CLOCK_JOIN, lockRun } from '../database/repositories/RunClock.js';
 import {
   getRelationshipForFilter,
   getRelationshipUpdatedAts,
@@ -102,7 +103,8 @@ export interface UserResolutionContext {
 export async function captureUserResolutionContext(userId: string): Promise<UserResolutionContext> {
   const [stateRes, mystRes, nsfwRes, activeRes] = await Promise.all([
     queryOLTP<{ alignment: string | null; story_beat: string | null; flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; time_blocks: number }>(
-      `SELECT alignment, story_beat, flags, state, stats, time_blocks FROM player_states WHERE user_id = $1`,
+      `SELECT ps.alignment, ps.story_beat, ps.flags, ps.state, ps.stats, clock.time_blocks
+         FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     ),
     queryOLTP<{ mystery_id: string }>(
@@ -136,7 +138,8 @@ export async function getCurrentResolutionContext(
 ): Promise<UserResolutionContext> {
   const [stateRes, mystRes, nsfwRes, activeRes] = await Promise.all([
     client.query(
-      `SELECT alignment, COALESCE(story_beat, 'prologue') as story_beat, flags, state, stats, time_blocks FROM player_states WHERE user_id = $1`,
+      `SELECT ps.alignment, COALESCE(ps.story_beat, 'prologue') as story_beat, ps.flags, ps.state, ps.stats, clock.time_blocks
+         FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     ),
     client.query(
@@ -738,9 +741,10 @@ export async function processChoiceInTransaction(
   nodes: any
 ): Promise<ProcessChoiceResult> {
   try {
-    return await withOLTPTransaction((client) =>
-      processChoice(client, userId, dialogueId, choiceIndex, chosenOption, currentNodeId, nodes)
-    );
+    return await withOLTPTransaction(async (client) => {
+      await lockRun(client, userId);
+      return processChoice(client, userId, dialogueId, choiceIndex, chosenOption, currentNodeId, nodes);
+    });
   } catch (err) {
     if (err instanceof ChoiceFailureError) {
       return { success: false, error: err.errorCode };

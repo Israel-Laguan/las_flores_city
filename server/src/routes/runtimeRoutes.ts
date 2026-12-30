@@ -1,5 +1,6 @@
 // SC-510: thin Express mount for the framework-free runtime handlers (api/runtime/src/serve).
 // Auth: legacy authMiddleware supplies req.userId, mapped to an identity.players id (PgPlayerIdentityBridge) and passed on as the handler's playerId.
+import { deleteCache, invalidatePattern } from '@las-flores/infra';
 import express, { type Response } from 'express';
 import {
   RevisionScopedLookup, createDialogueChoiceHandler, createDialogueHandler, createEndingsHandler,
@@ -12,9 +13,15 @@ import {
   PgGameRepository, PgPlayerIdentityBridge, PgRelationshipRepository, PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository,
   pgWorldPorts, withOLTPTransaction,
 } from '@las-flores/db';
+import { lastRunDay } from '../database/repositories/RunClock.js';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 import { resolveSpeakersBySlug } from '../services/dialogueSpeakers.js';
+import { invalidateCaches } from './comms.js';
+import { userStateCacheKey } from './player-helpers.js';
 import { afterRuntimeRewards, runtimeRewards } from '../services/runtimeRewards.js';
+
+/** What the phone apps and the map cache per player describes the current run: drop it when a run starts or ends. */
+const clearRunCaches = (userId: string) => Promise.all([invalidateCaches(userId), invalidatePattern(`user:location:${userId}:*`)]);
 
 export function createRuntimeRouter(): express.Router {
   const identity = new PgPlayerIdentityBridge();
@@ -39,6 +46,7 @@ export function createRuntimeRouter(): express.Router {
       games,
       lookup,
       ports: { runs: games, flags, progress },
+      lastDay: lastRunDay(),
       runInTransaction: (fn) =>
         withOLTPTransaction((client) => {
           const q = client.query.bind(client) as never;
@@ -78,20 +86,31 @@ export function createRuntimeRouter(): express.Router {
     }
   };
 
+  const settling = (h: (r: HandlerRequest) => Promise<HandlerResponse>) => mount(async (r, userId) => {
+    const out = await h(r);
+    if (out.status < 300) await clearRunCaches(userId);
+    return out;
+  });
+
   const router = express.Router();
   router.use(authMiddleware);
   router.post('/sessions', mount(handlers.session));
-  router.post('/games', mount(handlers.game));
+  router.post('/games', settling(handlers.game));
   router.get('/games', mount(handlers.listGames));
   router.get('/games/active', mount(handlers.activeGame));
-  router.post('/games/:gameId/complete', mount(handlers.completeGame));
-  router.post('/games/:gameId/abandon', mount(handlers.abandonGame));
+  router.post('/games/:gameId/complete', settling(handlers.completeGame));
+  router.post('/games/:gameId/abandon', settling(handlers.abandonGame));
   router.get('/games/:gameId/scenes/:slug', mount(handlers.scene));
   router.get('/games/:gameId/locations/:locationId/scenes', mount(handlers.locationScenes));
   router.get('/games/:gameId/dialogues/:slug', mount(handlers.dialogue));
   router.post('/games/:gameId/dialogues/:slug/choose', mount(async (r, userId) => {
     const out = await handlers.dialogueChoice(userId)(r);
-    if (out.status === 200) await afterRuntimeRewards(userId, r.params?.slug ?? '', (out.body as { data: Partial<ApplyDialogueChoiceResult> }).data);
+    if (out.status === 200) {
+      const { data } = out.body as { data: Partial<ApplyDialogueChoiceResult> };
+      await afterRuntimeRewards(userId, r.params?.slug ?? '', data);
+      if (data.runEnding || data.runEnded) await clearRunCaches(userId);
+      else if (data.timeBlocksRemaining !== undefined) await deleteCache(userStateCacheKey(userId));
+    }
     return out;
   }));
   router.post('/games/:gameId/hangout', mount(handlers.hangout));

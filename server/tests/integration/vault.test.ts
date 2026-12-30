@@ -15,6 +15,7 @@ import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis, deleteCache, invalidatePattern } from '@las-flores/infra';
 import { MediaSigner } from '../../src/services/MediaSigner.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
+import { removeRuns } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -153,6 +154,7 @@ afterAll(async () => {
   );
   await oltpPool.query('DELETE FROM player_vault WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM player_dialogue_states WHERE user_id = $1', [TEST_USER_ID]);
+  await removeRuns(TEST_USER_ID);
   await oltpPool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await oltpPool.end();

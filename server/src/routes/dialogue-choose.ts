@@ -11,6 +11,7 @@ import { DialogueResolver } from '../services/DialogueResolver.js';
 import { IronGateValidator } from '../services/IronGateValidator.js';
 import { appendTBReceipt } from '../services/ReceiptRenderer.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun } from '../database/repositories/RunClock.js';
 import { deleteCache } from '@las-flores/infra';
 import { handleAlignmentSideEffects, handleBreakthroughSideEffects, handleJoinMystery } from './dialogue-side-effects.js';
 import { handleLegacyChoiceIndex } from './dialogue-legacy.js';
@@ -31,7 +32,7 @@ export async function handleChoose(req: any, res: any): Promise<any> {
     const { current_chunk_id, choice_id, choiceIndex } = req.body;
 
     if (choiceIndex !== undefined && !current_chunk_id && !choice_id) {
-      return handleLegacyChoiceIndex(req, res, id, userId, choiceIndex);
+      return await handleLegacyChoiceIndex(req, res, id, userId, choiceIndex);
     }
 
     if (!current_chunk_id || !choice_id) {
@@ -131,7 +132,7 @@ export async function handleChoose(req: any, res: any): Promise<any> {
     }
 
     if (!leaf) {
-      return handleIntraChunkChoice(id, userId, current_chunk_id, choice_id, matchedChoice, currentChunk, effectiveNodes, baseLeaves, cursor, res);
+      return await handleIntraChunkChoice(id, userId, current_chunk_id, choice_id, matchedChoice, currentChunk, effectiveNodes, baseLeaves, cursor, res);
     }
 
     return await handleChunkBoundaryChoice(id, userId, current_chunk_id, choice_id, currentChunk, leaf, cursor, res, effectiveNodes);
@@ -418,7 +419,7 @@ async function handleChunkBoundaryChoice(
   const nextNode = finalNodes[nextNodeId];
 
   await persistChunkBoundaryState(
-    userId, currentChunk.tree_id, nextNodeId, nextChunkId, choiceId, currentChunkId
+    userId, currentChunk.tree_id, nextNodeId, nextChunkId, choiceId, currentChunkId, leaf.type === 'FREE'
   );
 
   await handleChunkBoundarySideEffects(
@@ -489,10 +490,11 @@ function applyTBReceipt(mergedNodes: Record<string, any>, nextNodeId: string, tb
  * Persist the post-boundary cursor state (player_states + player_dialogue_states).
  * Called after a successful chunk-boundary choice. Writes both the logical
  * node and the owning chunk id atomically.
+ * `checkRun`: a FREE leaf reaches this as its first write. A GUARDED one already checked the run, and may have ended it.
  */
 export async function persistChunkBoundaryState(
   userId: string, treeId: string, nextNodeId: string,
-  nextChunkId: string, choiceId: string, currentChunkId: string
+  nextChunkId: string, choiceId: string, currentChunkId: string, checkRun = false
 ) {
   // `active_dialogue_id` is FK-constrained to dialogue_trees(id), but the route's
   // `:id` (`dialogueId` from handleChoose) is the *chunk* id the client posts as
@@ -502,6 +504,7 @@ export async function persistChunkBoundaryState(
   // the chunk id here is exactly what produced the uncaught
   // `player_states_active_dialogue_id_fkey` violation on chunk-boundary crossings.
   await withOLTPTransaction(async (client) => {
+    if (checkRun) await lockRun(client, userId);
     await PlayerStateRepository.setDialogueCursor(client, userId, nextNodeId, treeId);
     await PlayerStateRepository.setDialogueChunkCursor(
       client, userId, treeId, nextChunkId, nextNodeId,

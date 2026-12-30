@@ -99,7 +99,7 @@ export type {
 } from './state/ports.js';
 export { ActiveRunExistsError, GameNotFoundError, RunConflictError } from './state/ports.js';
 export type { RunEnding } from './state/run-endings.js';
-export { RUN_ENDING_FLAGS, runEndingFor } from './state/run-endings.js';
+export { RUN_ENDING_FLAGS, TIME_LIMIT_ENDING, runEndingFor } from './state/run-endings.js';
 export {
   InMemoryDialogueProgressRepository,
   InMemoryGameFlagRepository,
@@ -116,7 +116,8 @@ export { NoActiveRevisionError, extractRevisionPin, requirePinnedRevision, start
 
 // World Tick (#165)
 export type { Commitment, InboxEvent, Relationship, StoryThread, ThreadState, WorldClock, WorldPorts } from './effects/ports.js';
-export { advanceTime, sleep, DEFAULT_BLOCKS_PER_DAY } from './effects/tick.js';
+export { advanceTime, remainingBlocks, sleep, spendTime, DEFAULT_BLOCKS_PER_DAY } from './effects/tick.js';
+export { LAST_RUN_DAY, endIfLastDayIsOver, sleepInRun } from './effects/run-clock.js';
 export type { TickOptions, TickResult } from './effects/tick.js';
 export { interruptingThreads } from './effects/inbox.js';
 export { inMemoryWorld } from './effects/in-memory.js';

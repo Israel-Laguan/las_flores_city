@@ -1,7 +1,9 @@
 import express, { type Response } from 'express';
+import { RunConflictError } from '@las-flores/api-runtime';
 import { withOLTPTransaction } from '@las-flores/infra';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun } from '../database/repositories/RunClock.js';
 import { applyRelationshipDelta, getRelationship } from '../database/repositories/RelationshipRepository.js';
 
 export const relationshipsRouter = express.Router();
@@ -39,11 +41,9 @@ relationshipsRouter.post('/:characterId/interact', authMiddleware, async (req: A
         'SELECT 1 FROM characters WHERE id = $1', [characterIdOf(req)]
       );
       if (character.rows.length === 0) return { error: 'character_not_found' as const };
-      const player = await client.query<{ current_day: number }>(
-        'SELECT current_day FROM player_states WHERE user_id = $1 FOR UPDATE', [req.userId]
-      );
+      const player = await client.query('SELECT 1 FROM player_states WHERE user_id = $1', [req.userId]);
       if (player.rows.length === 0) return { error: 'player_not_found' as const };
-      const currentDay = player.rows[0].current_day;
+      const { day: currentDay } = await lockRun(client, req.userId!);
       const existing = await client.query<{ last_interaction_day: number | null }>(
         `SELECT last_interaction_day FROM user_relationships
           WHERE user_id = $1 AND character_id = $2 FOR UPDATE`,
@@ -70,6 +70,7 @@ relationshipsRouter.post('/:characterId/interact', authMiddleware, async (req: A
     }
     return res.json({ success: true, data: result, timestamp: new Date().toISOString() });
   } catch (error) {
+    if (error instanceof RunConflictError) return res.status(409).json({ success: false, error: error.code });
     console.error('[relationships] interaction failed:', error);
     return res.status(500).json({ success: false, error: 'relationship_interaction_failed' });
   }

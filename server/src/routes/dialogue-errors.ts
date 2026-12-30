@@ -1,3 +1,5 @@
+import { RunConflictError } from '@las-flores/api-runtime';
+
 // ============================================================
 // Dialogue write-path error mapping
 // ============================================================
@@ -27,7 +29,7 @@ export interface MappedDialogueError {
 /**
  * Detect a foreign-key violation caused by writing a dialogue-tree id that is
  * no longer present in `dialogue_trees`. Returns a clean 404 mapping when the
- * violation matches one of the cursor FK constraints, otherwise null.
+ * violation matches one of the cursor FK constraints, a 409 when the player's run is over, otherwise null.
  *
  * Robustness: the named-constraint set covers the current migrations, but if a
  * future migration recreates these FKs with explicit/renamed constraints we
@@ -37,6 +39,7 @@ export interface MappedDialogueError {
  */
 export function mapDialogueWriteError(error: unknown): MappedDialogueError | null {
   if (!error || typeof error !== 'object') return null;
+  if (error instanceof RunConflictError) return { status: 409, code: error.code };
   const err = error as { code?: string; constraint?: string; detail?: string };
   if (err.code !== '23503') return null;
 

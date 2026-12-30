@@ -1,3 +1,4 @@
+import { RunConflictError } from '@las-flores/api-runtime';
 import { Response, NextFunction } from 'express';
 import { AuthRequest, authMiddleware } from '../middleware/auth.js';
 import {
@@ -60,6 +61,7 @@ commsRouter.post(
 
       return res.json(ok(toDetail(reloaded, nextChoices, d.isEnd)));
     } catch (e: any) {
+      if (e instanceof RunConflictError) return res.status(409).json(err(e.code));
       console.error('comms.reply error:', e);
       return res.status(500).json(err(e?.message ?? 'internal_error'));
     }

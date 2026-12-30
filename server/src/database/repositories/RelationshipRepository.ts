@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { oltpPool } from '@las-flores/infra';
+import { RUN_CLOCK_JOIN } from './RunClock.js';
 import { RelationshipDeltaSchema, type RelationshipDelta, type RelationshipSnapshot } from '@las-flores/shared';
 
 const AXES = ['trust', 'familiarity', 'alignment', 'tension', 'debt', 'visibility'] as const;
@@ -35,7 +36,7 @@ export async function applyRelationshipDelta(
 ): Promise<void> {
   const delta = normalizeDelta(input);
   const dayResult = await client.query<{ current_day: number }>(
-    'SELECT current_day FROM player_states WHERE user_id = $1 FOR UPDATE',
+    `SELECT clock.current_day FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1 FOR UPDATE OF ps`,
     [userId]
   );
   const currentDay = options.currentDay ?? dayResult.rows[0]?.current_day ?? null;
