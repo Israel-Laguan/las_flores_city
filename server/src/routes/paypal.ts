@@ -12,7 +12,7 @@ export const paypalRouter = Router();
 //   live    → https://api-m.paypal.com
 // PAYPAL_CLIENT_ID, PAYPAL_SECRET — OAuth client credentials
 // PAYPAL_WEBHOOK_ID — the webhook's stable id from the PayPal dashboard
-//   (required for verify-webhook-signature)
+//   (required: without it the webhook refuses every payment)
 // GOLD_CREDITS_PER_USD — grant rate (default 100). Live-ops knob:
 //   "Double Gold Weekend" = set to 200 + restart, no code change.
 const PAYPAL_MODE = process.env.PAYPAL_MODE || 'sandbox';
@@ -20,15 +20,13 @@ const PAYPAL_API_BASE =
   PAYPAL_MODE === 'live'
     ? 'https://api-m.paypal.com'
     : 'https://api-m.sandbox.paypal.com';
-const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID;
-const PAYPAL_SECRET = process.env.PAYPAL_SECRET;
-const PAYPAL_WEBHOOK_ID = process.env.PAYPAL_WEBHOOK_ID;
 const GOLD_CREDITS_PER_USD = parseInt(process.env.GOLD_CREDITS_PER_USD || '100', 10);
 
 const CLIENT_BASE_URL = process.env.CLIENT_BASE_URL || 'https://play.lasflores2077.com';
 
+// Credentials are read per call: resolveFileEnvVars() fills PAYPAL_SECRET only after this module has loaded.
 function isConfigured(): boolean {
-  return Boolean(PAYPAL_CLIENT_ID && PAYPAL_SECRET);
+  return Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_SECRET);
 }
 
 // ── PayPal OAuth: client_credentials grant (cached for the token's life) ─
@@ -39,7 +37,7 @@ async function getAccessToken(): Promise<string> {
   if (cachedAccessToken && cachedAccessToken.expiresAtMs > now + 30_000) {
     return cachedAccessToken.token;
   }
-  const credentials = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_SECRET}`).toString('base64');
+  const credentials = Buffer.from(`${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_SECRET}`).toString('base64');
   const res = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
     method: 'POST',
     headers: {
@@ -146,7 +144,7 @@ async function verifyWebhookSignature(req: any, event: PayPalEvent): Promise<str
           transmission_id: req.headers['paypal-transmission-id'],
           transmission_sig: req.headers['paypal-transmission-sig'],
           transmission_time: req.headers['paypal-transmission-time'],
-          webhook_id: PAYPAL_WEBHOOK_ID,
+          webhook_id: process.env.PAYPAL_WEBHOOK_ID,
           webhook_event: event,
         }),
       }
@@ -291,15 +289,22 @@ paypalRouter.post('/webhook', async (req: any, res: Response) => {
     return res.status(200).json({ received: true, processed: false });
   }
 
-  if (isConfigured() && PAYPAL_WEBHOOK_ID) {
-    const verificationError = await verifyWebhookSignature(req, event);
-    if (verificationError) {
-      return res.status(401).json({
-        success: false,
-        error: verificationError,
-        timestamp: new Date().toISOString(),
-      });
-    }
+  if (!isConfigured() || !process.env.PAYPAL_WEBHOOK_ID) {
+    console.error('[PayPal] Payment event refused: PAYPAL_CLIENT_ID, PAYPAL_SECRET or PAYPAL_WEBHOOK_ID is not set');
+    return res.status(503).json({
+      success: false,
+      error: 'PayPal integration not configured',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  const verificationError = await verifyWebhookSignature(req, event);
+  if (verificationError) {
+    return res.status(401).json({
+      success: false,
+      error: verificationError,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   const purchaseFields = extractWebhookPurchaseFields(resource);

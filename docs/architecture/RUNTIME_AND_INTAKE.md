@@ -84,6 +84,23 @@ rolling the server back.
 Content that does not compile publishes nothing, writes no scenes and leaves the live revision in place. Unchanged content does not create a revision. A
 new revision restarts conversations that were in progress; flags, state and relationships are kept.
 
+### Moving a revision to staging or production
+
+Content is authored and published on dev only; other environments import the finished revision (`revisionBundle.ts`):
+
+```bash
+npm run revision:export --workspace=server -- revision.json   # on dev: the live revision, or pass a revision id
+npm run revision:import --workspace=server -- revision.json   # on the target: checks it, then makes it live
+```
+
+1. Deploy the target on the same release and let its content migration finish: speakers, locations and vault items are
+   still read from the content tables. Publish images separately; a revision holds none.
+2. Import. Damaged files, artifacts the release cannot read, and references to a location, character or vault item the
+   database does not have are refused, and the live revision stays. Importing the live content again changes nothing.
+   Existing rows are not compared, so an out-of-date character is not detected.
+
+Do not run `publish:runtime` on an environment that imports: it compiles from that database and replaces the import.
+
 ## Intake Safety
 
 The intake boundary enforces “LLMs propose; the core system commits.”

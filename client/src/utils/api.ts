@@ -119,7 +119,12 @@ export async function getLocation(id: string): Promise<any> {
 }
 
 export async function getAllLocations(): Promise<any> {
-  return fetchAPI('/location');
+  const result: any = await fetchAPI('/location');
+  // Stored HTML-escaped; every view shows it as plain text and does its own escaping.
+  for (const location of result.data?.locations ?? []) {
+    location.description = new DOMParser().parseFromString(location.description ?? '', 'text/html').body.textContent;
+  }
+  return result;
 }
 
 export async function getLocationDialogues(id: string): Promise<any> {

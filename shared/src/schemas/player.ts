@@ -50,6 +50,7 @@ export const ScenePayloadSchema = z.object({
     backgroundUrls: z.array(AssetEntrySchema).optional(),
     ambientSoundUrl: z.string().nullable(),
     mood: z.string(),
+    isSleepLocation: z.boolean().optional(),
   }),
   npcs: z.array(z.object({
     characterId: zodUuid(),

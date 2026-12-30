@@ -19,7 +19,7 @@ import { LoginMenu } from './components/LoginMenu';
 import { ViewportManager } from './bridge/ViewportManager';
 import { initThemeEngine } from './utils/themeEngine';
 import { eventBus } from './utils/EventBus';
-import { navigateTo, startRouter } from './router';
+import { getCurrentPath, navigateTo, startRouter } from './router';
 import { registerRoutes } from './router/routes.js';
 import { createElement } from 'react';
 import * as api from './utils/api';
@@ -61,10 +61,6 @@ export function destroyGame(): void {
     phoneOverlayInstance.destroy();
     phoneOverlayInstance = null;
   }
-  if (sleepOverlayInstance) {
-    sleepOverlayInstance.destroy();
-    sleepOverlayInstance = null;
-  }
   if (gameInstance) {
     gameInstance.destroy(true);
     gameInstance = null;
@@ -96,7 +92,8 @@ export function hideAllContainers(): void {
 
 function initOverlaysAndTheme(): boolean {
   try {
-    sleepOverlayInstance = new SleepOverlay();
+    // Kept for the whole session: it never stops listening, so a second one would sleep twice.
+    sleepOverlayInstance ??= new SleepOverlay();
     phoneOverlayInstance = new PhoneOverlay();
     initThemeEngine();
     return true;
@@ -166,7 +163,9 @@ async function startGameForLocation(locationId: string): Promise<void> {
 
   let attempts = 0;
   const maxAttempts = 600;
+  const game = gameInstance;
   const waitForReady = () => {
+    if (gameInstance !== game) return; // the player left before this game was ready
     if (gameInstance?.scene.isActive('LocationScene')) {
       eventBus.emit('city:travel-to', { locationId });
       window.__lasFloresBootReady = true;
@@ -239,8 +238,19 @@ async function initOnce() {
     if (locationEl && data.locationId) locationEl.textContent = data.locationName || 'Unknown';
   });
 
+  eventBus.on('sleep:complete', (data: any) => {
+    eventBus.emit('player:state-loaded', { timeBlocks: data.time_blocks, credits: data.credits });
+  });
+
+  eventBus.on('location:rendered', (payload: any) => {
+    const locationEl = document.getElementById('location-display');
+    if (locationEl) locationEl.textContent = payload.scene.title;
+  });
+
   eventBus.on('travel:complete', (data: any) => {
-    if (data.locationId) navigateTo(`/city/loc/${data.locationId}`, true);
+    // Opening the location route travels there, so only do it if the URL is not already on it.
+    const path = `/city/loc/${data.locationId}`;
+    if (data.locationId && getCurrentPath() !== path) navigateTo(path, true);
   });
 
   eventBus.on('city:travel-to', async (data: { locationId: string }) => {

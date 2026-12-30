@@ -133,4 +133,16 @@ describe('assembleScenePayload — backgroundUrls passthrough', () => {
     // Falls back to the plain background_url column.
     expect(payload!.scene.backgroundUrl).toBe('https://cdn.test/bg__default.png');
   });
+
+  it.each([
+    [{ is_sleep_location: true }, true],
+    [{ accessible: true }, false],
+    [null, false],
+  ])('tells the client whether the player can sleep here (metadata %j)', async (metadata, expected) => {
+    (globalThis as any).__sceneRow = { id: SCENE_ID, name: 'Room', background_urls: null, mood: 'calm', metadata };
+
+    const payload = await assembleScenePayload(SCENE_ID, '00000000-0000-0000-0000-000000000001');
+
+    expect(payload!.scene.isSleepLocation).toBe(expected);
+  });
 });

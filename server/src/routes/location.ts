@@ -29,7 +29,7 @@ export async function assembleScenePayload(sceneId: string, userId: string) {
 
   if (!sceneData) {
     const sceneResult = await queryContent(
-      `SELECT id, name, background_url, background_urls, ambient_sound_url, mood
+      `SELECT id, name, background_url, background_urls, ambient_sound_url, mood, metadata
        FROM scenes WHERE id = $1`,
       [sceneId]
     );
@@ -56,6 +56,7 @@ export async function assembleScenePayload(sceneId: string, userId: string) {
       backgroundUrls: resolveStageOrderedPool(row.background_urls) ?? undefined,
       ambientSoundUrl: row.ambient_sound_url || null,
       mood: row.mood || 'neutral',
+      isSleepLocation: Boolean(row.metadata?.is_sleep_location),
     };
 
     // Cache scene data globally (TTL: 5 minutes)

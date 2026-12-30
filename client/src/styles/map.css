@@ -10,7 +10,8 @@
 
   color: var(--map-text);
   font-family: Quicksand, sans-serif;
-  min-height: 100vh;
+  height: 100vh;
+  overflow-y: auto; /* the page itself does not scroll */
   padding: 24px;
   box-sizing: border-box;
 }
