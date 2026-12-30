@@ -134,9 +134,9 @@ function formatMoveError(error: 'already_here' | 'exhausted') {
   return { success: false, error: 'exhausted', reason: 'You are too exhausted to move. You need to sleep.' };
 }
 
-// POST /player/sleep { day, gameId? } - End `day` of that run and start the next one (requires auth)
+// POST /player/sleep { day, gameId } - End `day` of that run and start the next one (requires auth)
 // `day` and `gameId` are what the player sees: a repeated or parallel request for a day that is already over charges
-// nothing, and one from an earlier run is refused.
+// nothing, and one from an earlier run is refused. Whoever can sleep has a run: the trip to a sleep location starts it.
 // 2.2.2a: Location Verification
 // 2.2.2b: Atomic Reset & Date Increment
 // 2.2.2c: Redis Invalidation
@@ -152,8 +152,8 @@ playerRouter.post('/sleep', authMiddleware, async (req: AuthRequest, res) => {
     }
 
     const { day, gameId } = req.body ?? {};
-    if (!Number.isInteger(day)) {
-      return res.status(400).json({ success: false, error: 'day is required', timestamp: new Date().toISOString() });
+    if (!Number.isInteger(day) || typeof gameId !== 'string' || !gameId) {
+      return res.status(400).json({ success: false, error: 'day and gameId are required', timestamp: new Date().toISOString() });
     }
 
     const result = await performSleepTransaction(userId, day, gameId);

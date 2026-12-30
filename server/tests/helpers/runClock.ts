@@ -46,6 +46,12 @@ export async function readCredits(userId: string): Promise<number> {
   return rows[0].credits;
 }
 
+/** The id of the current run, as the API shows it. */
+export async function readGameId(userId: string): Promise<string> {
+  const { rows } = await oltpPool.query(`SELECT clock.game_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0].game_id;
+}
+
 /** The clock as the API shows it, with blocks remaining. */
 export async function readClock(userId: string): Promise<{ current_day: number; time_blocks: number }> {
   const { rows } = await oltpPool.query(`SELECT clock.current_day, clock.time_blocks FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);

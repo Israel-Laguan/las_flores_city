@@ -95,13 +95,14 @@ afterAll(async () => {
   await closeRedis();
 });
 
+let gameId: string; // the run each test sleeps in
 beforeEach(async () => {
   await ensureSleepFixtures(pool, analyticsPool);
   await pool.query(
     `UPDATE player_states SET credits = 100, current_location_id = $1, current_node_id = NULL WHERE user_id = $2`,
     [APARTMENT_ID, TEST_USER_ID]
   );
-  await startRunAt(TEST_USER_ID);
+  ({ gameId } = await startRunAt(TEST_USER_ID));
   await pool.query('DELETE FROM bank_transactions WHERE user_id = $1', [TEST_USER_ID]);
   await analyticsPool.query('DELETE FROM player_events WHERE user_id = $1 AND event_type = $2', [TEST_USER_ID, 'sleep']);
 });
@@ -112,7 +113,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
     const data = await res.json();
 
@@ -127,7 +128,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
     const data = await res.json();
 
@@ -144,7 +145,7 @@ describe('POST /player/sleep', () => {
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
     const data = await res.json();
 
@@ -155,13 +156,13 @@ describe('POST /player/sleep', () => {
 
   test('allows negative credits (overdraft)', async () => {
     await pool.query('UPDATE player_states SET credits = 5 WHERE user_id = $1', [TEST_USER_ID]);
-    await startRunAt(TEST_USER_ID); // starts with those credits
+    ({ gameId } = await startRunAt(TEST_USER_ID)); // starts with those credits
 
     const port = server.address().port;
     const res = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
     const data = await res.json();
 
@@ -175,7 +176,7 @@ describe('POST /player/sleep', () => {
     await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
 
     const result = await pool.query(
@@ -204,7 +205,7 @@ describe('POST /player/sleep', () => {
     await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
 
     const result = await pool.query(
@@ -220,7 +221,7 @@ describe('POST /player/sleep', () => {
     await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
 
     const result = await analyticsPool.query(
@@ -257,7 +258,7 @@ describe('POST /player/sleep', () => {
     const res1 = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 1 }),
+      body: JSON.stringify({ day: 1, gameId }),
     });
     const data1 = await res1.json();
     expect(data1.data.current_day).toBe(2);
@@ -265,7 +266,7 @@ describe('POST /player/sleep', () => {
     const res2 = await fetch(`http://localhost:${port}/player/sleep`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ day: 2 }),
+      body: JSON.stringify({ day: 2, gameId }),
     });
     const data2 = await res2.json();
     expect(data2.data.current_day).toBe(3);

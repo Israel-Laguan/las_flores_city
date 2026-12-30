@@ -19,7 +19,7 @@ import { playerRouter } from '../../src/routes/player.js';
 import { relationshipsRouter } from '../../src/routes/relationships.js';
 import { createRuntimeRouter } from '../../src/routes/runtimeRoutes.js';
 import { START_LOCATION_ID, lockRun, setRunLocation } from '../../src/database/repositories/RunClock.js';
-import { placeAt, readClock, readCredits, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { placeAt, readClock, readCredits, readGameId, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 // The run's clock and location behind the HTTP API: sleep, rent, movement, gigs, dialogue and the day-30 ending.
 // Collision avoidance: every id below is random and removed in afterAll. Gigs are shipped content, only read.
@@ -44,7 +44,7 @@ async function call(method: string, path: string, body?: unknown, user = USER) {
   });
   return { status: res.status, body: (await res.json()) as any };
 }
-const sleep = (day: number, user = USER) => call('POST', '/player/sleep', { day }, user);
+const sleep = async (day: number, user = USER) => call('POST', '/player/sleep', { day, gameId: await readGameId(user) }, user);
 const move = (to: string) => call('POST', '/player/move', { target_location_id: to });
 const state = async (user = USER) => (await call('GET', '/player/state', undefined, user)).body.data;
 const run = async (gameId: string) => (await queryOLTP('SELECT * FROM runtime.games WHERE game_id = $1', [gameId])).rows[0];
@@ -122,10 +122,13 @@ describe('sleep and rent', () => {
     expect([await credits(), await rents()]).toEqual([90, 1]);
   });
 
-  test('a day that is not the current one is refused, a missing one is a bad request', async () => {
+  test('a day that is not the current one is refused, a request without day or run is a bad request', async () => {
     await at(5, 20);
     for (const day of [3, 6]) expect(await sleep(day)).toMatchObject({ status: 409, body: { error: 'day_mismatch' } });
-    expect((await call('POST', '/player/sleep', {})).status).toBe(400);
+    const { gameId } = await state();
+    for (const body of [{}, { gameId }, { day: 5 }, { day: 5, gameId: null }, { day: 5, gameId: '' }]) {
+      expect((await call('POST', '/player/sleep', body)).status).toBe(400);
+    }
     expect(await readClock(USER)).toEqual({ current_day: 5, time_blocks: 20 });
     expect(await rents()).toBe(0);
   });

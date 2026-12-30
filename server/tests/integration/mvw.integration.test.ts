@@ -20,7 +20,7 @@ import { playerRouter } from '../../src/routes/player.js';
 import { dialogueRouter } from '../../src/routes/dialogue.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis, getRedis } from '@las-flores/infra';
-import { readClock, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { readClock, readGameId, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -383,7 +383,7 @@ describe(' Illegal Sleep Locations', () => {
   test('Sleep at Café returns 403', async () => {
     await resetPlayer({ location: CAFE_ID });
 
-    const res  = await post('/player/sleep', { day: 1 });
+    const res  = await post('/player/sleep', { day: 1, gameId: await readGameId(TEST_USER_ID) });
     const data = await res.json();
 
     expect(res.status).toBe(403);
@@ -393,7 +393,7 @@ describe(' Illegal Sleep Locations', () => {
 
   test('DB state is unchanged after rejected sleep', async () => {
     await resetPlayer({ location: CAFE_ID, timeBlocks: 10 });
-    await post('/player/sleep', { day: 1 });
+    await post('/player/sleep', { day: 1, gameId: await readGameId(TEST_USER_ID) });
 
     expect(await readLocation(TEST_USER_ID)).toBe(CAFE_ID);
     expect((await readClock(TEST_USER_ID)).time_blocks).toBe(10);
@@ -402,7 +402,7 @@ describe(' Illegal Sleep Locations', () => {
   test('Sleep at Apartment succeeds (control case)', async () => {
     await resetPlayer({ location: APARTMENT_ID });
 
-    const res  = await post('/player/sleep', { day: 1 });
+    const res  = await post('/player/sleep', { day: 1, gameId: await readGameId(TEST_USER_ID) });
     const data = await res.json();
 
     expect(res.status).toBe(200);
