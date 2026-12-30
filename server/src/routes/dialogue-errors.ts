@@ -75,7 +75,7 @@ export function isDialogueStartContextRace(error: unknown): boolean {
     (error as any).message.includes(START_CONTEXT_RACE));
 }
 
-/** Expected concurrency race on relationship versions (user_relationships.updated_at) vs tree selection. */
+/** Expected concurrency race on relationship versions (runtime.relationships.updated_at) vs tree selection. */
 const START_RELATIONSHIP_RACE = 'dialogue start relationship version mismatch during start (relationship race)';
 
 export function isDialogueStartRelationshipRace(error: unknown): boolean {

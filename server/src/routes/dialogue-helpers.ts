@@ -44,7 +44,7 @@ export {
 /**
  * The result of `resolveDialogueTree`. `tree` is the selected dialogue tree
  * (or null when no eligible tree is found); `relVersions` captures the
- * `user_relationships.updated_at` version for every character whose
+ * `runtime.relationships.updated_at` version for every character whose
  * relationship row was read while evaluating tree-metadata gates. The
  * dialogue start flow revalidates these versions under the player lock so a
  * concurrent relationship update cannot let stale relationship-gated root
@@ -308,7 +308,7 @@ export async function resolveDialogueTree(
   // with the speaker and then augment with any metadata targets as we
   // iterate candidate trees.
   const relStateByTarget: RelationshipStateByTarget = {};
-  // M48+M?: capture the `user_relationships.updated_at` version for each
+  // M48+M?: capture the `runtime.relationships.updated_at` version for each
   // character whose row we read for tree-metadata gates, so the dialogue
   // start flow can detect a concurrent relationship update that would
   // invalidate the gate-based selection (see `validateRelationshipVersions`).
@@ -317,10 +317,7 @@ export async function resolveDialogueTree(
     if (!userId || !targetId || relStateByTarget[targetId]) return;
     const snap = await getRelationshipForFilter(userId, targetId);
     relStateByTarget[targetId] = snapshotToConditionState(snap);
-    // Normalize legacy NULL updated_at to epoch so it matches
-    // getRelationshipUpdatedAts' COALESCE sentinel; missing rows stay null
-    // so deletion (null → missing) is detectable as a race.
-    relVersions[targetId] = snap ? (snap.updatedAt ?? new Date(0)) : null;
+    relVersions[targetId] = snap?.updatedAt ?? null;
   };
   if (characterId) await ensureRelState(characterId);
 

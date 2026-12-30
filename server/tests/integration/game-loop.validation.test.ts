@@ -128,7 +128,6 @@ afterAll(async () => {
     );
   }
   await oltpPool.query('DELETE FROM bank_transactions WHERE user_id = $1', [TEST_USER_ID]);
-  await oltpPool.query('DELETE FROM player_sms_threads WHERE user_id = $1', [TEST_USER_ID]);
   // Null out FK references to scenes for ALL player_states referencing APARTMENT_ID,
   // not just TEST_USER_ID, because parallel test suites may have created their own
   // player_states rows referencing the same scene.
@@ -233,12 +232,6 @@ describe(' SMS reply invalidates inbox Redis cache', () => {
 
     const inboxKey = `user:sms:inbox:${TEST_USER_ID}`;
     // Cache was populated (not null) OR we force-set it to confirm invalidation path
-    await oltpPool.query(
-      `INSERT INTO player_sms_threads (user_id, character_id, current_node_id, chat_history, unread)
-       SELECT $1, id, NULL, '[]'::jsonb, false FROM characters LIMIT 1
-       ON CONFLICT DO NOTHING`,
-      [TEST_USER_ID]
-    );
     // Simulate what the reply handler does: deleteCache on the inbox key
     await deleteCache(inboxKey);
 

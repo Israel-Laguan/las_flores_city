@@ -2,7 +2,7 @@ import express from 'express';
 import { RunConflictError } from '@las-flores/api-runtime';
 import { queryOLTP } from '@las-flores/infra';
 import { authMiddleware, AuthRequest } from '../middleware/auth.js';
-import { getCache, setCache, deleteCache } from '@las-flores/infra';
+import { deleteCache } from '@las-flores/infra';
 import {
   userStateCacheKey,
   assemblePlayerState,
@@ -12,6 +12,7 @@ import {
   emitSleepAnalytics,
 } from './player-helpers.js';
 import { assembleScenePayload } from './location.js';
+import { cachedForRun } from '../services/runCache.js';
 
 export const playerRouter = express.Router();
 
@@ -24,18 +25,10 @@ playerRouter.get('/state', authMiddleware, async (req: AuthRequest, res) => {
       return res.status(401).json({ success: false, error: 'Unauthorized', timestamp: new Date().toISOString() });
     }
 
-    const cacheKey = userStateCacheKey(userId);
-    const cached = await getCache(cacheKey);
-    if (cached) {
-      return res.json({ success: true, data: cached, timestamp: new Date().toISOString() });
-    }
-
-    const state = await assemblePlayerState(userId);
+    const state = await cachedForRun(userId, userStateCacheKey(userId), 60, () => assemblePlayerState(userId));
     if (!state) {
       return res.status(404).json({ success: false, error: 'Player not found', timestamp: new Date().toISOString() });
     }
-
-    await setCache(cacheKey, state, 60);
 
     res.json({ success: true, data: state, timestamp: new Date().toISOString() });
   } catch (error: any) {

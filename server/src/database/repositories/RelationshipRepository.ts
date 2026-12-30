@@ -1,13 +1,120 @@
-import type pg from 'pg';
+// Relationships belong to the run (runtime.relationships), the same rows runtime dialogue uses. This file is how the
+// server reads and changes them. user_relationships is what a player had before runs owned them: copied once, never written.
+import { applyRelationshipDeltas } from '@las-flores/api-runtime';
+import { PgRelationshipRepository, type QueryFn } from '@las-flores/db';
 import { oltpPool } from '@las-flores/infra';
-import { RUN_CLOCK_JOIN } from './RunClock.js';
+import type pg from 'pg';
+import { currentGameId } from './RunClock.js';
 import { RelationshipDeltaSchema, type RelationshipDelta, type RelationshipSnapshot } from '@las-flores/shared';
 
-const AXES = ['trust', 'familiarity', 'alignment', 'tension', 'debt', 'visibility'] as const;
-type Axis = typeof AXES[number];
+/**
+ * SQL: what runtime tables call a character. `character` is the alias of a `characters` row.
+ * One without a slug goes by its id, until `renameToSlug`.
+ */
+export const characterKey = (character: string): string => `COALESCE(${character}.slug, ${character}.id::text)`;
 
-const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
+/** A character got its slug: runs that know it by its id now know it by the slug. Merges the way migration 119 does. */
+export async function renameToSlug(client: pg.PoolClient, characterId: string, slug: string): Promise<void> {
+  const params = [characterId, slug];
+  await client.query(
+    `INSERT INTO runtime.relationships AS r (game_id, character_id, trust, familiarity, alignment, tension, debt, visibility,
+                                             status, posture, daily_vibe, memory, flags, last_encounter_day, last_decay_day)
+     SELECT game_id, $2, trust, familiarity, alignment, tension, debt, visibility,
+            status, posture, daily_vibe, memory, flags, last_encounter_day, last_decay_day
+       FROM runtime.relationships WHERE character_id = $1
+     ON CONFLICT (game_id, character_id) DO UPDATE SET
+       trust = EXCLUDED.trust, familiarity = EXCLUDED.familiarity, alignment = EXCLUDED.alignment, tension = EXCLUDED.tension,
+       debt = EXCLUDED.debt, visibility = EXCLUDED.visibility, status = EXCLUDED.status, flags = r.flags || EXCLUDED.flags,
+       last_encounter_day = GREATEST(r.last_encounter_day, EXCLUDED.last_encounter_day),
+       last_decay_day = GREATEST(r.last_decay_day, EXCLUDED.last_decay_day)`,
+    params
+  );
+  await client.query('DELETE FROM runtime.relationships WHERE character_id = $1', [characterId]);
+  // Not expected to meet a thread under the slug: only the server makes threads, under `characterKey`. If one does, the thread under the id wins.
+  await client.query(
+    `INSERT INTO runtime.message_threads (game_id, character_id, current_node_id, chat_history, unread, last_npc_message_at)
+     SELECT game_id, $2, current_node_id, chat_history, unread, last_npc_message_at FROM runtime.message_threads WHERE character_id = $1
+     ON CONFLICT (game_id, character_id) DO UPDATE SET
+       current_node_id = EXCLUDED.current_node_id, chat_history = EXCLUDED.chat_history, unread = EXCLUDED.unread,
+       last_npc_message_at = EXCLUDED.last_npc_message_at`,
+    params
+  );
+  await client.query('DELETE FROM runtime.message_threads WHERE character_id = $1', [characterId]);
+}
 
+const meter = (name: string): string => `COALESCE((r.flags#>>'{meters,${name}}')::int, 0)`;
+
+/** SQL: the relationship `r`, a runtime.relationships row or the empty side of a LEFT JOIN, under the names the API uses. */
+export const RELATIONSHIP_COLUMNS = `
+  ${meter('friendship')} AS friendship_level, ${meter('romance')} AS romance_level,
+  ${meter('bond')} AS bond_level, ${meter('vibe')} AS daily_vibe,
+  COALESCE(r.trust, 0) AS trust, COALESCE(r.familiarity, 0) AS familiarity, COALESCE(r.alignment, 0) AS alignment,
+  COALESCE(r.tension, 0) AS tension, COALESCE(r.debt, 0) AS debt, COALESCE(r.visibility, 0) AS visibility,
+  COALESCE(r.status, 'STRANGER') AS relationship_status`;
+
+/**
+ * The player's relationships with these characters in their current run, by the ids as given: a UUID can be written in
+ * more than one way. No entry means they have not met in it.
+ */
+export async function getRelationships(
+  db: Pick<pg.PoolClient, 'query'>,
+  userId: string,
+  characterIds: readonly string[]
+): Promise<Map<string, RelationshipSnapshot>> {
+  const { rows } = await db.query(
+    `SELECT asked.id AS asked_id, c.id AS character_id, ${RELATIONSHIP_COLUMNS}, r.last_encounter_day, r.flags, r.updated_at
+       FROM unnest($2::text[]) asked(id) JOIN characters c ON c.id = asked.id::uuid
+       JOIN runtime.relationships r ON r.character_id = ${characterKey('c')}
+      WHERE r.game_id = ${currentGameId('$1')}`,
+    [userId, characterIds]
+  );
+  return new Map(rows.map((row) => {
+    // `meters`, `memory` and `hangout` are the runtime's own keys, not flags a script set.
+    const { meters: _meters, memory, hangout: _hangout, ...flags } = row.flags;
+    return [row.asked_id, {
+      characterId: row.character_id,
+      friendshipLevel: row.friendship_level,
+      romanceLevel: row.romance_level,
+      axes: {
+        trust: row.trust, familiarity: row.familiarity, alignment: row.alignment,
+        tension: row.tension, debt: row.debt, visibility: row.visibility,
+      },
+      bondLevel: row.bond_level,
+      dailyVibe: row.daily_vibe,
+      status: row.relationship_status,
+      lastInteractionDay: row.last_encounter_day,
+      memory: memory ?? {},
+      flags,
+      updatedAt: row.updated_at,
+    }];
+  }));
+}
+
+export async function getRelationship(
+  client: pg.PoolClient, userId: string, characterId: string
+): Promise<RelationshipSnapshot | null> {
+  return (await getRelationships(client, userId, [characterId])).get(characterId) ?? null;
+}
+
+/** The same on the shared pool, for choice filtering (M48). `null` is the missing-row signal of `relationshipPassesFilters`. */
+export async function getRelationshipForFilter(userId: string, characterId: string): Promise<RelationshipSnapshot | null> {
+  return (await getRelationships(oltpPool, userId, [characterId])).get(characterId) ?? null;
+}
+
+/**
+ * When each relationship last changed, `null` for one that does not exist: what `validateRelationshipVersions` compares.
+ * Nothing changes a relationship without the run lock, which the caller holds.
+ */
+export async function getRelationshipUpdatedAts(
+  client: pg.PoolClient,
+  userId: string,
+  characterIds: readonly string[]
+): Promise<Record<string, Date | null>> {
+  const found = await getRelationships(client, userId, characterIds);
+  return Object.fromEntries(characterIds.map((id) => [id, found.get(id)?.updatedAt ?? null]));
+}
+
+/** What friendship and romance also move on the six axes. */
 function normalizeDelta(input: RelationshipDelta): RelationshipDelta {
   const parsed = RelationshipDeltaSchema.parse(input);
   const axes = { ...(parsed.axes ?? {}) };
@@ -22,91 +129,34 @@ function normalizeDelta(input: RelationshipDelta): RelationshipDelta {
   return { ...parsed, axes };
 }
 
-export interface RelationshipDeltaOptions {
-  markInteraction?: boolean;
-  currentDay?: number;
-}
-
+/**
+ * Call it in the transaction that locked the run. The action that ends a run still counts, so this does not check.
+ * `markInteraction: false` leaves the day they last met alone.
+ */
 export async function applyRelationshipDelta(
   client: pg.PoolClient,
   userId: string,
   characterId: string,
   input: RelationshipDelta,
-  options: RelationshipDeltaOptions = {}
+  { markInteraction = true }: { markInteraction?: boolean } = {}
 ): Promise<void> {
-  const delta = normalizeDelta(input);
-  const dayResult = await client.query<{ current_day: number }>(
-    `SELECT clock.current_day FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1 FOR UPDATE OF ps`,
-    [userId]
+  const { axes, friendship, romance, bond, vibe, status, flags, memory } = normalizeDelta(input);
+  const { rows } = await client.query<{ game_id: string; current_day: number; slug: string }>(
+    `SELECT g.game_id, g.current_day, ${characterKey('c')} AS slug
+       FROM runtime.games g, characters c WHERE g.game_id = ${currentGameId('$1')} AND c.id = $2`,
+    [userId, characterId]
   );
-  const currentDay = options.currentDay ?? dayResult.rows[0]?.current_day ?? null;
-  const axes = delta.axes ?? {};
-  const params: unknown[] = [userId, characterId, delta.friendship ?? 0, delta.romance ?? 0];
-  
-  // Pre-push all axis values and capture their parameter references so we can
-  // use the raw (unclamped) deltas in the ON CONFLICT clause. The VALUES clause
-  // still applies clamping for INSERT, but the parameter itself holds the raw delta.
-  const axisParams = {} as Record<Axis, string>;
-  for (const axis of AXES) {
-    params.push(axes[axis] ?? 0);
-    axisParams[axis] = `$${params.length}`;
-  }
-  
-  params.push(delta.bond ?? 0, delta.vibe ?? 0, delta.status ?? null);
-  const bondParam = `$${params.length - 2}`;
-  const vibeParam = `$${params.length - 1}`;
-  const statusParam = `$${params.length}`;
-  params.push(JSON.stringify(delta.memory ?? {}), JSON.stringify(delta.flags ?? {}), currentDay);
-  const memoryParam = `$${params.length - 2}`;
-  const flagsParam = `$${params.length - 1}`;
-  const dayParam = `$${params.length}`;
-
-  const friendshipParam = '$3';
-  const romanceParam = '$4';
-  const markInteraction = options.markInteraction !== false;
-  const interactionDaySql = markInteraction ? `last_interaction_day = ${dayParam},` : '';
-
-  await client.query(
-    `INSERT INTO user_relationships (
-       user_id, character_id, friendship_level, romance_level,
-       trust, familiarity, alignment, tension, debt, visibility,
-       bond_level, daily_vibe, status, last_interaction_day, memory, flags
-     ) VALUES (
-       $1, $2,
-       GREATEST(0, LEAST(100, ${friendshipParam})),
-       GREATEST(0, LEAST(100, ${romanceParam})),
-       GREATEST(-100, LEAST(100, ${axisParams.trust})),
-       GREATEST(0, LEAST(100, ${axisParams.familiarity})),
-       GREATEST(-100, LEAST(100, ${axisParams.alignment})),
-       GREATEST(0, LEAST(100, ${axisParams.tension})),
-       GREATEST(-100, LEAST(100, ${axisParams.debt})),
-       GREATEST(0, LEAST(100, ${axisParams.visibility})),
-       GREATEST(0, LEAST(100, ${bondParam})),
-       GREATEST(-100, LEAST(100, ${vibeParam})),
-       COALESCE(${statusParam}, 'STRANGER'),
-       ${markInteraction ? dayParam : 'NULL'},
-       ${memoryParam}::jsonb, ${flagsParam}::jsonb
-     )
-     ON CONFLICT (user_id, character_id) DO UPDATE SET
-       friendship_level = GREATEST(0, LEAST(100, user_relationships.friendship_level + ${friendshipParam})),
-       romance_level = GREATEST(0, LEAST(100, user_relationships.romance_level + ${romanceParam})),
-       trust = GREATEST(-100, LEAST(100, user_relationships.trust + ${axisParams.trust})),
-       familiarity = GREATEST(0, LEAST(100, user_relationships.familiarity + ${axisParams.familiarity})),
-       alignment = GREATEST(-100, LEAST(100, user_relationships.alignment + ${axisParams.alignment})),
-       tension = GREATEST(0, LEAST(100, user_relationships.tension + ${axisParams.tension})),
-       debt = GREATEST(-100, LEAST(100, user_relationships.debt + ${axisParams.debt})),
-       visibility = GREATEST(0, LEAST(100, user_relationships.visibility + ${axisParams.visibility})),
-       bond_level = GREATEST(0, LEAST(100, user_relationships.bond_level + ${bondParam})),
-       daily_vibe = GREATEST(-100, LEAST(100, user_relationships.daily_vibe + ${vibeParam})),
-       status = COALESCE(${statusParam}, user_relationships.status),
-       ${interactionDaySql}
-       memory = user_relationships.memory || ${memoryParam}::jsonb,
-       flags = user_relationships.flags || ${flagsParam}::jsonb,
-       updated_at = NOW()`,
-    params
+  if (rows.length === 0) throw new Error(`No run or no character ${characterId} for this relationship change`);
+  const [{ game_id: gameId, current_day: day, slug }] = rows;
+  await applyRelationshipDeltas(
+    new PgRelationshipRepository(client.query.bind(client) as QueryFn),
+    gameId,
+    { [slug]: { ...axes, friendship, romance, bond, vibe } },
+    { set: { [slug]: { status, flags, memory } }, day: markInteraction ? day : undefined },
   );
 }
 
+/** The older `relationship_change` of a choice: friendship or romance, which also moves the bond. */
 export async function applyLegacyRelationshipChange(
   client: pg.PoolClient,
   userId: string,
@@ -114,120 +164,6 @@ export async function applyLegacyRelationshipChange(
   stat: 'friendship' | 'romance',
   amount: number
 ): Promise<void> {
-  await client.query(
-    'SELECT upsert_user_relationship($1, $2, $3, $4)',
-    [userId, characterId, stat === 'friendship' ? amount : 0, stat === 'romance' ? amount : 0]
-  );
-}
-
-export async function getRelationship(
-  client: pg.PoolClient,
-  userId: string,
-  characterId: string
-): Promise<RelationshipSnapshot | null> {
-  const result = await client.query(
-    `SELECT character_id, friendship_level, romance_level, trust, familiarity,
-            alignment, tension, debt, visibility, bond_level, daily_vibe, status,
-            last_interaction_day, last_milestone_day, memory, flags, updated_at
-       FROM user_relationships WHERE user_id = $1 AND character_id = $2`,
-    [userId, characterId]
-  );
-  if (result.rows.length === 0) return null;
-  const row = result.rows[0];
-  return {
-    characterId: row.character_id,
-    friendshipLevel: row.friendship_level,
-    romanceLevel: row.romance_level,
-    axes: {
-      trust: row.trust, familiarity: row.familiarity, alignment: row.alignment,
-      tension: row.tension, debt: row.debt, visibility: row.visibility,
-    },
-    bondLevel: row.bond_level,
-    dailyVibe: row.daily_vibe,
-    status: row.status,
-    lastInteractionDay: row.last_interaction_day,
-    lastMilestoneDay: row.last_milestone_day,
-    memory: row.memory ?? {},
-    flags: row.flags ?? {},
-    updatedAt: row.updated_at ?? null,
-  };
-}
-
-/**
- * Read-only relationship lookup for choice filtering (M48). Uses the
- * shared pool directly — NOT a transaction `client` — so a filter read
- * never takes the `FOR UPDATE` row lock that `applyRelationshipDelta`
- * does. Returns `null` when there is no row (the missing-row signal
- * used by `relationshipPassesFilters`).
- */
-export async function getRelationshipForFilter(
-  userId: string,
-  characterId: string
-): Promise<RelationshipSnapshot | null> {
-  const result = await oltpPool.query(
-    `SELECT character_id, friendship_level, romance_level, trust, familiarity,
-            alignment, tension, debt, visibility, bond_level, daily_vibe, status,
-            last_interaction_day, last_milestone_day, memory, flags, updated_at
-       FROM user_relationships WHERE user_id = $1 AND character_id = $2`,
-    [userId, characterId]
-  );
-  if (result.rows.length === 0) return null;
-  const row = result.rows[0];
-  return {
-    characterId: row.character_id,
-    friendshipLevel: row.friendship_level,
-    romanceLevel: row.romance_level,
-    axes: {
-      trust: row.trust,
-      familiarity: row.familiarity,
-      alignment: row.alignment,
-      tension: row.tension,
-      debt: row.debt,
-      visibility: row.visibility,
-    },
-    bondLevel: row.bond_level,
-    dailyVibe: row.daily_vibe,
-    status: row.status,
-    lastInteractionDay: row.last_interaction_day,
-    lastMilestoneDay: row.last_milestone_day,
-    memory: row.memory ?? {},
-    flags: row.flags ?? {},
-    updatedAt: row.updated_at ?? null,
-  };
-}
-
-export { AXES, clamp };
-
-/**
- * Batch-read `updated_at` for multiple relationship rows using a tx client.
- * Used to revalidate relationship-gated tree selection inside the player
- * FOR UPDATE transaction (see `validateRelationshipVersions` in dialogue-helpers).
- * Returns a map of characterId → updatedAt. Missing rows get `null`;
- * existing rows with `updated_at IS NULL` (legacy) are returned as epoch
- * (`1970-01-01T00:00:00Z`) via `COALESCE`, so deletion (missing → null) is
- * distinguishable from an existing legacy row (epoch → 0) and unchanged
- * legacy rows do not false-positive as races. The capture side
- * (`dialogue-helpers`) normalizes `snap.updatedAt ?? null` the same way
- * (`?? epoch`), so both sides compare the same representation.
- */
-export async function getRelationshipUpdatedAts(
-  client: pg.PoolClient,
-  userId: string,
-  characterIds: readonly string[]
-): Promise<Record<string, Date | null>> {
-  if (characterIds.length === 0) return {};
-  const result = await client.query<{ character_id: string; updated_at: Date | null }>(
-    `SELECT character_id, COALESCE(updated_at, 'epoch'::timestamptz) as updated_at FROM user_relationships WHERE user_id = $1 AND character_id = ANY($2) FOR UPDATE`,
-    [userId, characterIds]
-  );
-  const versions: Record<string, Date | null> = {};
-  const existingIds = new Set<string>();
-  for (const row of result.rows) {
-    existingIds.add(row.character_id);
-    versions[row.character_id] = row.updated_at!;
-  }
-  for (const id of characterIds) {
-    if (!existingIds.has(id)) versions[id] = null;
-  }
-  return versions;
+  const delta = stat === 'friendship' ? { friendship: amount } : { romance: amount, axes: { visibility: amount } };
+  await applyRelationshipDelta(client, userId, characterId, { ...delta, bond: amount }, { markInteraction: amount !== 0 });
 }

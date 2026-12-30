@@ -4,7 +4,8 @@ import { withOLTPTransaction, queryOLAP } from '@las-flores/infra';
 import { applyRelationshipEffect, processRelationshipChange } from '../services/dialogueSupport.js';
 import { THREAD_BASE_SELECT, ThreadRow, applyChoiceFilters } from './comms.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
-import { lockRun } from '../database/repositories/RunClock.js';
+import { characterKey } from '../database/repositories/RelationshipRepository.js';
+import { currentGameId, lockRun } from '../database/repositories/RunClock.js';
 import type { SMSMessage } from '../../../shared/src/types/sms.js';
 
 export interface ReplyTransactionDetail {
@@ -53,9 +54,7 @@ async function loadAndValidateThread(
   tree: any
 ): Promise<ThreadResult> {
   const lockResult = await client.query(
-    `${THREAD_BASE_SELECT}
-     WHERE pst.user_id = $1 AND pst.character_id = $2
-     FOR UPDATE OF pst`,
+    `${THREAD_BASE_SELECT} AND c.id = $2 FOR UPDATE OF pst`,
     [userId, characterId]
   );
 
@@ -192,14 +191,11 @@ async function persistUpdatedThread(
   history: SMSMessage[]
 ): Promise<void> {
   await client.query(
-    `UPDATE player_sms_threads
-       SET current_node_id = $1,
-           chat_history = $2::jsonb,
-           unread = TRUE,
-           last_npc_message_at = NOW(),
-           updated_at = NOW()
-     WHERE user_id = $3 AND character_id = $4`,
-    [newCurrentNodeId, JSON.stringify(history), userId, characterId]
+    `UPDATE runtime.message_threads pst
+        SET current_node_id = $3, chat_history = $4::jsonb, unread = TRUE, last_npc_message_at = NOW()
+       FROM characters c
+      WHERE pst.game_id = ${currentGameId('$1')} AND pst.character_id = ${characterKey('c')} AND c.id = $2`,
+    [userId, characterId, newCurrentNodeId, JSON.stringify(history)]
   );
 }
 

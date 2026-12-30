@@ -1,7 +1,7 @@
 /**
  * Seed E2E Test Data
  *
- * Seeds vault items (player_vault) and NPC SMS threads (player_sms_threads)
+ * Seeds vault items (player_vault) and NPC SMS threads (runtime.message_threads)
  * for known fixed UUIDs used by dev-login tests.
  *
  * Run:   npx tsx server/scripts/seed_e2e_test_data.ts
@@ -10,7 +10,8 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { queryOLTP, closeConnections } from '@las-flores/infra';
-import { VAULT_ITEM_IDS, ARIA_CHARACTER_ID, SMS_CHAT_HISTORY } from '../src/database/seedFixtures.js';
+import { currentGameId } from '../src/database/repositories/RunClock.js';
+import { VAULT_ITEM_IDS, seedMessageThread } from '../src/database/seedFixtures.js';
 
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
@@ -52,19 +53,7 @@ async function seedE2EData(): Promise<void> {
       );
     }
 
-    // Seed SMS thread — idempotent via ON CONFLICT DO UPDATE
-    // Uses UNIQUE(user_id, character_id) constraint
-    await queryOLTP(
-      `INSERT INTO player_sms_threads
-         (user_id, character_id, current_node_id, chat_history, unread, last_npc_message_at)
-       VALUES ($1, $2, $3, $4::jsonb, TRUE, NOW())
-       ON CONFLICT (user_id, character_id) DO UPDATE SET
-         current_node_id = EXCLUDED.current_node_id,
-         chat_history = EXCLUDED.chat_history,
-         unread = TRUE,
-         last_npc_message_at = NOW()`,
-      [userId, ARIA_CHARACTER_ID, 'msg_1', JSON.stringify(SMS_CHAT_HISTORY)]
-    );
+    await seedMessageThread(userId);
 
     console.log(`  ✅ Seeded user ${userId}`);
   }
@@ -77,7 +66,7 @@ async function cleanupE2EData(): Promise<void> {
 
   for (const userId of E2E_USER_IDS) {
     await queryOLTP(`DELETE FROM player_vault WHERE user_id = $1`, [userId]);
-    await queryOLTP(`DELETE FROM player_sms_threads WHERE user_id = $1`, [userId]);
+    await queryOLTP(`DELETE FROM runtime.message_threads WHERE game_id = ${currentGameId('$1')}`, [userId]);
     console.log(`  ✅ Cleaned up user ${userId}`);
   }
 

@@ -2,7 +2,7 @@
 // Relationship gate evaluator (M48) — single source of truth
 //
 // Mirrors `choicePassesFilters` (conditions.ts) but gates against
-// the target character's canonical `user_relationships` row instead
+// the target character's canonical `runtime.relationships` row instead
 // of player-state stats. Pure: no I/O. The server builds a per-request
 // `{ [targetCharacterId]: RelationshipConditionState | null }` map
 // (one pool read per distinct target) and passes it in.

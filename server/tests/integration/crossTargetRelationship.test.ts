@@ -1,13 +1,15 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { queryOLTP, withOLTPTransaction, closeConnections, closeRedis } from '@las-flores/infra';
 import { ensureCharacterStubs, removeCharacterStubs } from '../helpers/characterStubs';
+import { removeRuns, startRunAt } from '../helpers/runClock.js';
+import { getRelationshipForFilter } from '../../src/database/repositories/RelationshipRepository.js';
 import { applyRelationshipEffect } from '../../src/services/dialogueSupport.js';
 
 // ============================================================
 // M48 Phase 6 — cross-target relationship_effect integration.
 //
-// Wen-speakered choices mutate Layla's canonical user_relationships
-// row via effects.relationship_effect.target_character_id
+// Wen-speakered choices mutate Layla's relationship in the run
+// via effects.relationship_effect.target_character_id
 // (Layla/Wen arc conversion). Verifies:
 //   1. default target = speaking character when no override present
 //   2. explicit target_character_id overrides the speaker
@@ -17,7 +19,7 @@ import { applyRelationshipEffect } from '../../src/services/dialogueSupport.js';
 
 // Private to this file (collision-avoidance): arcBatchGates.test.ts owns
 // e4800000-...-48002. Sharing it let either suite's afterAll DELETE FROM users
-// remove the row the other was still inserting user_relationships for, which
+// remove the row the other was still inserting `user_relationships` for, which
 // failed with `user_relationships_user_id_fkey` under parallel data-phase workers.
 const TEST_USER_ID = 'd4800000-0000-4000-8000-000000048003'; // private to this file
 const WEN_CHARACTER_ID = 'd1fc0275-af55-4fe0-8fc2-a36c42c264ae'; // real content UUID (Wen Zhao)
@@ -26,13 +28,8 @@ const LAYLA_CHARACTER_ID = 'd9927cf6-cc6c-42d3-b39c-023e6252b453'; // real conte
 // Stub rows created by this suite (CI has no content-migrated characters); removed in afterAll.
 let createdCharacterIds: string[] = [];
 
-async function getTrust(characterId: string): Promise<number | null> {
-  const result = await queryOLTP<{ trust: number }>(
-    `SELECT trust FROM user_relationships WHERE user_id = $1 AND character_id = $2`,
-    [TEST_USER_ID, characterId]
-  );
-  return result.rows[0]?.trust ?? null;
-}
+const getTrust = async (characterId: string): Promise<number | null> =>
+  (await getRelationshipForFilter(TEST_USER_ID, characterId))?.axes.trust ?? null;
 
 beforeAll(async () => {
   createdCharacterIds = await ensureCharacterStubs([WEN_CHARACTER_ID, LAYLA_CHARACTER_ID]);
@@ -42,16 +39,17 @@ beforeAll(async () => {
      ON CONFLICT (id) DO NOTHING`,
     [TEST_USER_ID]
   );
-  // player_states row is required by applyRelationshipDelta's FOR UPDATE read
+  // applyRelationshipDelta changes the player's run, which starts from this row
   await queryOLTP(
     `INSERT INTO player_states (user_id, current_day, time_blocks)
      VALUES ($1, 1, 24) ON CONFLICT (user_id) DO NOTHING`,
     [TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID);
 });
 
 afterAll(async () => {
-  await queryOLTP('DELETE FROM user_relationships WHERE user_id = $1', [TEST_USER_ID]);
+  await removeRuns(TEST_USER_ID);
   await queryOLTP('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await queryOLTP('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await removeCharacterStubs(createdCharacterIds);

@@ -1,12 +1,12 @@
 import { randomUUID } from 'crypto';
 import { queryOLAP, withOLTPTransaction } from '@las-flores/infra';
+import { characterKey } from '../database/repositories/RelationshipRepository.js';
 import { lockRun } from '../database/repositories/RunClock.js';
 import type { SMSMessage } from '../../../shared/src/types/sms.js';
 
 export interface StartThreadTransactionResult {
   status: number;
   payload: { success: false; error: string; timestamp: string; status: number } | null;
-  threadId?: string;
   firstMessageId?: string;
   startNodeId?: string;
 }
@@ -36,26 +36,18 @@ export async function performStartThreadTransaction(
     nodeId: tree.start_node_id,
   };
 
-  const insertResult = await withOLTPTransaction(async (client) => {
-    await lockRun(client, userId);
-    return client.query<{ id: string; created_at: string; updated_at: string }>(
-      `INSERT INTO player_sms_threads
-         (user_id, character_id, current_node_id, chat_history, unread, last_npc_message_at)
-       VALUES ($1, $2, $3, $4::jsonb, TRUE, NOW())
-       RETURNING id, created_at, updated_at`,
-      [
-        userId,
-        characterId,
-        tree.start_node_id,
-        JSON.stringify([firstMessage]),
-      ]
+  await withOLTPTransaction(async (client) => {
+    const { gameId } = await lockRun(client, userId);
+    await client.query(
+      `INSERT INTO runtime.message_threads (game_id, character_id, current_node_id, chat_history)
+       SELECT $1, ${characterKey('c')}, $3, $4::jsonb FROM characters c WHERE c.id = $2`,
+      [gameId, characterId, tree.start_node_id, JSON.stringify([firstMessage])]
     );
   });
 
   return {
     status: 200,
     payload: null,
-    threadId: insertResult.rows[0].id,
     firstMessageId: firstMessage.id,
     startNodeId: tree.start_node_id,
   };

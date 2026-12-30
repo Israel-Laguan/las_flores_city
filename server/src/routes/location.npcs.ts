@@ -1,4 +1,5 @@
-import { queryOLTP, queryContent } from '@las-flores/infra';
+import { oltpPool, queryContent } from '@las-flores/infra';
+import { getRelationships } from '../database/repositories/RelationshipRepository.js';
 import { resolveAssetUrl } from '../services/AssetStageResolver.js';
 
 // Portrait base path convention: /assets/portraits/{slug}/
@@ -197,32 +198,8 @@ export function buildNpcPayload(
 }
 
 export async function getSceneRelationships(userId: string, characterIds: string[]): Promise<Map<string, { friendship: number; romance: number; bond: number; vibe: number; status: string; axes: Record<string, number> }>> {
-  const relResult = await queryOLTP(
-    `SELECT character_id, friendship_level, romance_level, bond_level, daily_vibe, status,
-            trust, familiarity, alignment, tension, debt, visibility
-     FROM user_relationships
-     WHERE user_id = $1 AND character_id = ANY($2)`,
-    [userId, characterIds]
-  );
-
-  const relMap = new Map<string, { friendship: number; romance: number; bond: number; vibe: number; status: string; axes: Record<string, number> }>();
-  for (const row of relResult.rows) {
-    relMap.set(row.character_id, {
-      friendship: row.friendship_level,
-      romance: row.romance_level,
-      bond: row.bond_level,
-      vibe: row.daily_vibe,
-      status: row.status,
-      axes: {
-        trust: row.trust,
-        familiarity: row.familiarity,
-        alignment: row.alignment,
-        tension: row.tension,
-        debt: row.debt,
-        visibility: row.visibility,
-      },
-    });
-  }
-
-  return relMap;
+  const met = await getRelationships(oltpPool, userId, characterIds);
+  return new Map([...met].map(([id, r]) => [id, {
+    friendship: r.friendshipLevel, romance: r.romanceLevel, bond: r.bondLevel, vibe: r.dailyVibe, status: r.status, axes: r.axes,
+  }]));
 }

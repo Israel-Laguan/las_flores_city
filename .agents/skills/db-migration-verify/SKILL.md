@@ -125,7 +125,7 @@ This is the critical phase that catches real-world issues tests miss.
     INSERT INTO table (...) VALUES (...) ON CONFLICT (...) DO NOTHING;
     SQL
     ```
-    **FK check:** Test user must exist before seeding `user_relationships`.
+    **FK check:** Test user must exist before seeding `player_states`; relationships belong to a run (`runtime.relationships`), so start one first.
 
 12. **Verify seeded data**:
     ```bash

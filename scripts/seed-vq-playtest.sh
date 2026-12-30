@@ -2,7 +2,7 @@
 # ============================================================
 # M48 Valentina Quan posture playtest seeder.
 #
-# Seeds user_relationships + player_states flags for each of the
+# Seeds the relationship in the active run + player_states flags for each of the
 # 7 playtest scenarios against a dedicated dev-login player.
 #
 # Usage:
@@ -40,30 +40,25 @@ seed_rel() {
   # trust fam align tension debt vis bond vibe romance friendship status
   local t=$1 f=$2 al=$3 te=$4 vibe=$5 rom=$6 st=$7
   ensure_player
-  psql_run -q <<SQL
-INSERT INTO user_relationships (
-  user_id, character_id, friendship_level, romance_level,
-  trust, familiarity, alignment, tension, debt, visibility,
-  bond_level, daily_vibe, status, memory, flags, last_interaction_day, last_decay_day
-) VALUES (
-  '$USER_ID', '$VQ_ID', 0, $rom,
-  $t, $f, $al, $te, 0, 0,
-  0, $vibe, '$st', '{}'::jsonb, '{}'::jsonb, 1, 1
-)
-ON CONFLICT (user_id, character_id) DO UPDATE SET
-  romance_level = $rom, trust = $t, familiarity = $f,
-  alignment = $al, tension = $te, daily_vibe = $vibe,
-  status = '$st', memory = '{}'::jsonb, flags = '{}'::jsonb,
-  last_interaction_day = 1, last_decay_day = 1, updated_at = NOW();
--- Pin decay bookkeeping to the player's current day so the decay
--- worker cannot shift daily_vibe/tension mid-playtest.
--- The day lives in the player's run; without one yet, day 1 as seeded above.
-UPDATE user_relationships SET (last_interaction_day, last_decay_day) = (
-  SELECT COALESCE(MAX(g.current_day), 1), COALESCE(MAX(g.current_day), 1)
-    FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id AND g.status = 'active'
-   WHERE m.user_id = '$USER_ID')
-WHERE user_id = '$USER_ID' AND character_id = '$VQ_ID';
+  # Last met and last decayed today, so nothing shifts until the player sleeps.
+  local rows
+  rows=$(psql_run -qtA <<SQL
+INSERT INTO runtime.relationships (game_id, character_id, trust, familiarity, alignment, tension, status, flags, last_encounter_day, last_decay_day)
+SELECT g.game_id, c.slug, $t, $f, $al, $te, '$st',
+       jsonb_build_object('meters', jsonb_build_object('romance', $rom, 'vibe', $vibe)), g.current_day, g.current_day
+  FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id AND g.status = 'active', characters c
+ WHERE m.user_id = '$USER_ID' AND c.id = '$VQ_ID'
+ON CONFLICT (game_id, character_id) DO UPDATE SET
+  trust = EXCLUDED.trust, familiarity = EXCLUDED.familiarity, alignment = EXCLUDED.alignment, tension = EXCLUDED.tension,
+  debt = 0, visibility = 0, status = EXCLUDED.status, flags = EXCLUDED.flags,
+  last_encounter_day = EXCLUDED.last_encounter_day, last_decay_day = EXCLUDED.last_decay_day
+RETURNING 1;
 SQL
+)
+  if [ -z "$rows" ]; then
+    echo "No active run for $USER_ID (or no content): log in as that player, start a run, then seed again." >&2
+    exit 1
+  fi
 }
 
 set_flags() {
@@ -133,12 +128,12 @@ case "${1:-}" in
     fi
     ;;
   show)
-    psql_run -c "SELECT trust, familiarity, alignment, tension, daily_vibe AS vibe, romance_level AS romance, status FROM user_relationships WHERE user_id='$USER_ID' AND character_id='$VQ_ID';"
+    psql_run -c "SELECT r.trust, r.familiarity, r.alignment, r.tension, r.flags#>>'{meters,vibe}' AS vibe, r.flags#>>'{meters,romance}' AS romance, r.status FROM runtime.relationships r JOIN runtime.games g USING (game_id) JOIN identity.legacy_user_map m USING (player_id) JOIN characters c ON c.slug = r.character_id WHERE m.user_id='$USER_ID' AND c.id='$VQ_ID' AND g.status = 'active';"
     psql_run -c "SELECT flags FROM player_states WHERE user_id='$USER_ID';"
     ;;
   clean)
-    psql_run -q -c "DELETE FROM user_relationships WHERE user_id='$USER_ID'; DELETE FROM player_states WHERE user_id='$USER_ID'; DELETE FROM users WHERE id='$USER_ID';"
-    echo "Playtest player + relationship rows removed."
+    psql_run -q -c "DELETE FROM runtime.relationships WHERE game_id IN (SELECT game_id FROM runtime.games JOIN identity.legacy_user_map USING (player_id) WHERE user_id='$USER_ID'); DELETE FROM runtime.message_threads WHERE game_id IN (SELECT game_id FROM runtime.games JOIN identity.legacy_user_map USING (player_id) WHERE user_id='$USER_ID'); DELETE FROM player_states WHERE user_id='$USER_ID'; DELETE FROM users WHERE id='$USER_ID';"
+    echo "Playtest player removed, with the relationships and messages of all their runs."
     ;;
   *)
     echo "Usage: $0 <1|2|3|4|5|5 re|6|6 re|7|7 low|show|clean>" >&2

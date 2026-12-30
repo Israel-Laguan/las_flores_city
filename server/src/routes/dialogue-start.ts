@@ -197,13 +197,13 @@ async function handleStartFallback(userId: string, dialogue: any, pinnedRevision
       throw new Error('dialogue start user context mismatch during start (player state race); aborting to avoid applying stale overlay effects');
     }
 
-    // M48 race guard: relationship-gated tree selection reads `user_relationships`
+    // M48 race guard: relationship-gated tree selection reads `runtime.relationships`
     // WITHOUT a lock via `getRelationshipForFilter` inside `resolveDialogueTree`.
     // The `UserResolutionContext` revalidation above covers player_states only, not
-    // user_relationships, so a concurrent relationship update (another dialogue
-    // choice, SMS reply, or decay worker) could invalidate the gate-based tree
+    // runtime.relationships, so a concurrent relationship update (another dialogue
+    // choice, SMS reply, or a night slept) could invalidate the gate-based tree
     // selection while we hold the player lock. Compare the captured
-    // `user_relationships.updated_at` versions we read during tree selection
+    // `runtime.relationships.updated_at` versions we read during tree selection
     // against the rows visible inside this transaction; abort (retryable) on any
     // mismatch before cursor initialization or root effects can apply.
     await validateRelationshipVersions(client, userId, relVersions);
@@ -336,13 +336,13 @@ async function handleStartChunk(userId: string, dialogue: any, startChunkId: str
       throw new Error('dialogue start user context mismatch during start (player state race); aborting to avoid applying stale overlay effects');
     }
 
-    // M48 race guard: relationship-gated tree selection reads `user_relationships`
+    // M48 race guard: relationship-gated tree selection reads `runtime.relationships`
     // WITHOUT a lock via `getRelationshipForFilter` inside `resolveDialogueTree`.
     // The `UserResolutionContext` revalidation above covers player_states only, not
-    // user_relationships, so a concurrent relationship update (another dialogue
-    // choice, SMS reply, or decay worker) could invalidate the gate-based tree
+    // runtime.relationships, so a concurrent relationship update (another dialogue
+    // choice, SMS reply, or a night slept) could invalidate the gate-based tree
     // selection while we hold the player lock. Compare the captured
-    // `user_relationships.updated_at` versions we read during tree selection
+    // `runtime.relationships.updated_at` versions we read during tree selection
     // against the rows visible inside this transaction; abort (retryable) on any
     // mismatch before cursor initialization or root effects can apply.
     await validateRelationshipVersions(client, userId, relVersions);

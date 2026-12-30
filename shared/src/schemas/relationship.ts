@@ -39,7 +39,7 @@ export const RelationshipSnapshotSchema = z.object({
   friendshipLevel: z.number().int().min(0).max(100), romanceLevel: z.number().int().min(0).max(100),
   axes: RelationshipAxesSchema, bondLevel: z.number().int().min(0).max(100),
   dailyVibe: z.number().int().min(-100).max(100), status: RelationshipStatusSchema,
-  lastInteractionDay: z.number().int().nullable(), lastMilestoneDay: z.number().int().nullable(),
+  lastInteractionDay: z.number().int().nullable(),
   memory: z.record(z.string(), z.number().int()).default({}),
   flags: z.record(z.string(), z.boolean()).default({}),
   updatedAt: z.date().nullable().default(null),

@@ -23,5 +23,5 @@ Option A behind a small `resolvePlayerId(userId)` port in `server/`, so C can re
 ## Other follow-ups found during #165/#169
 - **Clock mapping and tick callers:** decided and built. An exhausted day (0 remaining) is 48 blocks used, and only `POST /player/sleep` runs the daily tick. See "Runs" in [SCENE_CENTRIC_BACKEND.md](../SCENE_CENTRIC_BACKEND.md).
 - **Thread owner:** `runtime.story_threads` has no character column; inbox events fall back to `metadata.characterId`, then the thread id. Add a column or standardise the metadata key.
-- **dailyVibe decay:** legacy decayed a numeric vibe; the new column is a label. Define the label ladder or drop it.
+- **dailyVibe decay:** decided and built. The number is the `vibe` meter (`flags.meters.vibe`) and fades by 10 a day; the `daily_vibe` label does not decay.
 - **Integration coverage:** the Pg tick test lives in `server/tests/integration/db-baseline.test.ts`; it has not been run against a real DB yet.

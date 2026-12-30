@@ -5,7 +5,6 @@ import { testConnections, closeConnections } from '@las-flores/infra';
 import { closeRedis } from '@las-flores/infra';
 import { seedPlayers } from './database/seedPlayers.js';
 import { LeaderboardWorker } from './workers/LeaderboardWorker.js';
-import { RelationshipDecayWorker } from './workers/RelationshipDecayWorker.js';
 import { resolveFileEnvVars } from './config/resolveFileEnvVars.js';
 
 dotenv.config();
@@ -52,23 +51,6 @@ async function initializeServer() {
     }
   }, LEADERBOARD_INTERVAL_MS);
   console.log(`\u{1F3C6} LeaderboardWorker scheduled every ${LEADERBOARD_INTERVAL_MS / 1000}s`);
-
-  const DECAY_INTERVAL_MS = 24 * 60 * 60 * 1000;
-  let isDecayWorkerRunning = false;
-  const runDecayTick = async () => {
-    if (isDecayWorkerRunning) return;
-    isDecayWorkerRunning = true;
-    try {
-      await RelationshipDecayWorker.processDecay();
-    } catch (err) {
-      console.error('[RelationshipDecayWorker] cron tick error:', err);
-    } finally {
-      isDecayWorkerRunning = false;
-    }
-  };
-  void runDecayTick();
-  setInterval(runDecayTick, DECAY_INTERVAL_MS);
-  console.log(`\u{1F493} RelationshipDecayWorker scheduled every ${DECAY_INTERVAL_MS / 1000 / 60 / 60}h`);
 }
 
 async function shutdown() {

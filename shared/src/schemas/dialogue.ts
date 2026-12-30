@@ -45,7 +45,7 @@ export type NumericComparison = z.infer<typeof NumericComparisonSchema>;
 // Relationship gate contract (M48)
 //
 // A relationship gate evaluates against the target character's
-// canonical `user_relationships` row (axes / bond / vibe /
+// canonical `runtime.relationships` row (axes / bond / vibe /
 // romance / friendship / status / flags / memory). It runs
 // *alongside* the legacy player-state `required_stats` gates so
 // existing arcs keep working while new content migrates.
@@ -73,7 +73,7 @@ export const PostureSchema = z.enum([
 
 export type Posture = z.infer<typeof PostureSchema>;
 
-// Evaluated against the target character's user_relationships row.
+// Evaluated against the target character's runtime.relationships row.
 export const RelationshipGateSchema = z
   .object({
     target_character_id: zodUuidOptional(),
@@ -164,7 +164,7 @@ export const DialogueChoiceSchema = z.object({
   required_stats: z.record(z.string(), NumericComparisonSchema).optional(),
   hidden_if_stats: z.record(z.string(), NumericComparisonSchema).optional(),
   // M48 relationship gates: evaluated against the target character's
-  // canonical user_relationships row (see shared/src/relationshipGates.ts).
+  // canonical runtime.relationships row (see shared/src/relationshipGates.ts).
   required_relationship: RelationshipGateSchema.optional(),
   hidden_if_relationship: RelationshipGateSchema.optional(),
   required_posture: PostureSchema.optional(),

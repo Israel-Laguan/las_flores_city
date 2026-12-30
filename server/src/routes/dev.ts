@@ -1,7 +1,8 @@
 import { Router, Response } from 'express';
 import { authMiddleware, AuthRequest } from '../middleware/auth.js';
 import { queryOLTP } from '@las-flores/infra';
-import { VAULT_ITEM_IDS, ARIA_CHARACTER_ID, SMS_CHAT_HISTORY } from '../database/seedFixtures.js';
+import { currentGameId } from '../database/repositories/RunClock.js';
+import { VAULT_ITEM_IDS, seedMessageThread } from '../database/seedFixtures.js';
 
 export const devRouter = Router();
 
@@ -30,18 +31,7 @@ devRouter.post('/seed', authMiddleware, async (req: AuthRequest, res: Response) 
       );
     }
 
-    // SMS thread — idempotent via UNIQUE(user_id, character_id)
-    await queryOLTP(
-      `INSERT INTO player_sms_threads
-         (user_id, character_id, current_node_id, chat_history, unread, last_npc_message_at)
-       VALUES ($1, $2, $3, $4::jsonb, TRUE, NOW())
-       ON CONFLICT (user_id, character_id) DO UPDATE SET
-         current_node_id = EXCLUDED.current_node_id,
-         chat_history = EXCLUDED.chat_history,
-         unread = TRUE,
-         last_npc_message_at = NOW()`,
-      [userId, ARIA_CHARACTER_ID, 'msg_1', JSON.stringify(SMS_CHAT_HISTORY)]
-    );
+    await seedMessageThread(userId);
 
     res.json({
       success: true,
@@ -72,7 +62,7 @@ devRouter.post('/cleanup', authMiddleware, async (req: AuthRequest, res: Respons
 
   try {
     await queryOLTP(`DELETE FROM player_vault WHERE user_id = $1`, [userId]);
-    await queryOLTP(`DELETE FROM player_sms_threads WHERE user_id = $1`, [userId]);
+    await queryOLTP(`DELETE FROM runtime.message_threads WHERE game_id = ${currentGameId('$1')}`, [userId]);
 
     res.json({
       success: true,
