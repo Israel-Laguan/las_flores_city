@@ -3,8 +3,7 @@ import { eventBus } from '../../utils/EventBus';
 
 export async function travelTo(
   scene: any,
-  locationId: string,
-  audioManager: any
+  locationId: string
 ): Promise<void> {
   if (scene.navigationLocked) return;
   eventBus.emit('navigation:request');
@@ -17,7 +16,7 @@ export async function travelTo(
     const result = await api.movePlayer(locationId);
 
     if (result.success) {
-      await completeTravel(scene, audioManager, result);
+      await completeTravel(scene, result);
     } else {
       await handleTravelError(scene, result);
     }
@@ -33,27 +32,11 @@ export async function travelTo(
 
 async function completeTravel(
   scene: any,
-  audioManager: any,
   result: any
 ): Promise<void> {
   eventBus.emit('tb:updated', result.data.time_blocks_remaining);
 
-  const newPayload = {
-    scene: result.data.scene,
-    npcs: result.data.npcs,
-  };
-
-  scene.clearMoodEffects();
-  scene.npcSprites.forEach((s: any) => s.destroy());
-  scene.npcSprites.clear();
-
-  if (result.data.scene.ambientSoundUrl) {
-    const trackKey = `ambient_${result.data.scene.id}`;
-    audioManager.transitionAmbient(trackKey, result.data.scene.ambientSoundUrl);
-  }
-
-  await scene.bootstrapScene(newPayload);
-  scene.applyScenePayload(newPayload);
+  await scene.loadScene({ scene: result.data.scene, npcs: result.data.npcs });
 
   eventBus.emit('travel:complete', {
     locationId: result.data.to_location_id,
@@ -65,8 +48,6 @@ async function completeTravel(
     locationId: result.data.to_location_id,
     scene: result.data.scene,
   });
-
-  await scene.cameras.main.fadeIn(500, 0, 0, 0);
 }
 
 async function handleTravelError(scene: any, result: any): Promise<void> {

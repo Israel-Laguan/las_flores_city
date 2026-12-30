@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { eventBus } from '../../utils/EventBus';
 import { LoadingOverlay } from './loading-overlay.js';
 import { addScanlines, addVignette, addNeonFlare } from './atmosphere-effects.js';
 
@@ -119,6 +120,31 @@ export function createPhoneButton(scene: Phaser.Scene): Phaser.GameObjects.Conta
   return phoneButton;
 }
 
+export function createSleepButton(scene: Phaser.Scene): Phaser.GameObjects.Container {
+  const sleepButton = scene.add.container(scene.cameras.main.width / 2, 18);
+  sleepButton.setDepth(60);
+  sleepButton.setVisible(false);
+
+  const bg = scene.add.graphics();
+  bg.fillStyle(0x0a0a1a, 0.7);
+  bg.lineStyle(1, 0x00d4ff, 0.8);
+  bg.fillRoundedRect(-50, -18, 100, 36, 8);
+  bg.strokeRoundedRect(-50, -18, 100, 36, 8);
+  sleepButton.add(bg);
+
+  sleepButton.add(scene.add.text(0, 0, 'SLEEP', {
+    font: '16px monospace',
+    color: '#00d4ff',
+  }).setOrigin(0.5));
+
+  const hitArea = scene.add.rectangle(0, 0, 100, 36, 0x000000, 0);
+  hitArea.setInteractive({ useHandCursor: true });
+  hitArea.on('pointerdown', () => eventBus.emit('sleep:initiate'));
+  sleepButton.add(hitArea);
+
+  return sleepButton;
+}
+
 export async function bootstrapScene(
   scene: Phaser.Scene,
   payload: ScenePayload,
@@ -169,6 +195,7 @@ function loadDynamicAsset(
 
     const errorHandler = (file: any) => {
       if (file.key === key) {
+        scene.load.off('loaderror', errorHandler);
         resolve();
       }
     };
@@ -180,7 +207,8 @@ function loadDynamicAsset(
         scene.load.off('loaderror', errorHandler);
         resolve();
       });
-      scene.load.once('loaderror', errorHandler);
+      // `on`, not `once`: the event also fires for other files, which would use up this listener.
+      scene.load.on('loaderror', errorHandler);
     } else {
       scene.load.audio(key, url);
       scene.load.once(`filecomplete-audio-${key}`, () => {
@@ -188,7 +216,7 @@ function loadDynamicAsset(
         scene.load.off('loaderror', errorHandler);
         resolve();
       });
-      scene.load.once('loaderror', errorHandler);
+      scene.load.on('loaderror', errorHandler);
     }
     scene.load.start();
   });

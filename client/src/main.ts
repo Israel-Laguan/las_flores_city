@@ -19,7 +19,7 @@ import { LoginMenu } from './components/LoginMenu';
 import { ViewportManager } from './bridge/ViewportManager';
 import { initThemeEngine } from './utils/themeEngine';
 import { eventBus } from './utils/EventBus';
-import { navigateTo, startRouter } from './router';
+import { getCurrentPath, navigateTo, startRouter } from './router';
 import { registerRoutes } from './router/routes.js';
 import { createElement } from 'react';
 import * as api from './utils/api';
@@ -239,8 +239,15 @@ async function initOnce() {
     if (locationEl && data.locationId) locationEl.textContent = data.locationName || 'Unknown';
   });
 
+  eventBus.on('location:rendered', (payload: any) => {
+    const locationEl = document.getElementById('location-display');
+    if (locationEl) locationEl.textContent = payload.scene.title;
+  });
+
   eventBus.on('travel:complete', (data: any) => {
-    if (data.locationId) navigateTo(`/city/loc/${data.locationId}`, true);
+    // Opening the location route travels there, so only do it if the URL is not already on it.
+    const path = `/city/loc/${data.locationId}`;
+    if (data.locationId && getCurrentPath() !== path) navigateTo(path, true);
   });
 
   eventBus.on('city:travel-to', async (data: { locationId: string }) => {

@@ -10,6 +10,7 @@ import {
   createAtmosphereEffects,
   createHUDBlocks,
   createPhoneButton,
+  createSleepButton,
   bootstrapScene,
 } from './location/location-scene-assets';
 
@@ -22,6 +23,7 @@ interface SceneData {
   backgroundUrls?: Array<{ url: string; label?: string; variant?: string }>;
   ambientSoundUrl: string | null;
   mood: string;
+  isSleepLocation?: boolean;
 }
 
 interface ScenePayload {
@@ -47,6 +49,7 @@ export class LocationScene extends Phaser.Scene {
   private moodValueText!: Phaser.GameObjects.Text;
 
   private phoneButton!: Phaser.GameObjects.Container;
+  private sleepButton!: Phaser.GameObjects.Container;
   private loadingOverlay!: ReturnType<typeof createLoadingOverlay>;
   private audioManager!: AudioManager;
 
@@ -81,6 +84,8 @@ export class LocationScene extends Phaser.Scene {
 
     this.loadingOverlay = createLoadingOverlay(this);
     this.phoneButton = createPhoneButton(this);
+    this.sleepButton = createSleepButton(this);
+    this.currentPayload = null;
 
     this.registerEventHandlers();
     this.setupContextRecovery();
@@ -187,7 +192,8 @@ export class LocationScene extends Phaser.Scene {
   private async loadLocationById(locationId: string) {
     try {
       const result = await api.getLocation(locationId);
-      if (result.success && result.data) this.loadScene(result.data);
+      // A trip that started meanwhile has already loaded a newer place.
+      if (result.success && result.data && !this.currentPayload) await this.loadScene(result.data);
     } catch (error) {
       console.error('Failed to load location:', error);
     }
@@ -196,15 +202,15 @@ export class LocationScene extends Phaser.Scene {
   private async loadScene(payload: ScenePayload) {
     this.currentPayload = payload;
     await bootstrapScene(this, payload, this.urlTextureCache, this.loadingOverlay);
+    if (this.currentPayload !== payload) return; // a newer place was loaded while we waited
     this.applyScenePayload(payload);
     this.cameras.main.fadeIn(500, 0, 0, 0);
   }
 
   private applyScenePayload(payload: ScenePayload) {
-    this.currentPayload = payload;
-
     this.locationValueText.setText(payload.scene.title);
     this.moodValueText.setText(`[ ${payload.scene.mood.toUpperCase()} ]`);
+    this.sleepButton.setVisible(!!payload.scene.isSleepLocation);
 
     if (payload.scene.backgroundUrl) {
       this.renderBackground(payload.scene.backgroundUrl, payload.scene.id);
@@ -289,11 +295,7 @@ export class LocationScene extends Phaser.Scene {
   }
 
   private async travelTo(locationId: string) {
-    await travelTo(
-      this,
-      locationId,
-      this.audioManager
-    );
+    await travelTo(this, locationId);
   }
 
 }
