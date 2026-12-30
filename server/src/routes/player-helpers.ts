@@ -32,57 +32,6 @@ export async function assemblePlayerState(userId: string) {
   };
 }
 
-export function validateUpdateField(value: any, name: string, min?: number, max?: number): { valid: boolean; error?: string } {
-  if (value === undefined) return { valid: true };
-
-  if (typeof value !== 'number' || !Number.isInteger(value)) {
-    return { valid: false, error: `${name} must be an integer` };
-  }
-
-  if (min !== undefined && value < min) {
-    return { valid: false, error: `${name} cannot be negative` };
-  }
-
-  if (max !== undefined && value > max) {
-    return { valid: false, error: `${name} must be between ${min} and ${max}` };
-  }
-
-  return { valid: true };
-}
-
-export function buildUpdateQuery(updates: { time_blocks?: number; credits?: number; gold_credits?: number; current_location_id?: string; current_node_id?: string }): { sql: string; values: any[] } {
-  const updateClauses: string[] = [];
-  const values: any[] = [];
-  let paramIndex = 1;
-
-  if (updates.time_blocks !== undefined) {
-    updateClauses.push(`time_blocks = $${paramIndex++}`);
-    values.push(updates.time_blocks);
-  }
-
-  if (updates.credits !== undefined) {
-    updateClauses.push(`credits = $${paramIndex++}`);
-    values.push(updates.credits);
-  }
-
-  if (updates.gold_credits !== undefined) {
-    updateClauses.push(`gold_credits = $${paramIndex++}`);
-    values.push(updates.gold_credits);
-  }
-
-  if (updates.current_location_id !== undefined) {
-    updateClauses.push(`current_location_id = $${paramIndex++}`);
-    values.push(updates.current_location_id);
-  }
-
-  if (updates.current_node_id !== undefined) {
-    updateClauses.push(`current_node_id = $${paramIndex++}`);
-    values.push(updates.current_node_id);
-  }
-
-  return { sql: updateClauses.join(', '), values };
-}
-
 export const MOVEMENT_TB_COST = 1;
 
 export type MoveResult =

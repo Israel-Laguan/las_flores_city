@@ -290,51 +290,6 @@ export async function mergeStats(
   );
 }
 
-export async function partialUpdate(
-  userId: string,
-  updates: {
-    time_blocks?: number;
-    credits?: number;
-    gold_credits?: number;
-    current_location_id?: string;
-    current_node_id?: string;
-  }
-): Promise<void> {
-  const clauses: string[] = [];
-  const params: any[] = [];
-  let i = 1;
-
-  if (updates.time_blocks !== undefined) {
-    clauses.push(`time_blocks = $${i++}`);
-    params.push(updates.time_blocks);
-  }
-  if (updates.credits !== undefined) {
-    clauses.push(`credits = $${i++}`);
-    params.push(updates.credits);
-  }
-  if (updates.gold_credits !== undefined) {
-    clauses.push(`gold_credits = $${i++}`);
-    params.push(updates.gold_credits);
-  }
-  if (updates.current_location_id !== undefined) {
-    clauses.push(`current_location_id = $${i++}`);
-    params.push(updates.current_location_id);
-  }
-  if (updates.current_node_id !== undefined) {
-    clauses.push(`current_node_id = $${i++}`);
-    params.push(updates.current_node_id);
-  }
-
-  if (clauses.length === 0) return;
-  clauses.push(`updated_at = NOW()`);
-  params.push(userId);
-
-  await queryOLTP(
-    `UPDATE player_states SET ${clauses.join(', ')} WHERE user_id = $${i}`,
-    params
-  );
-}
-
 export async function createForNewUser(
   userId: string,
   startLocationId: string

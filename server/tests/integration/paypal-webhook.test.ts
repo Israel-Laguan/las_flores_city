@@ -7,17 +7,17 @@
  *  - Second redelivery (same reference_id) returns 200 OK idempotent
  *    without double-granting, and the partial UNIQUE index protects us.
  *
- * Without PAYPAL_WEBHOOK_ID set, the route skips signature verification
- * and processes the event end-to-end (sandbox/dev path). This test
- * deliberately does NOT set PAYPAL_WEBHOOK_ID so the route runs.
+ * PayPal's own API is stubbed to confirm every signature; refusals are
+ * covered in tests/unit/paypalWebhook.route.test.ts.
  *
  * Per AGENTS.md: dedicated UUIDs, beforeAll/afterAll cleanup.
  */
-import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, test, expect, beforeAll, beforeEach, afterAll, jest } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 import pg from 'pg';
 import express from 'express';
+import { paypalApiResponse } from '../helpers/paypalApi.js';
 import { withSchemaLock, withOlapSchemaLock } from '../helpers/schemaLock.js';
 import { paypalRouter } from '../../src/routes/paypal.js';
 import { generateToken } from '../../src/middleware/auth.js';
@@ -67,7 +67,18 @@ async function applyMigration(
   }
 }
 
+const PAYPAL_ENV = { PAYPAL_CLIENT_ID: 'client', PAYPAL_SECRET: 'secret', PAYPAL_WEBHOOK_ID: 'webhook-1' };
+const savedEnv = Object.fromEntries(Object.keys(PAYPAL_ENV).map((k) => [k, process.env[k]]));
+
+beforeEach(() => {
+  const realFetch = globalThis.fetch;
+  jest.spyOn(globalThis, 'fetch').mockImplementation(
+    async (url, init) => paypalApiResponse(url, 'SUCCESS') ?? realFetch(url, init)
+  );
+});
+
 beforeAll(async () => {
+  Object.assign(process.env, PAYPAL_ENV);
   oltpPool = new Pool({
     connectionString:
       process.env.DATABASE_URL ||
@@ -107,6 +118,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  for (const [key, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
   try {
     await new Promise<void>((resolve, reject) =>
       server.close((e: any) => (e ? reject(e) : resolve()))

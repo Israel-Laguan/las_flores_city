@@ -7,8 +7,8 @@
  * Steps:
  *   1. Verify PayPal sandbox credentials → fetch an access token
  *   2. Create a real checkout order on sandbox → log the approve_url
- *   3. Simulate the PAYMENT.CAPTURE.COMPLETED webhook directly against
- *      the running server and verify gold_credits are credited
+ *   3. Send an unsigned PAYMENT.CAPTURE.COMPLETED webhook to the running
+ *      server and verify it is refused and grants nothing
  *
  * Prerequisites:
  *   - .env has PAYPAL_MODE=sandbox, PAYPAL_CLIENT_ID, PAYPAL_SECRET
@@ -39,7 +39,6 @@ const PAYPAL_SECRET = process.env.PAYPAL_SECRET;
 const SERVER_PORT = process.env.PORT || '3000';
 const SERVER_URL = `http://localhost:${SERVER_PORT}`;
 const AMOUNT_USD = 5.00;
-const GOLD_CREDITS_PER_USD = parseInt(process.env.GOLD_CREDITS_PER_USD || '100', 10);
 
 let hasFailures = false;
 function ok(msg: string) { console.log(`  ✅ ${msg}`); }
@@ -60,7 +59,6 @@ function checkConfig(): boolean {
   }
   ok(`PAYPAL_MODE=${PAYPAL_MODE}`);
   ok(`PAYPAL_API_BASE=${PAYPAL_API_BASE}`);
-  ok(`GOLD_CREDITS_PER_USD=${GOLD_CREDITS_PER_USD}`);
   return true;
 }
 
@@ -129,111 +127,35 @@ async function createCheckoutOrder(userId: string): Promise<{ orderId: string; r
   };
 }
 
-// ── Step 3: simulate PAYMENT.CAPTURE.COMPLETED webhook ────────
-async function simulateWebhook(
-  userId: string,
-  referenceId: string,
-  captureId: string,
-  amountUsd: number,
-): Promise<void> {
-  section('Step 3 — Simulate PAYMENT.CAPTURE.COMPLETED webhook');
-  info('Note: signature verification is skipped in dev when PAYPAL_WEBHOOK_ID is not set');
-
-  const webhookPayload = {
-    id: randomUUID(),
-    event_type: 'PAYMENT.CAPTURE.COMPLETED',
-    resource: {
-      id: captureId,
-      status: 'COMPLETED',
-      amount: { value: amountUsd.toFixed(2), currency_code: 'USD' },
-      // custom_id carries userId; purchase_units carries reference_id
-      custom_id: userId,
-      purchase_units: [
-        {
-          reference_id: referenceId,
-          custom_id: userId,
-        },
-      ],
-    },
-  };
-
+// ── Step 3: a forged webhook must be refused ──────────────────
+// Only PayPal can sign an event, so granting credits needs a real sandbox payment through the approve_url.
+async function checkForgedWebhookRefused(userId: string, referenceId: string): Promise<void> {
+  section('Step 3 — Unsigned PAYMENT.CAPTURE.COMPLETED webhook is refused');
   const res = await fetch(`${SERVER_URL}/api/paypal/webhook`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(webhookPayload),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Webhook returned ${res.status}: ${text}`);
-  }
-  const body = await res.json() as any;
-  if (!body.success) {
-    throw new Error(`Webhook not processed: ${JSON.stringify(body)}`);
-  }
-  const expectedGold = Math.floor(amountUsd * GOLD_CREDITS_PER_USD);
-  ok(`Webhook processed successfully`);
-  ok(`gold_credits_granted=${body.data.gold_credits_granted} (expected ${expectedGold})`);
-  ok(`new_gold_credits_balance=${body.data.new_gold_credits_balance}`);
-
-  if (body.data.gold_credits_granted !== expectedGold) {
-    fail(`Gold credits granted mismatch! Got ${body.data.gold_credits_granted}, expected ${expectedGold}`);
-  }
-}
-
-// ── Step 4: verify DB directly ────────────────────────────────
-async function verifyDB(userId: string, referenceId: string): Promise<void> {
-  section('Step 4 — Verify bank_transactions row in DB');
-  const client = await oltpPool.connect();
-  try {
-    const { rows } = await client.query(
-      `SELECT amount, currency_type, transaction_type, description, reference_type, reference_id
-         FROM bank_transactions
-        WHERE user_id = $1 AND reference_id = $2 AND reference_type = 'paypal_capture'`,
-      [userId, referenceId]
-    );
-    if (rows.length === 0) {
-      fail(`No bank_transactions row found for reference_id=${referenceId}`);
-      return;
-    }
-    const row = rows[0];
-    ok(`bank_transactions row found:`);
-    info(`  amount=${row.amount}  currency_type=${row.currency_type}`);
-    info(`  transaction_type=${row.transaction_type}`);
-    info(`  description=${row.description}`);
-    info(`  reference_type=${row.reference_type}  reference_id=${row.reference_id}`);
-
-    // Test idempotency: send the same webhook again — should return idempotent:true
-    section('Step 4b — Idempotency check (re-send same webhook)');
-    const captureId = randomUUID();
-    const webhookPayload = {
+    body: JSON.stringify({
       id: randomUUID(),
       event_type: 'PAYMENT.CAPTURE.COMPLETED',
       resource: {
-        id: captureId,
+        id: randomUUID(),
         status: 'COMPLETED',
         amount: { value: AMOUNT_USD.toFixed(2), currency_code: 'USD' },
         custom_id: userId,
         purchase_units: [{ reference_id: referenceId, custom_id: userId }],
       },
-    };
-    const res = await fetch(`${SERVER_URL}/api/paypal/webhook`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(webhookPayload),
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Idempotency webhook request failed with status ${res.status}: ${text}`);
-    }
-    const body = await res.json() as any;
-    if (body.idempotent === true) {
-      ok(`Idempotency guard works — duplicate webhook correctly ignored`);
-    } else {
-      fail(`Idempotency check failed — duplicate webhook was not deduplicated: ${JSON.stringify(body)}`);
-    }
-  } finally {
-    client.release();
-  }
+    }),
+  });
+  if (res.status === 401) ok('Forged webhook refused (401)');
+  else if (res.status === 503) fail('Webhook refuses everything (503): PAYPAL_WEBHOOK_ID is not set on the server');
+  else fail(`Forged webhook returned ${res.status}: ${await res.text()}`);
+
+  const { rows } = await oltpPool.query(
+    `SELECT 1 FROM bank_transactions WHERE reference_id = $1 AND reference_type = 'paypal_capture'`,
+    [referenceId]
+  );
+  if (rows.length === 0) ok('No credits were granted');
+  else fail(`Forged webhook granted credits for reference_id=${referenceId}`);
 }
 
 // ── Main ──────────────────────────────────────────────────────
@@ -270,14 +192,9 @@ async function main() {
     // Step 2: create a real order through our server
     const { referenceId } = await createCheckoutOrder(userId);
 
-    // Step 3: simulate the webhook (no ngrok needed)
-    const fakeCaptureId = randomUUID();
-    await simulateWebhook(userId, referenceId, fakeCaptureId, AMOUNT_USD);
+    // Step 3: a webhook PayPal did not sign must grant nothing
+    await checkForgedWebhookRefused(userId, referenceId);
 
-    // Step 4: confirm the DB row + idempotency
-    await verifyDB(userId, referenceId);
-
-    console.log('\n=== All checks passed ✅ ===\n');
     if (hasFailures) {
       console.log('\n=== PROBE COMPLETED WITH FAILURES ❌ ===\n');
       process.exitCode = 1;

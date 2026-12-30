@@ -86,6 +86,9 @@ services:
       PATREON_CLIENT_ID_FILE: /run/secrets/patreon_client_id
       PATREON_CLIENT_SECRET_FILE: /run/secrets/patreon_client_secret
       PAYPAL_SECRET_FILE: /run/secrets/paypal_secret
+      # Without these two the server refuses every PayPal payment event
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID}
       # Production: These MUST be set externally
       # CDN_BASE_URL:
       # CDN_KEY_PAIR_ID:
