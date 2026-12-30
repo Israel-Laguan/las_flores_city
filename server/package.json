@@ -13,6 +13,8 @@
     "spike:serving-baseline": "tsx scripts/spikes/serving-baseline.ts",
     "migrate": "tsx src/content/cli.ts ../content",
     "publish:runtime": "tsx src/content/publish-runtime-cli.ts ../content",
+    "revision:export": "tsx src/content/revision-cli.ts export",
+    "revision:import": "tsx src/content/revision-cli.ts import",
     "validate": "tsx src/content/validate-cli.ts ../content",
     "validate:schema": "tsx src/content/validate-cli.ts ../content --schema-only",
     "lint": "eslint src/",
