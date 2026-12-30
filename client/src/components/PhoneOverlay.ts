@@ -122,6 +122,7 @@ export class PhoneOverlay {
       { label: 'Settings', key: 'settings' },
     ];
 
+    this.navBar.replaceChildren(); // the bar outlives this overlay, which is rebuilt on every visit
     tabs.forEach(({ label, key }) => {
       const btn = document.createElement('button');
       btn.textContent = label;
@@ -177,7 +178,7 @@ export class PhoneOverlay {
     // Keyboard: block VN engine shortcuts while phone is open (§5.1)
     document.addEventListener('keydown', (e) => {
       if (phoneStore.getState().isOpen) return;
-      if (e.code === 'KeyP') eventBus.emit('phone:toggle');
+      if (e.code === 'KeyP') eventBus.emit('phone:open');
     });
 
     eventBus.on('tb:updated', (remaining: number) => {

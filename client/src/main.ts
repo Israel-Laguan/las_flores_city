@@ -61,10 +61,6 @@ export function destroyGame(): void {
     phoneOverlayInstance.destroy();
     phoneOverlayInstance = null;
   }
-  if (sleepOverlayInstance) {
-    sleepOverlayInstance.destroy();
-    sleepOverlayInstance = null;
-  }
   if (gameInstance) {
     gameInstance.destroy(true);
     gameInstance = null;
@@ -96,7 +92,8 @@ export function hideAllContainers(): void {
 
 function initOverlaysAndTheme(): boolean {
   try {
-    sleepOverlayInstance = new SleepOverlay();
+    // Kept for the whole session: it never stops listening, so a second one would sleep twice.
+    sleepOverlayInstance ??= new SleepOverlay();
     phoneOverlayInstance = new PhoneOverlay();
     initThemeEngine();
     return true;
@@ -237,6 +234,10 @@ async function initOnce() {
     if (creditsEl && data.credits !== undefined) creditsEl.textContent = data.credits.toString();
     const locationEl = document.getElementById('location-display');
     if (locationEl && data.locationId) locationEl.textContent = data.locationName || 'Unknown';
+  });
+
+  eventBus.on('sleep:complete', (data: any) => {
+    eventBus.emit('player:state-loaded', { timeBlocks: data.time_blocks, credits: data.credits });
   });
 
   eventBus.on('location:rendered', (payload: any) => {

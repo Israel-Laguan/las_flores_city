@@ -1,5 +1,5 @@
-import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { EventEmitter } from 'eventemitter3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,14 +9,16 @@ vi.mock('../../src/utils/api', () => ({
   movePlayer: vi.fn(),
   getPlayerState: vi.fn(),
   getLocation: vi.fn(),
-  getAllLocations: vi.fn(() => new Promise(() => undefined)),
+  getAllLocations: vi.fn(),
+  getDistrictMap: vi.fn(),
 }));
 
 import MapView from '../../src/components/MapView';
 import { LocationScene } from '../../src/scenes/LocationScene';
-import { bootstrapScene, createSleepButton } from '../../src/scenes/location/location-scene-assets';
+import { bootstrapScene, createPhoneButton, createSleepButton } from '../../src/scenes/location/location-scene-assets';
 import * as api from '../../src/utils/api';
 import { eventBus } from '../../src/utils/EventBus';
+import { listenInScene } from '../../src/utils/sceneListener';
 
 const payload = (id: string, isSleepLocation = false) => ({
   scene: { id, title: id, backgroundUrl: '', ambientSoundUrl: null, mood: 'neutral', isSleepLocation },
@@ -43,8 +45,26 @@ const moveTo = (id: string, isSleepLocation = false) => ({
 describe('map, travel and sleep', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('renders the map', () => {
-    expect(renderToString(createElement(MapView, {}))).toContain('<');
+  it('lists the places of a district that has no tiles yet, and a click goes there', async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.mocked(api.getDistrictMap).mockResolvedValue({ success: true, data: { name: 'Port', tiles: [] } });
+    vi.mocked(api.getAllLocations).mockResolvedValue({
+      success: true,
+      data: { locations: [
+        { id: 'yacht', name: 'Yacht', district_slug: 'port' },
+        { id: 'cafe', name: 'Café', district_slug: 'south' },
+      ] },
+    });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(MapView, { initialDistrict: 'port' })));
+
+    const cards = [...container.querySelectorAll<HTMLButtonElement>('.district-card')];
+    expect(cards.map((card) => card.querySelector('h3')!.textContent)).toEqual(['Yacht']);
+    act(() => cards[0].dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    // React listens on the root container, so it works while detached from the page.
+    expect(window.location.pathname).toBe('/city/loc/yacht');
+    act(() => root.unmount());
   });
 
   it('shows the new place after a paid move, and the sleep button only where sleep is allowed', async () => {
@@ -83,6 +103,27 @@ describe('map, travel and sleep', () => {
     expect(scene.locationValueText.setText.mock.calls).toEqual([['new']]);
   });
 
+  it('gives descriptions as plain text, with tags still harmless', async () => {
+    const real = await vi.importActual<typeof api>('../../src/utils/api');
+    const body = { success: true, data: { locations: [{ description: 'N&amp;M&#x27;s &lt;b&gt;' }, { description: null }] } };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })));
+
+    const result = await real.getAllLocations();
+
+    expect(result.data.locations.map((l: any) => l.description)).toEqual(["N&M's <b>", '']);
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['shutdown', 'destroy'])('a scene stops listening on %s, so leaving and coming back does not crash', (end) => {
+    const scene: any = { events: new EventEmitter() };
+    const heard = vi.fn();
+    listenInScene(scene, 'test:scene-event', heard);
+    eventBus.emit('test:scene-event');
+    scene.events.emit(end);
+    eventBus.emit('test:scene-event');
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it('finishes loading a place when several of its pictures are missing', async () => {
     const keys: string[] = [];
     const load: any = new EventEmitter();
@@ -96,14 +137,29 @@ describe('map, travel and sleep', () => {
       new Map(),
       overlay as any,
     );
-    keys.forEach((key) => load.emit('loaderror', { key }));
+    load.emit('loaderror', { key: keys[0] }); // npc-a reports nothing, as when the server answers with a page
+    load.emit('complete');
     await loading;
 
     expect(keys).toEqual(['bg-s', 'npc-a']);
     expect(overlay.hide).toHaveBeenCalled();
   });
 
-  it('starts sleep when the button is pressed', () => {
+  it('shows the real time and credits when the player enters', async () => {
+    const loaded = vi.fn();
+    eventBus.on('player:state-loaded', loaded);
+    vi.mocked(api.getPlayerState).mockResolvedValue({ success: true, data: { locationId: 'home', timeBlocks: 40, credits: 90 } });
+    vi.mocked(api.getLocation).mockResolvedValue({ success: true, data: payload('home') });
+
+    await makeScene().loadCurrentLocation();
+
+    expect(loaded.mock.calls).toEqual([[{ timeBlocks: 40, credits: 90 }]]);
+  });
+
+  it.each([
+    ['sleep:initiate', createSleepButton],
+    ['phone:open', createPhoneButton],
+  ])('sends %s when its button is pressed', (event, createButton) => {
     const handlers: Record<string, () => void> = {};
     const object: any = new Proxy({}, {
       get: (_t, name) => (...args: any[]) => {
@@ -111,15 +167,15 @@ describe('map, travel and sleep', () => {
         return object;
       },
     });
-    const initiate = vi.fn();
-    eventBus.on('sleep:initiate', initiate);
+    const pressed = vi.fn();
+    eventBus.on(event, pressed);
 
-    createSleepButton({
+    createButton({
       cameras: { main: { width: 800 } },
-      add: { container: () => object, graphics: () => object, text: () => object, rectangle: () => object },
+      add: { container: () => object, graphics: () => object, text: () => object, rectangle: () => object, circle: () => object },
     } as any);
     handlers.pointerdown();
 
-    expect(initiate).toHaveBeenCalledTimes(1);
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 });

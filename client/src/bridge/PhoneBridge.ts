@@ -17,6 +17,10 @@ export class PhoneBridge {
       setState: (patch: Partial<ReturnType<typeof phoneStore.getState>>) => phoneStore.updateState(patch),
     };
     this.initEventBindings();
+    // render() rebuilds the status bar, so listen on the bar rather than on the button.
+    this.statusBarElement?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.phone-close')) eventBus.emit('phone:close');
+    });
 
     // Render initial state
     this.render(phoneStore.getState());
@@ -82,6 +86,7 @@ export class PhoneBridge {
         <div class="status-icons">
           <span class="credits-pill credits-value" data-testid="credits-display">${state.credits} C$</span>
           <span class="battery-icon">⚡ 100%</span>
+          <button type="button" class="phone-close" aria-label="Close phone">✕</button>
         </div>
       `;
     }

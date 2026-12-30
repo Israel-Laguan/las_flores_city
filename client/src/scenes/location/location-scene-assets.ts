@@ -113,7 +113,7 @@ export function createPhoneButton(scene: Phaser.Scene): Phaser.GameObjects.Conta
   const hitArea = scene.add.circle(0, 0, 20, 0x000000, 0);
   hitArea.setInteractive({ useHandCursor: true });
   hitArea.on('pointerdown', () => {
-    scene.events.emit('phone:toggle');
+    eventBus.emit('phone:open');
   });
   phoneButton.add(hitArea);
 
@@ -193,31 +193,15 @@ function loadDynamicAsset(
 
     if (scene.textures.exists(key)) return resolve();
 
-    const errorHandler = (file: any) => {
-      if (file.key === key) {
-        scene.load.off('loaderror', errorHandler);
-        resolve();
-      }
-    };
-
-    if (type === 'image') {
-      scene.load.image(key, url);
-      scene.load.once(`filecomplete-image-${key}`, () => {
-        urlTextureCache.set(url, key);
-        scene.load.off('loaderror', errorHandler);
-        resolve();
-      });
-      // `on`, not `once`: the event also fires for other files, which would use up this listener.
-      scene.load.on('loaderror', errorHandler);
-    } else {
-      scene.load.audio(key, url);
-      scene.load.once(`filecomplete-audio-${key}`, () => {
-        urlTextureCache.set(url, key);
-        scene.load.off('loaderror', errorHandler);
-        resolve();
-      });
-      scene.load.on('loaderror', errorHandler);
-    }
+    // A picture that is missing, or is not really a picture, may report nothing at all,
+    // so also stop waiting when the loader has finished everything it had.
+    scene.load.once('complete', () => resolve());
+    scene.load.once(`filecomplete-${type}-${key}`, () => {
+      urlTextureCache.set(url, key);
+      resolve();
+    });
+    if (type === 'image') scene.load.image(key, url);
+    else scene.load.audio(key, url);
     scene.load.start();
   });
 }

@@ -5,6 +5,7 @@ import { renderNPCs, NPCData } from './location/npc-renderer';
 import { applyRainEffect, applyTenseEffect, applyNeonEffect } from './location/mood-effects';
 import { createLoadingOverlay } from './location/loading-overlay';
 import { AudioManager } from '../utils/AudioManager';
+import { listenInScene, onSceneEnd } from '../utils/sceneListener';
 import { travelTo } from './location/location-scene-travel';
 import {
   createAtmosphereEffects,
@@ -89,7 +90,7 @@ export class LocationScene extends Phaser.Scene {
 
     this.registerEventHandlers();
     this.setupContextRecovery();
-    this.events.once('shutdown', () => this.shutdown());
+    onSceneEnd(this, () => this.shutdown());
     this.loadCurrentLocation();
   }
 
@@ -128,21 +129,17 @@ export class LocationScene extends Phaser.Scene {
       navigationUnlocked: () => { this.navigationLocked = false; this.syncInputEnabled(); },
     };
 
-    eventBus.on('location:loaded', handlers.locationLoaded);
-    eventBus.on('location:npcs-updated', handlers.npcsUpdated);
-    eventBus.on('phone:open', handlers.phoneOpen);
-    eventBus.on('phone:close', handlers.phoneClose);
-    eventBus.on('phaser:disable_inputs', handlers.disableInputs);
-    eventBus.on('phaser:enable_inputs', handlers.enableInputs);
-    eventBus.on('dialogue:opened', handlers.dialogueOpened);
-    eventBus.on('dialogue:closed', handlers.dialogueClosed);
-    eventBus.on('navigation:locked', handlers.navigationLocked);
-    eventBus.on('navigation:unlocked', handlers.navigationUnlocked);
-
-    this._eventHandlers = handlers;
+    listenInScene(this, 'location:loaded', handlers.locationLoaded);
+    listenInScene(this, 'location:npcs-updated', handlers.npcsUpdated);
+    listenInScene(this, 'phone:open', handlers.phoneOpen);
+    listenInScene(this, 'phone:close', handlers.phoneClose);
+    listenInScene(this, 'phaser:disable_inputs', handlers.disableInputs);
+    listenInScene(this, 'phaser:enable_inputs', handlers.enableInputs);
+    listenInScene(this, 'dialogue:opened', handlers.dialogueOpened);
+    listenInScene(this, 'dialogue:closed', handlers.dialogueClosed);
+    listenInScene(this, 'navigation:locked', handlers.navigationLocked);
+    listenInScene(this, 'navigation:unlocked', handlers.navigationUnlocked);
   }
-
-  private _eventHandlers: Record<string, (...args: any[]) => void> = {};
 
   private syncInputEnabled(): void {
     this.input.enabled = !this.phoneOpen && !this.navigationLocked;
@@ -163,12 +160,6 @@ export class LocationScene extends Phaser.Scene {
   private _visibilityHandler?: () => void;
 
   private shutdown(): void {
-    if (this._eventHandlers) {
-      Object.entries(this._eventHandlers).forEach(([event, handler]) => {
-        eventBus.off(event, handler as any);
-      });
-      this._eventHandlers = {} as any;
-    }
     if (this._visibilityHandler) {
       document.removeEventListener('visibilitychange', this._visibilityHandler);
       this._visibilityHandler = undefined;
@@ -179,6 +170,11 @@ export class LocationScene extends Phaser.Scene {
     try {
       const stateResult = await api.getPlayerState();
       if (stateResult.success && stateResult.data) {
+        // Not after a trip: its time is newer than this answer.
+        if (!this.currentPayload) {
+          const { timeBlocks, credits } = stateResult.data;
+          eventBus.emit('player:state-loaded', { timeBlocks, credits });
+        }
         const locationId = stateResult.data.locationId || stateResult.data.current_location_id;
         if (locationId) await this.loadLocationById(locationId);
         else await this.loadLocationById('c3d4e5f6-a7b8-9012-cdef-123456789012');

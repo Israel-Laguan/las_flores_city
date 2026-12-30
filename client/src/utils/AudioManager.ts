@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { eventBus } from './EventBus';
+import { listenInScene } from './sceneListener';
 import { loadDynamicAudio } from './Loader';
 
 /**
@@ -22,7 +22,7 @@ export class AudioManager {
 
   private initEventBindings(): void {
     // Listen for global volume adjustments from the Phone's Settings App
-    eventBus.on('audio:volume_change', (volume: number) => {
+    listenInScene(this.scene, 'audio:volume_change', (volume: number) => {
       this.masterVolume = Phaser.Math.Clamp(volume, 0, 1);
       if (this.currentTrack && 'setVolume' in this.currentTrack) {
         (this.currentTrack as any).setVolume(this.masterVolume);
@@ -30,7 +30,7 @@ export class AudioManager {
     });
 
     // Listen for direct UI/event-triggered SFX (like system alerts)
-    eventBus.on('audio:play_sfx', (data: { key: string; url: string }) => {
+    listenInScene(this.scene, 'audio:play_sfx', (data: { key: string; url: string }) => {
       this.playOneShotSFX(data.key, data.url);
     });
   }
