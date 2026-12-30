@@ -6,8 +6,9 @@ describe('flagsForGame', () => {
     const games = new InMemoryGameRepository();
     const flags = new InMemoryGameFlagRepository(games);
     const a = await games.startGame('p1');
-    const b = await games.startGame('p1');
     await flags.setFlag('p1', a.gameId, 'met_vera');
+    await games.abandonRun('p1', a.gameId);
+    const b = await games.startGame('p1');
     expect([...(await flagsForGame(flags, a.gameId).getTrueFlags('p1'))]).toEqual(['met_vera']);
     expect((await flagsForGame(flags, b.gameId).getTrueFlags('p1')).size).toBe(0);
   });

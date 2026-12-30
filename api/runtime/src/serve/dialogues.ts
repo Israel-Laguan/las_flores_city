@@ -14,7 +14,7 @@ import {
 import { ArtifactLookupError, type RevisionScopedLookup } from '../resolve/lookup.js';
 import type { RelationshipStore } from '../effects/ports.js';
 import { extractRevisionPin } from '../session/pin.js';
-import type { DialogueProgressRepository, GameFlagRepository, GameRepository } from '../state/ports.js';
+import { RunConflictError, type DialogueProgressRepository, type GameFlagRepository, type GameRepository } from '../state/ports.js';
 import { noopTelemetry, type RuntimeTelemetry } from '../telemetry/metrics.js';
 import { fail, ok, type HandlerRequest, type HandlerResponse } from './http.js';
 
@@ -152,6 +152,7 @@ export const createDialogueChoiceHandler = (deps: {
         });
         return fail(LOOKUP_STATUS[err.code], err.code);
       }
+      if (err instanceof RunConflictError) return fail(409, err.code);
       if (err instanceof DialogueChoiceError) return fail(CHOICE_STATUS[err.code], err.code);
       throw err;
     }

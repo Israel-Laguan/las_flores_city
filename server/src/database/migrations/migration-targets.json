@@ -101,7 +101,8 @@
     "111_identity_bridge.sql",
     "112_identity_bridge_grants.sql",
     "113_runtime_simulation_state.sql",
-    "114_game_wide_dialogue_vars.sql"
+    "114_game_wide_dialogue_vars.sql",
+    "115_run_lifecycle.sql"
   ],
   "nontransactional": {
     "075_job_runs_run_token_backfill.sql": "las_flores",

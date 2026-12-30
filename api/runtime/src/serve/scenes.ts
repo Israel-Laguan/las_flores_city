@@ -7,7 +7,7 @@ import { ArtifactLookupError, type RevisionScopedLookup } from '../resolve/looku
 import { applyPinnedCast, extractPinnedCast, resolvePlayerScene } from '../resolve/scene.js';
 import { extractRevisionPin } from '../session/pin.js';
 import { flagsForGame } from '../state/in-memory.js';
-import type { GameFlagRepository, GameRepository, ResolutionRepository } from '../state/ports.js';
+import { RunConflictError, type GameFlagRepository, type GameRepository, type ResolutionRepository } from '../state/ports.js';
 import { noopTelemetry, type RuntimeTelemetry } from '../telemetry/metrics.js';
 import { fail, ok, type HandlerRequest, type HandlerResponse } from './http.js';
 
@@ -51,33 +51,27 @@ export const createSceneHandler = (deps: {
       let resolved = await resolvePlayerScene(scene, req.playerId, flagsForGame(deps.flags, gameId));
       let pinnedCast = extractPinnedCast(resolved.scene);
       if (deps.resolutions && resolvedArtifactId !== undefined) {
-        const candidateCast = pinnedCast;
-        if (deps.resolutions.pinIfUnpinned) {
-          const committed = await deps.resolutions.pinIfUnpinned({
-            playerId: req.playerId,
-            gameId,
-            sceneSlug: slug,
-            artifactId: resolvedArtifactId,
-            revisionId,
-            pinnedCast: candidateCast,
-          });
-          pinnedCast = committed.pinnedCast;
-          resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
-        } else {
-          const existing = await deps.resolutions.get(req.playerId, gameId);
-          if (existing && existing.sceneSlug === slug && existing.revisionId === revisionId) {
-            pinnedCast = existing.pinnedCast;
-            resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
-          } else {
-            await deps.resolutions.upsert({
-              playerId: req.playerId,
-              gameId,
-              sceneSlug: slug,
-              artifactId: resolvedArtifactId,
-              revisionId,
-              pinnedCast,
-            });
+        const { resolutions } = deps;
+        const entry = { playerId: req.playerId, gameId, sceneSlug: slug, artifactId: resolvedArtifactId, revisionId, pinnedCast };
+        const existingCast = async (): Promise<Record<string, string> | undefined> => {
+          const existing = await resolutions.get(req.playerId, gameId);
+          return existing?.sceneSlug === slug && existing.revisionId === revisionId ? existing.pinnedCast : undefined;
+        };
+        let committedCast: Record<string, string> | undefined;
+        try {
+          if (resolutions.pinIfUnpinned) committedCast = (await resolutions.pinIfUnpinned(entry)).pinnedCast;
+          else {
+            committedCast = await existingCast();
+            if (!committedCast) await resolutions.upsert(entry);
           }
+        } catch (err) {
+          // A run that is over can still be looked at; entering a scene just leaves no trace in it.
+          if (!(err instanceof RunConflictError)) throw err;
+          committedCast = await existingCast();
+        }
+        if (committedCast) {
+          pinnedCast = committedCast;
+          resolved = { ...resolved, scene: applyPinnedCast(resolved.scene, pinnedCast) };
         }
       }
       deps.telemetry?.record({

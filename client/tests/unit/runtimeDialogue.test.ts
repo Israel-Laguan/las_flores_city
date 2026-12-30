@@ -6,18 +6,26 @@ vi.mock('../../src/utils/runtimeApi', () => ({
   requestRuntime: async (path: string, init?: RequestInit) => { calls.push({ path, init }); return responder(path); },
 }));
 
+import { eventBus } from '../../src/utils/EventBus';
 import * as rd from '../../src/utils/runtimeDialogue';
 
 const GAME = '22222222-2222-4222-8222-222222222222';
 const choices = [{ id: 'c1', text: 'Hi', next_node_id: 'n2', time_block_cost: 2 }];
 
+const prompts: any[] = [];
+eventBus.on('ui:show_confirm', (p: any) => prompts.push(p));
+const posts = (path: string) => calls.filter((c) => c.path === path && c.init?.method === 'POST');
+const fail = (status: number, message: string) => { throw Object.assign(new Error(message), { status }); };
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
 beforeEach(() => {
   calls.length = 0;
   rd.__resetRuntimeDialogue();
-  window.localStorage.clear();
+  prompts.length = 0;
   responder = (path) => {
     if (path === '/sessions') return { revisionId: 'rev1' };
-    if (path === '/games') return { gameId: GAME };
+    if (path === '/games/active') return { run: null };
+    if (path === '/games') return { gameId: GAME, runs: [] };
     if (path.endsWith('/choose')) return { nextNode: { id: 'n2', text: 'bye', is_end: true }, availableChoices: [], tickResult: { clock: { timeBlocks: 6 } } };
     return { currentNode: { id: 'n1', text: 'yo' }, availableChoices: choices };
   };
@@ -30,7 +38,7 @@ describe('runtimeDialogue', () => {
     expect(r.data.available_choices[0].time_block_cost).toEqual({ amount: 2, description: 'Time' });
     expect(calls.find((c) => c.path.includes('/dialogues/d1'))?.init?.headers).toEqual({ 'X-Revision-Id': 'rev1' });
     await rd.startDialogue('d1');
-    expect(calls.filter((c) => c.path === '/games')).toHaveLength(1);
+    expect(posts('/games')).toHaveLength(1);
   });
 
   it('maps a choice index to choiceId + cursor and reports end and remaining time', async () => {
@@ -43,33 +51,122 @@ describe('runtimeDialogue', () => {
     expect((await rd.getActiveDialogue()).success).toBe(false);
   });
 
-  it('retries once with a fresh game when the stored game 404s', async () => {
-    window.localStorage.setItem('lf_runtime_game_id', 'stale');
-    let first = true;
+  /** Overrides the default responder for some paths. */
+  const respond = (over: (path: string, init?: RequestInit) => unknown) => {
     const base = responder;
-    responder = (path) => {
-      if (path.includes('/games/stale/') && first) { first = false; throw Object.assign(new Error('game not found'), { status: 404 }); }
-      return base(path);
-    };
-    const r = await rd.startDialogue('d1');
-    expect(r.success).toBe(true);
-    expect(window.localStorage.getItem('lf_runtime_game_id')).toBe(GAME);
+    responder = (path) => over(path, calls.at(-1)?.init) ?? base(path);
+  };
+
+  it('continues the run the server says is active instead of creating one', async () => {
+    respond((p) => (p === '/games/active' ? { run: { gameId: 'server-run', ending: null } } : undefined));
+    expect((await rd.startDialogue('d1')).success).toBe(true);
+    expect(calls.some((c) => c.path === '/games/server-run/dialogues/d1')).toBe(true);
+    expect(posts('/games')).toHaveLength(0);
   });
 
-  it('does NOT replace the stored game on a 404 for missing content', async () => {
-    window.localStorage.setItem('lf_runtime_game_id', 'kept');
-    const base = responder;
-    responder = (path) => {
-      if (path.includes('/dialogues/')) throw Object.assign(new Error('artifact_not_in_revision'), { status: 404 });
-      return base(path);
-    };
+  it('with only past runs, asks before starting a new one', async () => {
+    respond((p, init) => (p === '/games' && init?.method !== 'POST' ? { runs: [{}] } : undefined));
+    expect(await rd.startDialogue('d1')).toEqual({ success: false, error: 'no active run' });
+    expect(posts('/games')).toHaveLength(0);
+    prompts[0].onConfirm();
+    await tick();
+    expect(posts('/games')).toHaveLength(1);
+    expect((await rd.startDialogue('d1')).success).toBe(true);
+  });
+
+  it.each([[404, 'game not found'], [409, 'run_ended']])('asks the server again, once, when the remembered run answers %i %s', async (status, message) => {
+    let current = 'old';
+    respond((p) => {
+      if (p === '/games/active') return { run: { gameId: current, ending: null } };
+      return p.startsWith('/games/old/') && current !== 'old' ? fail(status, message) : undefined;
+    });
+    await rd.startDialogue('d1');
+    current = 'new';
+    expect((await rd.startDialogue('d1')).success).toBe(true);
+    expect(calls.at(-1)?.path).toBe('/games/new/dialogues/d1');
+  });
+
+  it('never replays a choice in a different run', async () => {
+    let current = 'old';
+    respond((p) => {
+      if (p === '/games/active') return { run: { gameId: current, ending: null } };
+      return p.startsWith('/games/old/') && p.endsWith('/choose') ? fail(409, 'run_ended') : undefined;
+    });
+    await rd.startDialogue('d1');
+    current = 'new';
+    expect(await rd.makeDialogueChoice('d1', 0)).toEqual({ success: false, error: 'this run has ended' });
+    expect(calls.filter((c) => c.path.endsWith('/choose')).map((c) => c.path)).toEqual(['/games/old/dialogues/d1/choose']);
+  });
+
+  it('sends a choice to the run it was shown for, even after the page moved to another run', async () => {
+    let current = 'old';
+    let release = (): void => undefined;
+    respond((p) => {
+      if (p === '/games/active') return { run: { gameId: current, ending: null } };
+      if (p === '/games/old/dialogues/slow') return new Promise((r) => { release = () => r({ currentNode: { id: 'n1' }, availableChoices: choices }); });
+      if (p.startsWith('/games/old/')) return fail(409, 'run_ended');
+      return undefined;
+    });
+    const slow = rd.startDialogue('slow');
+    await tick();
+    current = 'new';
+    await rd.startDialogue('d1'); // the old run answers 409, so the page switches to the new one
+    release();
+    await slow;
+    expect((await rd.makeDialogueChoice('slow', 0)).success).toBe(false);
+    expect(calls.filter((c) => c.path.endsWith('/choose')).map((c) => c.path)).toEqual(['/games/old/dialogues/slow/choose']);
+  });
+
+  it('does NOT look for another run on a 404 for missing content', async () => {
+    respond((p) => (p.includes('/dialogues/') ? fail(404, 'artifact_not_in_revision') : undefined));
     await expect(rd.startDialogue('missing')).rejects.toThrow('artifact_not_in_revision');
-    expect(window.localStorage.getItem('lf_runtime_game_id')).toBe('kept');
-    expect(calls.filter((c) => c.path === '/games')).toHaveLength(0);
+    expect(calls.filter((c) => c.path === '/games/active')).toHaveLength(1);
+  });
+
+  describe('when a choice reaches the ending', () => {
+    const completions = () => posts(`/games/${GAME}/complete`).map((c) => JSON.parse(c.init!.body as string));
+    const reachEnding = async () => {
+      respond((p) => (p.endsWith('/choose')
+        ? { nextNode: { id: 'n2', is_end: true }, availableChoices: [], runEnding: { heroine: 'camila_santander' } } : undefined));
+      await rd.startDialogue('d1');
+      return rd.makeDialogueChoice('d1', 0);
+    };
+
+    it('offers to lock it to canon', async () => {
+      expect((await reachEnding()).data.is_end).toBe(true);
+      prompts[0].onConfirm();
+      await tick();
+      expect(completions()).toEqual([{ canon: true }]);
+    });
+
+    it('needs a second yes to keep it open, so Escape settles nothing', async () => {
+      await reachEnding();
+      prompts[0].onCancel();
+      await tick();
+      expect(completions()).toEqual([]);
+      prompts[1].onConfirm();
+      await tick();
+      expect(completions()).toEqual([{ canon: false }]);
+    });
+
+    it('offers to keep it open when another run is already canon', async () => {
+      await reachEnding();
+      respond((p) => (p.endsWith('/complete') ? fail(409, 'heroine_has_canon') : undefined));
+      prompts[0].onConfirm();
+      await tick();
+      await tick();
+      expect(prompts.map((p) => p.id)).toEqual(['runtime-canon', 'runtime-keep-open']);
+    });
+
+    it('asks again next time if it was left undecided', async () => {
+      respond((p) => (p === '/games/active' ? { run: { gameId: GAME, ending: { heroine: 'camila_santander' } } } : undefined));
+      expect((await rd.startDialogue('d1')).success).toBe(false);
+      expect(prompts.map((p) => p.id)).toEqual(['runtime-canon']);
+    });
   });
 
   const sceneWith = (refs: string[]) => (p: string) =>
-    p === '/sessions' ? { revisionId: 'r' } : p === '/games' ? { gameId: GAME }
+    p === '/sessions' ? { revisionId: 'r' } : p === '/games/active' ? { run: { gameId: GAME, ending: null } }
       : p.includes('/scenes/') ? { scene: { dialogue_refs: refs } }
       : { currentNode: { id: 'n1', text: 'yo' }, availableChoices: choices };
 
@@ -106,7 +203,7 @@ describe('runtimeDialogue', () => {
 
   const LOC = '33333333-3333-4333-8333-333333333333';
   const atLocation = (scenes: Record<string, string[]>) => (p: string) =>
-    p === '/sessions' ? { revisionId: 'r' } : p === '/games' ? { gameId: GAME }
+    p === '/sessions' ? { revisionId: 'r' } : p === '/games/active' ? { run: { gameId: GAME, ending: null } }
       : p.endsWith(`/locations/${LOC}/scenes`) ? { scenes: Object.keys(scenes) }
       : p.includes('/scenes/') ? { scene: { dialogue_refs: scenes[decodeURIComponent(p.split('/scenes/')[1])] } }
       : { currentNode: { id: 'n1', text: 'yo' }, availableChoices: choices };

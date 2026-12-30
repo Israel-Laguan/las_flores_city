@@ -23,6 +23,13 @@ describe('checkTier3AntiJoins', () => {
     expect(strictRes.issues[0].severity).toBe('error');
   });
 
+  it('a derived canon flag is neither dangling nor missing a writer', () => {
+    const edges: EntityEdgeRow[] = [
+      { from_type: 'scene_def', from_slug: 's1', edge_kind: 'requires_flag', to_type: 'flag', to_slug: 'canon_camila_santander_committed', attrs: {} },
+    ];
+    expect(checkTier3AntiJoins({ edges, strictFlags: true, knownTargets: { flag: new Set() } }).issues).toEqual([]);
+  });
+
   it('detects orphan overlays and dangling targets against knownTargets', () => {
     const edges: EntityEdgeRow[] = [
       { from_type: 'scene_overlay', from_slug: 'ov_1', edge_kind: 'overlays_scene', to_type: 'scene_def', to_slug: 'missing_scene', attrs: {} },

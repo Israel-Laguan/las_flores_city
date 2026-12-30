@@ -2,6 +2,7 @@
 // SC-E7: Pure Tier-3 anti-join checker over projected EntityEdgeRow[] graphs.
 
 import {
+  canonFlagHeroine,
   createValidationResult,
   type EntityEdgeRow,
   type ValidationIssue,
@@ -43,6 +44,8 @@ export function checkTier3AntiJoins(input: Tier3AntiJoinInput): ValidationResult
       else if (e.edge_kind === 'sets_flag' || e.edge_kind === 'clears_flag') writtenFlags.add(e.to_slug);
     }
 
+    // Canon flags are derived at runtime: reading one needs no definition and no writer.
+    if (e.edge_kind === 'requires_flag' && canonFlagHeroine(e.to_slug) !== undefined) continue;
     const known =
       input.knownTargets && Object.hasOwn(input.knownTargets, e.to_type)
         ? input.knownTargets[e.to_type]
@@ -67,7 +70,7 @@ export function checkTier3AntiJoins(input: Tier3AntiJoinInput): ValidationResult
   }
 
   for (const flagSlug of readFlags) {
-    if (!writtenFlags.has(flagSlug)) {
+    if (!writtenFlags.has(flagSlug) && canonFlagHeroine(flagSlug) === undefined) {
       issues.push({
         code: TIER3_ISSUE_CODES.TIER3_FLAG_READ_WITHOUT_WRITER,
         path: `flag:${flagSlug}`,

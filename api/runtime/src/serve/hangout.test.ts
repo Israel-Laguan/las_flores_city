@@ -187,7 +187,7 @@ describe('POST /runtime/games/:gameId/hangout (validation, caps, and auth)', () 
       games,
       runInTransaction: async (fn) => {
         txCalls += 1;
-        return fn({ clock: world.clock, relationships: world.relationships });
+        return fn({ runs: games, clock: world.clock, relationships: world.relationships });
       },
     });
 

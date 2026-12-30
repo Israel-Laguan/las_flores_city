@@ -93,9 +93,13 @@ export type {
   GameResolutionInput,
   GameVars,
   ResolutionRepository,
+  RunConflictCode,
+  RunStatus,
   SetFlagResult,
 } from './state/ports.js';
-export { GameNotFoundError } from './state/ports.js';
+export { ActiveRunExistsError, GameNotFoundError, RunConflictError } from './state/ports.js';
+export type { RunEnding } from './state/run-endings.js';
+export { RUN_ENDING_FLAGS, runEndingFor } from './state/run-endings.js';
 export {
   InMemoryDialogueProgressRepository,
   InMemoryGameFlagRepository,
@@ -120,7 +124,9 @@ export { inMemoryWorld } from './effects/in-memory.js';
 // Minimal runtime HTTP handlers (SC-510); framework-free, mounted by server/
 export type { HandlerRequest, HandlerResponse } from './serve/http.js';
 export { createSessionHandler } from './serve/sessions.js';
-export { createGameHandler } from './serve/games.js';
+export {
+  createAbandonGameHandler, createActiveGameHandler, createCompleteGameHandler, createGameHandler, createListGamesHandler,
+} from './serve/games.js';
 export { createLocationScenesHandler, createSceneHandler } from './serve/scenes.js';
 export { createDialogueChoiceHandler, createDialogueHandler } from './serve/dialogues.js';
 export type { HangoutHandlerDeps, HangoutRelationshipStore, HangoutTxPorts } from './serve/hangout.js';

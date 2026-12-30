@@ -6,7 +6,7 @@
 
 import { clampHangoutFamiliarityDelta, isUuid, parseHangoutIntent } from '@las-flores/api-contracts';
 import type { Relationship, RelationshipStore, WorldClockRepository } from '../effects/ports.js';
-import type { GameRepository } from '../state/ports.js';
+import { RunConflictError, type GameRepository } from '../state/ports.js';
 import { fail, ok, type HandlerRequest, type HandlerResponse } from './http.js';
 
 const clampAxis = (n: number): number => Math.min(100, Math.max(0, n));
@@ -16,12 +16,13 @@ export type HangoutRelationshipStore = RelationshipStore & {
 };
 
 export interface HangoutTxPorts {
+  runs: Pick<GameRepository, 'assertPlayable'>;
   clock: Pick<WorldClockRepository, 'get'>;
   relationships: HangoutRelationshipStore;
 }
 
 export interface HangoutHandlerDeps {
-  games: Pick<GameRepository, 'getGame'>;
+  games: Pick<GameRepository, 'getGame' | 'assertPlayable' | 'runExclusive'>;
   clock?: Pick<WorldClockRepository, 'get'>;
   relationships?: HangoutRelationshipStore;
   /** Optional transaction wrapper (e.g. withOLTPTransaction + pgWorldPorts) to serialize concurrent requests. */
@@ -42,18 +43,6 @@ async function findRelationship(
 }
 
 export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) => {
-  const directQueues = new Map<string, Promise<unknown>>();
-  const runSerialized = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
-    const prev = directQueues.get(key) ?? Promise.resolve();
-    const next = prev.then(fn, fn);
-    const tail = next.then(() => undefined, () => undefined);
-    directQueues.set(key, tail);
-    void tail.then(() => {
-      if (directQueues.get(key) === tail) directQueues.delete(key);
-    });
-    return next;
-  };
-
   return async (req: HandlerRequest): Promise<HandlerResponse> => {
     const gameId = req.params?.gameId;
     if (!gameId || !isUuid(gameId)) return fail(400, 'invalid gameId');
@@ -66,7 +55,13 @@ export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) => {
 
     const { intent } = parsed;
     const execute = async (tx: HangoutTxPorts): Promise<HandlerResponse> => {
-      // Read clock first so transaction-backed adapters (pgWorldPorts) acquire FOR UPDATE on the game row.
+      // First, so transaction-backed adapters lock the game row before anything is read.
+      try {
+        await tx.runs.assertPlayable(req.playerId, gameId);
+      } catch (err) {
+        if (err instanceof RunConflictError) return fail(409, err.code);
+        throw err;
+      }
       const clock = await tx.clock.get(gameId);
       const rel = await findRelationship(tx.relationships, gameId, intent.character_id);
       if (!rel) return fail(404, 'relationship not found');
@@ -120,6 +115,7 @@ export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) => {
       return fail(500, 'hangout handler misconfigured');
     }
     const { clock, relationships } = deps;
-    return runSerialized(`${gameId}\u0000${intent.character_id}`, () => execute({ clock, relationships }));
+    const direct = () => execute({ runs: deps.games, clock, relationships });
+    return deps.games.runExclusive ? deps.games.runExclusive(gameId, direct) : direct();
   };
 };

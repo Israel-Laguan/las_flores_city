@@ -174,4 +174,14 @@ describe('SC-E7 Entity Edges & Graph Reachability (Postgres)', () => {
     const flagHints = await repo.suggestAliasHints('flag', 'prolog_don');
     expect(flagHints[0]?.slug).toBe('prologue_done');
   });
+
+  test('a canon flag may be read when its character exists; writes, unknown characters and other names are still reported', async () => {
+    const edge = (edge_kind: string, to_slug: string) => ({ from_type: 'scene_def', from_slug: 'canon_reader', edge_kind, to_type: 'flag', to_slug, attrs: {} }) as never;
+    await repo.replaceEdgesForSource('scene_def', 'canon_reader', [
+      edge('requires_flag', 'canon_marcus_committed'), edge('requires_flag', 'canon_nobody_committed'),
+      edge('requires_flag', 'canon_marcus'), edge('sets_flag', 'canon_marcus_committed'),
+    ]);
+    const mine = (await repo.findDanglingTargets()).filter((d) => d.from_slug === 'canon_reader').map((d) => [d.edge_kind, d.to_slug]);
+    expect(mine).toEqual([['requires_flag', 'canon_marcus'], ['requires_flag', 'canon_nobody_committed'], ['sets_flag', 'canon_marcus_committed']]);
+  });
 });

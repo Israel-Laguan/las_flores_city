@@ -76,7 +76,7 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     const { gameId } = await games.startGame('p1');
 
     await expect(
-      applyDialogueChoice({ flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'secret' }),
+      applyDialogueChoice({ runs: games, flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'secret' }),
     ).rejects.toThrow(DialogueChoiceError);
 
     expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set());
@@ -94,7 +94,7 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     const { gameId } = await games.startGame('p1');
 
     const res = await applyDialogueChoice(
-      { flags, progress, world },
+      { runs: games, flags, progress, world },
       { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' },
     );
 
@@ -121,13 +121,13 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     const { gameId } = await games.startGame('p1');
 
     await expect(
-      applyDialogueChoice({ flags, progress }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' }),
+      applyDialogueChoice({ runs: games, flags, progress }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' }),
     ).rejects.toMatchObject({ code: 'world_ports_required' });
     expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set());
 
-    await applyDialogueChoice({ flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' });
+    await applyDialogueChoice({ runs: games, flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open' });
     await expect(
-      applyDialogueChoice({ flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open', currentNodeId: 'n1' }),
+      applyDialogueChoice({ runs: games, flags, progress, world }, { dialogue: sampleDialogue, playerId: 'p1', gameId, revisionId: 'r1', choiceId: 'open', currentNodeId: 'n1' }),
     ).rejects.toMatchObject({ code: 'cursor_mismatch' });
 
     const gatedTarget: DialogueDef = {
@@ -140,7 +140,7 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     expect(isNodeReachable(gatedTarget, 'n1', 'n3', new Set(['has_badge']))).toBe(false);
     await flags.setFlag('p1', gameId, 'has_badge');
     await expect(
-      applyDialogueChoice({ flags, progress, world }, { dialogue: gatedTarget, playerId: 'p1', gameId, revisionId: 'r2', choiceId: 'secret' }),
+      applyDialogueChoice({ runs: games, flags, progress, world }, { dialogue: gatedTarget, playerId: 'p1', gameId, revisionId: 'r2', choiceId: 'secret' }),
     ).rejects.toMatchObject({ code: 'target_condition_unmet' });
   });
 
@@ -166,7 +166,7 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
           throw new Error('simulated progress write failure');
         },
       };
-      return fn({ flags: stagedFlags, progress: failingProgress, world: stagedWorld });
+      return fn({ runs: games, flags: stagedFlags, progress: failingProgress, world: stagedWorld });
     };
 
     await expect(
@@ -203,7 +203,7 @@ describe('applyDialogueChoice relationship_delta (SC-811)', () => {
     const row = (characterId: string, trust: number) => ({ gameId, characterId, trust, familiarity: 0, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: null, lastDecayDay: null });
     await world.relationships.put(row('thug', 7));
     await world.relationships.put({ gameId, characterId: 'camila', trust: 1, familiarity: 0, alignment: 0, tension: 0, debt: 0, visibility: 0, status: 'KNOWN', posture: null, dailyVibe: null, memory: [], flags: {}, lastEncounterDay: null, lastDecayDay: null });
-    const res = await applyDialogueChoice({ flags, progress, world }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf });
+    const res = await applyDialogueChoice({ runs: games, flags, progress, world }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf });
     expect(res.relationshipDelta).toEqual({ applied: ['camila'], dropped: ['thug'] });
     const byId = new Map((await world.relationships.listForGame(gameId)).map((r) => [r.characterId, r]));
     expect(byId.get('camila')?.trust).toBe(5);
@@ -215,9 +215,9 @@ describe('applyDialogueChoice relationship_delta (SC-811)', () => {
     const flags = new InMemoryGameFlagRepository(games);
     const progress = new InMemoryDialogueProgressRepository(games);
     const { gameId } = await games.startGame('p1');
-    await expect(applyDialogueChoice({ flags, progress }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' })).rejects.toMatchObject({ code: 'world_ports_required' });
+    await expect(applyDialogueChoice({ runs: games, flags, progress }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' })).rejects.toMatchObject({ code: 'world_ports_required' });
     expect(await progress.get('p1', gameId, 'rel')).toBeUndefined();
-    const res = await applyDialogueChoice({ flags, progress, world: inMemoryWorld() }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' });
+    const res = await applyDialogueChoice({ runs: games, flags, progress, world: inMemoryWorld() }, { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go' });
     expect(res.relationshipDelta).toEqual({ applied: ['camila', 'thug'], dropped: [] });
   });
 });
@@ -254,6 +254,7 @@ describe('SC-901 gates and effects', () => {
     const owned = new Set<string>();
     const alignment: string[] = [];
     const ports = {
+      runs: games,
       flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games), world: inMemoryWorld(),
       rewards: {
         unlockVaultItem: async (_p: string, id: string) => (items.includes(id) ? { id, title: 'Item', isNew: !owned.has(id) && Boolean(owned.add(id)) } : undefined),
@@ -368,7 +369,7 @@ describe('applyDialogueChoice __proto__ slug', () => {
     const games = new InMemoryGameRepository();
     const { gameId } = await games.startGame('p1');
     const res = await applyDialogueChoice(
-      { flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games), world: inMemoryWorld() },
+      { runs: games, flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games), world: inMemoryWorld() },
       { dialogue: dlg, playerId: 'p1', gameId, revisionId: 'r', choiceId: 'go', tierOf: () => 'named' },
     );
     expect(({} as Record<string, unknown>).trust).toBeUndefined();

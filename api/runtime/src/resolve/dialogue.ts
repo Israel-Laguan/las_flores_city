@@ -16,7 +16,8 @@ import {
 import type { RelationshipStore, WorldPorts } from '../effects/ports.js';
 import { applyRelationshipDeltas, relationshipSnapshot, type RelationshipDeltaResult } from '../effects/relationship-delta.js';
 import { advanceTime, type TickResult } from '../effects/tick.js';
-import type { DialogueProgress, DialogueProgressRepository, GameFlagRepository, GameVars } from '../state/ports.js';
+import type { DialogueProgress, DialogueProgressRepository, GameFlagRepository, GameRepository, GameVars } from '../state/ports.js';
+import { runEndingFor, type RunEnding } from '../state/run-endings.js';
 
 export type DialogueChoiceErrorCode =
   | 'dialogue_unavailable'
@@ -146,6 +147,7 @@ export interface DialogueRewardResult {
 }
 
 export interface DialogueEffectPorts {
+  runs: Pick<GameRepository, 'assertPlayable' | 'recordEnding' | 'runExclusive'>;
   flags: Pick<GameFlagRepository, 'getTrueFlags' | 'setFlag'>;
   progress: DialogueProgressRepository;
   world?: WorldPorts;
@@ -177,6 +179,8 @@ export interface ApplyDialogueChoiceResult extends DialogueRewardResult {
   storyBeat?: string;
   tickResult?: TickResult;
   relationshipDelta?: RelationshipDeltaResult;
+  /** This choice reached the run's ending: no further gameplay, the run now waits to be completed. */
+  runEnding?: RunEnding;
 }
 
 interface EffectSource { claim: string; effects: DialogueEffects | undefined }
@@ -253,7 +257,13 @@ export async function applyDialogueChoice(
   ports: DialogueEffectPorts,
   input: ApplyDialogueChoiceInput,
 ): Promise<ApplyDialogueChoiceResult> {
+  const apply = () => applyLockedChoice(ports, input);
+  return ports.runs.runExclusive ? ports.runs.runExclusive(input.gameId, apply) : apply();
+}
+
+async function applyLockedChoice(ports: DialogueEffectPorts, input: ApplyDialogueChoiceInput): Promise<ApplyDialogueChoiceResult> {
   const { dialogue, playerId, gameId, revisionId, choiceId } = input;
+  await ports.runs.assertPlayable(playerId, gameId);
   // Acquire the progress lock before reading flags so serialized concurrent choices see committed flags.
   const existingProgress = await ports.progress.get(playerId, gameId, dialogue.slug, { forUpdate: true });
   const trueFlags = await ports.flags.getTrueFlags(playerId, gameId);
@@ -348,6 +358,8 @@ export async function applyDialogueChoice(
     stats: mergedStats,
     storyBeat: mergedStoryBeat,
   });
+  const runEnding = runEndingFor(postChoiceFlags);
+  if (runEnding) await ports.runs.recordEnding(playerId, gameId, runEnding);
 
   return {
     previousNodeId,
@@ -361,5 +373,6 @@ export async function applyDialogueChoice(
     ...(tickResult !== undefined ? { tickResult } : {}),
     ...(relationshipDelta !== undefined ? { relationshipDelta } : {}),
     ...rewardResult,
+    ...(runEnding ? { runEnding } : {}),
   };
 }

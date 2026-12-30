@@ -13,6 +13,13 @@ export {
   createFlagDefinition,
   isFlagDefinition,
 } from './flags/flag-definition.js';
+export {
+  CANON_FLAG_PREFIX,
+  canonCommittedFlag,
+  canonFlagHeroine,
+  isReservedFlagSlug,
+  validateWritableFlagSlug,
+} from './flags/canon-flag.js';
 
 // Weather
 export type { WeatherTag } from './weather/index.js';

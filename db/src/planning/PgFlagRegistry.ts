@@ -4,6 +4,7 @@
 // on the api/ build output.
 
 import { queryOLTP } from '@las-flores/infra';
+import { isReservedFlagSlug, validateWritableFlagSlug } from '@las-flores/api-contracts';
 import type {
   CreateFlagInput,
   FlagDefinitionWithMetadata,
@@ -34,8 +35,9 @@ function toFlag(row: FlagRow): FlagDefinitionWithMetadata {
 }
 
 export class PgFlagRegistry implements FlagRegistry {
-  /** Slug format is enforced by the `_check_flag_slug` trigger; a duplicate by the PK. */
+  /** Slug format is enforced by the `_check_flag_slug` trigger, a duplicate by the PK, the reserved prefix here. */
   async create(input: CreateFlagInput): Promise<FlagDefinitionWithMetadata> {
+    if (isReservedFlagSlug(input.slug)) validateWritableFlagSlug(input.slug);
     try {
       const { rows } = await queryOLTP<FlagRow>(
         `INSERT INTO planning.flag_definitions (slug, meaning, semantics)

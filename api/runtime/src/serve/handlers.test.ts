@@ -22,7 +22,10 @@ import {
 import { InMemoryTelemetrySink } from '../telemetry/metrics.js';
 import { inMemoryWorld } from '../effects/in-memory.js';
 import { createDialogueChoiceHandler, createDialogueHandler } from './dialogues.js';
-import { createGameHandler } from './games.js';
+import {
+  createAbandonGameHandler, createActiveGameHandler, createCompleteGameHandler, createGameHandler, createListGamesHandler,
+} from './games.js';
+import { createHangoutOutcomeHandler } from './hangout.js';
 import { createLocationScenesHandler, createSceneHandler } from './scenes.js';
 import { createSessionHandler } from './sessions.js';
 
@@ -221,7 +224,7 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     };
     const art = stored('dialogue', 'once', stringifyDialogueArtifact({ dialogue: once, flags: ['met'] }));
     const games = new InMemoryGameRepository();
-    const ports = { flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games) };
+    const ports = { runs: games, flags: new InMemoryGameFlagRepository(games), progress: new InMemoryDialogueProgressRepository(games) };
     const artifacts = new InMemoryArtifactReader();
     artifacts.add(art);
     const revisions = new InMemoryRevisionManifestReader();
@@ -274,7 +277,7 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
 
     const speakers = async (slugs: readonly string[]) => Object.fromEntries(slugs.map((s) => [s, { name: s }]));
     const getHandler = createDialogueHandler({ games, flags, progress, lookup, speakers, telemetry });
-    const chooseHandler = createDialogueChoiceHandler({ games, lookup, ports: { flags, progress, world }, telemetry });
+    const chooseHandler = createDialogueChoiceHandler({ games, lookup, ports: { runs: games, flags, progress, world }, telemetry });
     const { gameId } = await games.startGame('p');
 
     const missingPin = await getHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: {} });
@@ -312,5 +315,82 @@ describe('Dialogue runtime handlers (SC-504 / SC-505 / SC-506)', () => {
     const choose = (body: object) => chooseHandler({ playerId: 'p', params: { gameId, slug: 'd1' }, headers: { 'x-revision-id': 'r1' }, body: { choiceId: 'c1', currentNodeId: 'n1', ...body } });
     expect((await choose({})).status).toBe(409);
     expect((await choose({ restart: true })).status).toBe(200);
+  });
+});
+
+describe('finished runs', () => {
+  const LOVER = { heroine: 'camila_santander', endingId: 'camila_santander_lover', kind: 'romance' as const };
+  const dialogue: DialogueDef = {
+    schema_version: DIALOGUE_SCHEMA_VERSION, slug: 'd1', title: 'D1', start_node_id: 'a',
+    nodes: {
+      a: { id: 'a', type: 'narrator', text: 'A', choices: [{ id: 'go', text: 'Go', next_node_id: 'b', time_block_cost: 3, effects: { flag_set: { went: true } } }] },
+      b: { id: 'b', type: 'narrator', text: 'B', is_end: true },
+    },
+  };
+  const scene = {
+    scene_slug: 's1',
+    base: toComposedScene(createSceneDef({ id: 'c3000000-0000-4000-8000-000000000003', slug: 's1', title: 'T', description: 'D', location: 'a1b2c3d4-e5f6-7890-abcd-ef1234567001', weather: 'clear' })),
+    layers: [], flags: [], issues: [],
+  };
+  const setup = async () => {
+    const games = new InMemoryGameRepository();
+    const flags = new InMemoryGameFlagRepository(games);
+    const progress = new InMemoryDialogueProgressRepository(games);
+    const resolutions = new InMemoryResolutionRepository(games);
+    const world = inMemoryWorld();
+    const arts = [
+      stored('dialogue', 'd1', stringifyDialogueArtifact({ dialogue, flags: ['went'] })),
+      stored('scene', 's1', JSON.stringify(sceneArtifactPayloadToJSON({ scene, district_weather: 'clear' }))),
+    ];
+    const artifacts = new InMemoryArtifactReader();
+    arts.forEach((a) => artifacts.add(a));
+    const revisions = new InMemoryRevisionManifestReader();
+    revisions.add('r1', arts);
+    const lookup = new RevisionScopedLookup({ revisions, artifacts });
+    const { gameId } = await games.startGame('p');
+    const req = (slug?: string, body?: Record<string, unknown>) => ({ playerId: 'p', params: { gameId, slug }, headers: { 'x-revision-id': 'r1' }, body });
+    return {
+      games, flags, progress, resolutions, world, gameId, req,
+      choose: () => createDialogueChoiceHandler({ games, lookup, ports: { runs: games, flags, progress, world } })(req('d1', { choiceId: 'go' })),
+      read: () => createDialogueHandler({ games, flags, progress, lookup })(req('d1')),
+      enter: () => createSceneHandler({ games, flags, threads: world.threads, lookup, resolutions })(req('s1')),
+      hangout: () => createHangoutOutcomeHandler({ games, clock: world.clock, relationships: world.relationships })(req(undefined, { character_id: 'hana', familiarity_delta: 1 })),
+    };
+  };
+
+  test.each([
+    ['at its ending', 'run_ending_reached', async (g: InMemoryGameRepository, id: string) => g.recordEnding('p', id, LOVER)],
+    ['completed', 'run_ended', async (g: InMemoryGameRepository, id: string) => { await g.recordEnding('p', id, LOVER); await g.completeRun('p', id, false); }],
+    ['abandoned', 'run_ended', async (g: InMemoryGameRepository, id: string) => { await g.abandonRun('p', id); }],
+  ])('a run %s refuses dialogue and hangout writes but can still be read', async (_name, error, finish) => {
+    const t = await setup();
+    await finish(t.games, t.gameId);
+    for (const write of [t.choose, t.hangout]) expect(await write()).toMatchObject({ status: 409, body: { error } });
+    expect((await t.read()).status).toBe(200);
+    expect((await t.enter()).status).toBe(200);
+    expect((await t.flags.getTrueFlags('p', t.gameId)).size).toBe(0);
+    expect(await t.world.clock.get(t.gameId)).toEqual({ day: 1, timeBlocks: 0 });
+    expect(await t.progress.get('p', t.gameId, 'd1')).toBeUndefined();
+    expect(await t.resolutions.get('p', t.gameId)).toBeUndefined();
+  });
+
+  test('lifecycle endpoints: second start 409, unproven ending 409, retry 200, foreign run 404', async () => {
+    const { games, gameId, req } = await setup();
+    const complete = createCompleteGameHandler({ games });
+    expect(await createGameHandler({ games })(req())).toMatchObject({ status: 409, body: { error: 'active_run_exists' } });
+    expect(await complete(req(undefined, { canon: true, ending: LOVER }))).toMatchObject({ status: 409, body: { error: 'ending_not_reached' } });
+    expect((await complete(req(undefined, {}))).status).toBe(400);
+    await games.recordEnding('p', gameId, LOVER);
+    expect((await complete({ ...req(undefined, { canon: true }), playerId: 'other' })).status).toBe(404);
+    const done = await complete(req(undefined, { canon: true }));
+    expect(done).toMatchObject({ status: 200, body: { data: { run: { gameId, status: 'completed', canon: true } } } });
+    expect((await complete(req(undefined, { canon: true }))).status).toBe(200);
+    expect(await complete(req(undefined, { canon: false }))).toMatchObject({ status: 409, body: { error: 'run_ended' } });
+    expect((await createAbandonGameHandler({ games })(req())).status).toBe(409);
+    expect((await createActiveGameHandler({ games })(req())).body).toMatchObject({ data: { run: null } });
+    const listed = (await createListGamesHandler({ games })(req())).body as { data: { runs: object[] } };
+    expect(listed.data.runs).toHaveLength(1);
+    expect(listed.data.runs[0]).not.toHaveProperty('playerId');
+    expect((await createListGamesHandler({ games })({ playerId: 'other' })).body).toMatchObject({ data: { runs: [] } });
   });
 });

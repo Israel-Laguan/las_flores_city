@@ -5,6 +5,8 @@
 // Flags are permanent. There is deliberately NO clear/unset/delete method on any port here:
 // the only way to "revert" is a new game.
 
+import type { RunEnding } from './run-endings.js';
+
 /** Thrown when a write names a game that does not exist for that player. */
 export class GameNotFoundError extends Error {
   constructor(
@@ -16,16 +18,71 @@ export class GameNotFoundError extends Error {
   }
 }
 
+export type RunStatus = 'active' | 'completed' | 'abandoned';
+
+/** A run: one finite playthrough. The player's "global save" is the set of their completed runs, never a stored copy. */
 export interface Game {
   gameId: string;
   playerId: string;
   createdAt: Date;
+  status: RunStatus;
+  protagonist: string;
+  /** The ending reached. Set while the run is still active: gameplay is over, only the canon choice is left. */
+  ending: RunEnding | null;
+  endedAt: Date | null;
+  canon: boolean;
+}
+
+/** Thrown when a player who still has an active run starts another. */
+export class ActiveRunExistsError extends Error {
+  constructor(readonly playerId: string) {
+    super(`player ${playerId} already has an active run`);
+    this.name = 'ActiveRunExistsError';
+  }
+}
+
+export type RunConflictCode =
+  /** A gameplay write (or a different outcome) on a completed or abandoned run. */
+  | 'run_ended'
+  /** A gameplay write after the ending: complete or abandon the run. */
+  | 'run_ending_reached'
+  /** Completing a run that has not reached an ending. */
+  | 'ending_not_reached'
+  | 'canon_requires_romance'
+  | 'heroine_has_canon'
+  | 'protagonist_has_canon';
+
+/** Thrown when a run's state does not allow the operation. Nothing was written. */
+export class RunConflictError extends Error {
+  constructor(readonly code: RunConflictCode, readonly gameId: string) {
+    super(`${code}: run ${gameId}`);
+    this.name = 'RunConflictError';
+  }
 }
 
 export interface GameRepository {
-  /** "New game": the server generates the game id. Old games are kept. */
+  /** "New game": the server generates the game id. Old games are kept. Throws ActiveRunExistsError. */
   startGame(playerId: string): Promise<{ gameId: string }>;
   getGame(playerId: string, gameId: string): Promise<Game | undefined>;
+  getActiveRun(playerId: string): Promise<Game | undefined>;
+  /** Newest first. */
+  listRuns(playerId: string): Promise<Game[]>;
+  /**
+   * Every gameplay write calls this first, in its own transaction: it locks the run until that transaction ends, so the
+   * run cannot finish underneath the write. Throws GameNotFoundError or RunConflictError.
+   */
+  assertPlayable(playerId: string, gameId: string): Promise<void>;
+  /**
+   * Only for adapters without transactions: runs `work` while no other gameplay write, completion or abandonment of the
+   * same run is in progress. Not reentrant. Postgres leaves it out; there the row lock of assertPlayable does this.
+   */
+  runExclusive?<T>(gameId: string, work: () => Promise<T>): Promise<T>;
+  /** Stores the ending an active run reached. The first one stands. */
+  recordEnding(playerId: string, gameId: string, ending: RunEnding): Promise<void>;
+  /** Ends the run and settles canon in one step. Repeating it with the same choice returns the same run. */
+  completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game>;
+  /** Safe to repeat; a completed run cannot be abandoned. */
+  abandonRun(playerId: string, gameId: string): Promise<Game>;
 }
 
 export type SetFlagResult = 'set' | 'already_set';
@@ -33,10 +90,13 @@ export type SetFlagResult = 'set' | 'already_set';
 export interface GameFlagRepository {
   /**
    * Sets a flag for a (player, game). Setting an already-set flag is a silent no-op that reports
-   * 'already_set'. Throws GameNotFoundError for an unknown game and rejects invalid slugs.
+   * 'already_set'. Throws GameNotFoundError for an unknown game and rejects invalid and reserved (`canon_`) slugs.
    */
   setFlag(playerId: string, gameId: string, flagSlug: string): Promise<SetFlagResult>;
-  /** Every flag set in the game. Unknown player/game = empty set. */
+  /**
+   * Every flag set in the game, plus a derived `canon_<heroine>_committed` for each canon run that ended before it.
+   * Unknown player/game = empty set.
+   */
   getTrueFlags(playerId: string, gameId: string): Promise<Set<string>>;
 }
 
@@ -56,7 +116,7 @@ export type GameResolutionInput = Omit<GameResolution, 'resolvedAt' | 'pinnedCas
 };
 
 export interface ResolutionRepository {
-  /** One row per game: a second write replaces the first. Throws GameNotFoundError for an unknown game. */
+  /** One row per game: a second write replaces the first. Throws GameNotFoundError, or RunConflictError if the run is over. */
   upsert(input: GameResolutionInput): Promise<void>;
   /**
    * Atomically returns the existing pin if it already matches `(sceneSlug, revisionId)` or

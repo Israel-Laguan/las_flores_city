@@ -14,3 +14,10 @@ export {
   createFlagDefinition,
   isFlagDefinition,
 } from './flag-definition.js';
+export {
+  CANON_FLAG_PREFIX,
+  canonCommittedFlag,
+  canonFlagHeroine,
+  isReservedFlagSlug,
+  validateWritableFlagSlug,
+} from './canon-flag.js';
