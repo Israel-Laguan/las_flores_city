@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { eventBus } from '../../utils/EventBus';
 import { LoadingOverlay } from './loading-overlay.js';
 import { addScanlines, addVignette, addNeonFlare } from './atmosphere-effects.js';
 
@@ -112,11 +113,36 @@ export function createPhoneButton(scene: Phaser.Scene): Phaser.GameObjects.Conta
   const hitArea = scene.add.circle(0, 0, 20, 0x000000, 0);
   hitArea.setInteractive({ useHandCursor: true });
   hitArea.on('pointerdown', () => {
-    scene.events.emit('phone:toggle');
+    eventBus.emit('phone:open');
   });
   phoneButton.add(hitArea);
 
   return phoneButton;
+}
+
+export function createSleepButton(scene: Phaser.Scene): Phaser.GameObjects.Container {
+  const sleepButton = scene.add.container(scene.cameras.main.width / 2, 18);
+  sleepButton.setDepth(60);
+  sleepButton.setVisible(false);
+
+  const bg = scene.add.graphics();
+  bg.fillStyle(0x0a0a1a, 0.7);
+  bg.lineStyle(1, 0x00d4ff, 0.8);
+  bg.fillRoundedRect(-50, -18, 100, 36, 8);
+  bg.strokeRoundedRect(-50, -18, 100, 36, 8);
+  sleepButton.add(bg);
+
+  sleepButton.add(scene.add.text(0, 0, 'SLEEP', {
+    font: '16px monospace',
+    color: '#00d4ff',
+  }).setOrigin(0.5));
+
+  const hitArea = scene.add.rectangle(0, 0, 100, 36, 0x000000, 0);
+  hitArea.setInteractive({ useHandCursor: true });
+  hitArea.on('pointerdown', () => eventBus.emit('sleep:initiate'));
+  sleepButton.add(hitArea);
+
+  return sleepButton;
 }
 
 export async function bootstrapScene(
@@ -167,29 +193,15 @@ function loadDynamicAsset(
 
     if (scene.textures.exists(key)) return resolve();
 
-    const errorHandler = (file: any) => {
-      if (file.key === key) {
-        resolve();
-      }
-    };
-
-    if (type === 'image') {
-      scene.load.image(key, url);
-      scene.load.once(`filecomplete-image-${key}`, () => {
-        urlTextureCache.set(url, key);
-        scene.load.off('loaderror', errorHandler);
-        resolve();
-      });
-      scene.load.once('loaderror', errorHandler);
-    } else {
-      scene.load.audio(key, url);
-      scene.load.once(`filecomplete-audio-${key}`, () => {
-        urlTextureCache.set(url, key);
-        scene.load.off('loaderror', errorHandler);
-        resolve();
-      });
-      scene.load.once('loaderror', errorHandler);
-    }
+    // A picture that is missing, or is not really a picture, may report nothing at all,
+    // so also stop waiting when the loader has finished everything it had.
+    scene.load.once('complete', () => resolve());
+    scene.load.once(`filecomplete-${type}-${key}`, () => {
+      urlTextureCache.set(url, key);
+      resolve();
+    });
+    if (type === 'image') scene.load.image(key, url);
+    else scene.load.audio(key, url);
     scene.load.start();
   });
 }

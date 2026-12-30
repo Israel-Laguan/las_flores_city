@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { eventBus } from '../utils/EventBus';
+import { listenInScene, onSceneEnd } from '../utils/sceneListener';
 import '@las-flores/ui/styles/themes.css';
 
 function getThemeColors() {
@@ -33,54 +34,56 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private setupEventListeners() {
-    eventBus.on('theme:changed', () => {
+    listenInScene(this, 'theme:changed', () => {
       const colors = getThemeColors();
       this.cameras.main.setBackgroundColor(colors.sceneBg);
     });
 
-    eventBus.on('location:loaded', (data: any) => {
+    listenInScene(this, 'location:loaded', (data: any) => {
       this.currentLocationId = data.id;
       this.updateLocationDisplay(data);
     });
 
-    eventBus.on('travel:complete', (data: any) => {
+    listenInScene(this, 'travel:complete', (data: any) => {
       this.currentLocationId = data.locationId;
       this.updateStatusBar(data);
     });
 
-    eventBus.on('tb:updated', (remaining: number) => {
+    listenInScene(this, 'tb:updated', (remaining: number) => {
       this.updateTBDisplay(remaining);
     });
 
-    eventBus.on('phaser:pause-input', () => {
+    listenInScene(this, 'phaser:pause-input', () => {
       this.isPaused = true;
       this.input.enabled = false;
     });
 
-    eventBus.on('phaser:resume-input', () => {
+    listenInScene(this, 'phaser:resume-input', () => {
       this.isPaused = false;
       this.input.enabled = true;
     });
 
-    eventBus.on('player:state-loaded', (data: any) => {
+    listenInScene(this, 'player:state-loaded', (data: any) => {
       if (data.timeBlocks !== undefined) this.updateTBDisplay(data.timeBlocks);
       if (data.credits !== undefined) this.updateCreditsDisplay(data.credits);
       if (!this.navigationLocked && data.currentNodeId) this.engageNavigationLock();
     });
 
-    eventBus.on('dialogue:closed', () => this.liftNavigationLock());
+    listenInScene(this, 'dialogue:closed', () => this.liftNavigationLock());
 
-    eventBus.on('navigation:request', () => {
+    listenInScene(this, 'navigation:request', () => {
       if (this.navigationLocked) {
         this.showUplinkNotice();
         eventBus.emit('navigation:blocked');
       }
     });
 
-    window.addEventListener('lf:dialogue-start', (event) => {
+    const onDialogueStart = (event: Event) => {
       const detail = (event as CustomEvent).detail as { characterId?: string; sceneId?: string; dialogueId?: string };
       if (detail) eventBus.emit('dialogue:start', detail);
-    });
+    };
+    window.addEventListener('lf:dialogue-start', onDialogueStart);
+    onSceneEnd(this, () => window.removeEventListener('lf:dialogue-start', onDialogueStart));
 
     this.input.on('pointerdown', () => {
       if (this.isPaused) return;
@@ -92,7 +95,7 @@ export class WorldScene extends Phaser.Scene {
       });
     });
 
-    eventBus.on('audio:play_sfx', (data: { key: string }) => {
+    listenInScene(this, 'audio:play_sfx', (data: { key: string }) => {
       if (data.key !== 'sfx_system_crash') return;
       try {
         const ctx = (this.sound as any).context as AudioContext;

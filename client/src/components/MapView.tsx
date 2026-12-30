@@ -16,6 +16,14 @@ interface District {
 
 interface DistrictDetail {
   tiles: Tile[];
+  /** Listed as cards while the district has no tiles. */
+  places: Place[];
+  name: string;
+  description?: string;
+}
+
+interface Place {
+  id: string;
   name: string;
   description?: string;
 }
@@ -82,11 +90,12 @@ interface DistrictViewProps {
   dayNight: 'day' | 'night';
   currentLocationId?: string;
   onTileClick: (tile: Tile) => void;
+  onPlaceClick: (locationId: string) => void;
   onBack: () => void;
   onToggleDayNight: () => void;
 }
 
-function DistrictView({ district, dayNight, currentLocationId, onTileClick, onBack, onToggleDayNight }: DistrictViewProps) {
+function DistrictView({ district, dayNight, currentLocationId, onTileClick, onPlaceClick, onBack, onToggleDayNight }: DistrictViewProps) {
   const tiles: Tile[] = district.tiles || [];
   const minX = tiles.length ? Math.min(...tiles.map((t) => t.x)) : 0;
   const maxX = tiles.length ? Math.max(...tiles.map((t) => t.x)) : 0;
@@ -112,9 +121,22 @@ function DistrictView({ district, dayNight, currentLocationId, onTileClick, onBa
             {dayNight === 'day' ? '🌙 Noche' : '☀️ Día'}
           </button>
         </div>
-        <div className="district-empty">
-          <p>Este distrito aún no tiene mapa detallado.</p>
-        </div>
+        {district.places.length > 0 ? (
+          <div className="district-cards">
+            {district.places.map((place) => (
+              <button key={place.id} className="district-card" onClick={() => onPlaceClick(place.id)}>
+                <div className="district-card-header">
+                  <h3>{place.name}</h3>
+                </div>
+                <p className="district-description">{place.description}</p>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="district-empty">
+            <p>Este distrito aún no tiene mapa detallado.</p>
+          </div>
+        )}
       </div>
     );
   }
@@ -232,7 +254,12 @@ function useMapEffects({ initialDistrict, playerState }: MapViewProps) {
       try {
         if (initialDistrict) {
           const res: any = await api.getDistrictMap(initialDistrict);
-          if (!ignore) setSelectedDistrict(res.data);
+          let places: Place[] = [];
+          if (!res.data.tiles?.length) {
+            const all: any = await api.getAllLocations();
+            places = all.data.locations.filter((l: any) => l.district_slug === initialDistrict);
+          }
+          if (!ignore) setSelectedDistrict({ ...res.data, places });
         } else {
           const res: any = await api.getMapOverview();
           if (!ignore) setDistricts(res.data);
@@ -259,11 +286,13 @@ function useMapEffects({ initialDistrict, playerState }: MapViewProps) {
     navigateTo(`/map/${slug}`);
   }, []);
 
-  const handleTileClick = useCallback((tile: Tile) => {
-    if (tile.metadata?.location_id) {
-      navigateTo(`/city/loc/${tile.metadata.location_id}`);
-    }
+  const handlePlaceClick = useCallback((locationId: string) => {
+    navigateTo(`/city/loc/${locationId}`);
   }, []);
+
+  const handleTileClick = useCallback((tile: Tile) => {
+    if (tile.metadata?.location_id) handlePlaceClick(String(tile.metadata.location_id));
+  }, [handlePlaceClick]);
 
   const handleBack = useCallback(() => {
     navigateTo('/map');
@@ -273,12 +302,12 @@ function useMapEffects({ initialDistrict, playerState }: MapViewProps) {
     setDayNight((dn) => (dn === 'day' ? 'night' : 'day'));
   }, []);
 
-  return { districts, selectedDistrict, loading, dayNight, currentLocationId, handleDistrictClick, handleTileClick, handleBack, handleToggleDayNight };
+  return { districts, selectedDistrict, loading, dayNight, currentLocationId, handleDistrictClick, handleTileClick, handlePlaceClick, handleBack, handleToggleDayNight };
 }
 
 export default function MapView({ initialDistrict, playerState }: MapViewProps) {
   const { districts, selectedDistrict, loading, dayNight, currentLocationId, 
-    handleDistrictClick, handleTileClick, handleBack, handleToggleDayNight } = useMapEffects({ initialDistrict, playerState });
+    handleDistrictClick, handleTileClick, handlePlaceClick, handleBack, handleToggleDayNight } = useMapEffects({ initialDistrict, playerState });
 
   if (loading) {
     return (
@@ -316,6 +345,7 @@ export default function MapView({ initialDistrict, playerState }: MapViewProps) 
       dayNight={dayNight}
       currentLocationId={currentLocationId}
       onTileClick={handleTileClick}
+      onPlaceClick={handlePlaceClick}
       onBack={handleBack}
       onToggleDayNight={handleToggleDayNight}
     />

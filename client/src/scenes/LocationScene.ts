@@ -5,11 +5,13 @@ import { renderNPCs, NPCData } from './location/npc-renderer';
 import { applyRainEffect, applyTenseEffect, applyNeonEffect } from './location/mood-effects';
 import { createLoadingOverlay } from './location/loading-overlay';
 import { AudioManager } from '../utils/AudioManager';
+import { listenInScene, onSceneEnd } from '../utils/sceneListener';
 import { travelTo } from './location/location-scene-travel';
 import {
   createAtmosphereEffects,
   createHUDBlocks,
   createPhoneButton,
+  createSleepButton,
   bootstrapScene,
 } from './location/location-scene-assets';
 
@@ -22,6 +24,7 @@ interface SceneData {
   backgroundUrls?: Array<{ url: string; label?: string; variant?: string }>;
   ambientSoundUrl: string | null;
   mood: string;
+  isSleepLocation?: boolean;
 }
 
 interface ScenePayload {
@@ -47,6 +50,7 @@ export class LocationScene extends Phaser.Scene {
   private moodValueText!: Phaser.GameObjects.Text;
 
   private phoneButton!: Phaser.GameObjects.Container;
+  private sleepButton!: Phaser.GameObjects.Container;
   private loadingOverlay!: ReturnType<typeof createLoadingOverlay>;
   private audioManager!: AudioManager;
 
@@ -81,10 +85,12 @@ export class LocationScene extends Phaser.Scene {
 
     this.loadingOverlay = createLoadingOverlay(this);
     this.phoneButton = createPhoneButton(this);
+    this.sleepButton = createSleepButton(this);
+    this.currentPayload = null;
 
     this.registerEventHandlers();
     this.setupContextRecovery();
-    this.events.once('shutdown', () => this.shutdown());
+    onSceneEnd(this, () => this.shutdown());
     this.loadCurrentLocation();
   }
 
@@ -123,21 +129,17 @@ export class LocationScene extends Phaser.Scene {
       navigationUnlocked: () => { this.navigationLocked = false; this.syncInputEnabled(); },
     };
 
-    eventBus.on('location:loaded', handlers.locationLoaded);
-    eventBus.on('location:npcs-updated', handlers.npcsUpdated);
-    eventBus.on('phone:open', handlers.phoneOpen);
-    eventBus.on('phone:close', handlers.phoneClose);
-    eventBus.on('phaser:disable_inputs', handlers.disableInputs);
-    eventBus.on('phaser:enable_inputs', handlers.enableInputs);
-    eventBus.on('dialogue:opened', handlers.dialogueOpened);
-    eventBus.on('dialogue:closed', handlers.dialogueClosed);
-    eventBus.on('navigation:locked', handlers.navigationLocked);
-    eventBus.on('navigation:unlocked', handlers.navigationUnlocked);
-
-    this._eventHandlers = handlers;
+    listenInScene(this, 'location:loaded', handlers.locationLoaded);
+    listenInScene(this, 'location:npcs-updated', handlers.npcsUpdated);
+    listenInScene(this, 'phone:open', handlers.phoneOpen);
+    listenInScene(this, 'phone:close', handlers.phoneClose);
+    listenInScene(this, 'phaser:disable_inputs', handlers.disableInputs);
+    listenInScene(this, 'phaser:enable_inputs', handlers.enableInputs);
+    listenInScene(this, 'dialogue:opened', handlers.dialogueOpened);
+    listenInScene(this, 'dialogue:closed', handlers.dialogueClosed);
+    listenInScene(this, 'navigation:locked', handlers.navigationLocked);
+    listenInScene(this, 'navigation:unlocked', handlers.navigationUnlocked);
   }
-
-  private _eventHandlers: Record<string, (...args: any[]) => void> = {};
 
   private syncInputEnabled(): void {
     this.input.enabled = !this.phoneOpen && !this.navigationLocked;
@@ -158,12 +160,6 @@ export class LocationScene extends Phaser.Scene {
   private _visibilityHandler?: () => void;
 
   private shutdown(): void {
-    if (this._eventHandlers) {
-      Object.entries(this._eventHandlers).forEach(([event, handler]) => {
-        eventBus.off(event, handler as any);
-      });
-      this._eventHandlers = {} as any;
-    }
     if (this._visibilityHandler) {
       document.removeEventListener('visibilitychange', this._visibilityHandler);
       this._visibilityHandler = undefined;
@@ -174,6 +170,9 @@ export class LocationScene extends Phaser.Scene {
     try {
       const stateResult = await api.getPlayerState();
       if (stateResult.success && stateResult.data) {
+        const { timeBlocks, credits } = stateResult.data;
+        // After a trip only the credits: the trip's time is newer than this answer.
+        eventBus.emit('player:state-loaded', this.currentPayload ? { credits } : { timeBlocks, credits });
         const locationId = stateResult.data.locationId || stateResult.data.current_location_id;
         if (locationId) await this.loadLocationById(locationId);
         else await this.loadLocationById('c3d4e5f6-a7b8-9012-cdef-123456789012');
@@ -187,24 +186,27 @@ export class LocationScene extends Phaser.Scene {
   private async loadLocationById(locationId: string) {
     try {
       const result = await api.getLocation(locationId);
-      if (result.success && result.data) this.loadScene(result.data);
+      // A trip that started meanwhile has already loaded a newer place.
+      if (result.success && result.data && !this.currentPayload) await this.loadScene(result.data);
     } catch (error) {
       console.error('Failed to load location:', error);
     }
   }
 
-  private async loadScene(payload: ScenePayload) {
+  /** Says whether the place was shown: false if a newer one replaced it meanwhile. */
+  private async loadScene(payload: ScenePayload): Promise<boolean> {
     this.currentPayload = payload;
     await bootstrapScene(this, payload, this.urlTextureCache, this.loadingOverlay);
+    if (this.currentPayload !== payload) return false;
     this.applyScenePayload(payload);
     this.cameras.main.fadeIn(500, 0, 0, 0);
+    return true;
   }
 
   private applyScenePayload(payload: ScenePayload) {
-    this.currentPayload = payload;
-
     this.locationValueText.setText(payload.scene.title);
     this.moodValueText.setText(`[ ${payload.scene.mood.toUpperCase()} ]`);
+    this.sleepButton.setVisible(!!payload.scene.isSleepLocation);
 
     if (payload.scene.backgroundUrl) {
       this.renderBackground(payload.scene.backgroundUrl, payload.scene.id);
@@ -289,11 +291,7 @@ export class LocationScene extends Phaser.Scene {
   }
 
   private async travelTo(locationId: string) {
-    await travelTo(
-      this,
-      locationId,
-      this.audioManager
-    );
+    await travelTo(this, locationId);
   }
 
 }

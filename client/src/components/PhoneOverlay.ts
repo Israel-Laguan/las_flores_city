@@ -17,6 +17,8 @@ export class PhoneOverlay {
   private appInstances: Array<object> = [];
   private flashController: BancoFlashController | null = null;
   private lockedApps: Set<string> = new Set();
+  private subs: Array<[string, (...a: any[]) => void]> = [];
+  private unsubStore: (() => void) | null = null;
 
   constructor() {
     this.viewport = document.getElementById('phone-app-content') ?? document.body.appendChild(
@@ -122,6 +124,7 @@ export class PhoneOverlay {
       { label: 'Settings', key: 'settings' },
     ];
 
+    this.navBar.replaceChildren(); // the bar outlives this overlay, which is rebuilt on every visit
     tabs.forEach(({ label, key }) => {
       const btn = document.createElement('button');
       btn.textContent = label;
@@ -142,7 +145,7 @@ export class PhoneOverlay {
       this.navBar.appendChild(btn);
     });
 
-    phoneStore.subscribe((state) => this.updateNavBadges(state));
+    this.unsubStore = phoneStore.subscribe((state) => this.updateNavBadges(state));
     this.updateNavBadges(phoneStore.getState());
   }
 
@@ -173,27 +176,34 @@ export class PhoneOverlay {
 
   // ── Event listeners ───────────────────────────────────────────────────
 
-  private setupEventListeners(): void {
+  private onKeyDown = (e: KeyboardEvent): void => {
     // Keyboard: block VN engine shortcuts while phone is open (§5.1)
-    document.addEventListener('keydown', (e) => {
-      if (phoneStore.getState().isOpen) return;
-      if (e.code === 'KeyP') eventBus.emit('phone:toggle');
-    });
+    if (phoneStore.getState().isOpen) return;
+    if (e.code === 'KeyP') eventBus.emit('phone:open');
+  };
 
-    eventBus.on('tb:updated', (remaining: number) => {
+  private listen(event: string, callback: (...args: any[]) => void): void {
+    this.subs.push([event, callback]);
+    eventBus.on(event, callback);
+  }
+
+  private setupEventListeners(): void {
+    document.addEventListener('keydown', this.onKeyDown);
+
+    this.listen('tb:updated', (remaining: number) => {
       this.updateTBDisplay(remaining);
     });
 
-    eventBus.on('player:state-loaded', (data: any) => {
+    this.listen('player:state-loaded', (data: any) => {
       this.updatePlayerInfo(data);
     });
 
-    eventBus.on('vault:new_item_unlocked', () => {
+    this.listen('vault:new_item_unlocked', () => {
       phoneStore.updateState({ hasNewVaultItem: true });
     });
 
     // 7.5.2 — Onboarding Lock: lock/unlock specific nav apps
-    eventBus.on('ui:lock-phone-apps', (locked: boolean) => {
+    this.listen('ui:lock-phone-apps', (locked: boolean) => {
       this.setAppsDisabled(['myme', 'trabajando'], locked);
     });
   }
@@ -243,6 +253,12 @@ export class PhoneOverlay {
   }
 
   destroy(): void {
+    this.bridge.destroy();
+    document.removeEventListener('keydown', this.onKeyDown);
+    for (const [event, callback] of this.subs) eventBus.off(event, callback);
+    this.subs = [];
+    this.unsubStore?.();
+    this.unsubStore = null;
     for (const instance of this.appInstances) {
       if ('destroy' in instance && typeof (instance as any).destroy === 'function') {
         (instance as any).destroy();
