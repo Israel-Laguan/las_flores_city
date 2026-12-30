@@ -41,7 +41,7 @@ describe('mergeStatsClamped — single UPDATE, single stats assignment', () => {
 
     // The UPDATE must assign `stats` exactly once. PostgreSQL rejects
     // multiple assignments to the same target column in one UPDATE.
-    expect(sql).toMatch(/^UPDATE player_states SET stats = /);
+    expect(sql).toMatch(/^UPDATE runtime\.games SET stats = /);
     // A regression to `stats = ..., stats = ...` would reintroduce the
     // "multiple assignments to same column" error.
     expect(sql).not.toContain(', stats =');

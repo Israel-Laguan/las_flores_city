@@ -7,6 +7,7 @@ import { deleteCache, invalidatePattern, closeRedis } from '@las-flores/infra';
 import { compileDialogueTree } from '../../src/content/compiler.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
 import type { DialogueNode } from '@las-flores/shared';
+import { RUN_CLOCK_JOIN } from '../../src/database/repositories/RunClock.js';
 import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 // ============================================================
@@ -179,7 +180,7 @@ afterAll(async () => {
 async function resetDialogueState() {
   await queryOLTP(`DELETE FROM player_dialogue_states WHERE user_id = $1`, [TEST_USER_ID]);
   await queryOLTP(
-    `UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL, flags = '{}', stats = '{}', state = '{}' WHERE user_id = $1`,
+    `UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL WHERE user_id = $1`,
     [TEST_USER_ID],
   );
   await startRunAt(TEST_USER_ID);
@@ -211,7 +212,7 @@ describe('D2 choice-reachability validation', () => {
 
     // Snapshot side-effects before the sibling submission
     const beforeState = await queryOLTP<{ flags: any; stats: any; current_node_id: string | null }>(
-      `SELECT flags, stats, current_node_id FROM player_states WHERE user_id = $1`,
+      `SELECT clock.flags, clock.stats, ps.current_node_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [TEST_USER_ID],
     );
     const beforeRow = beforeState.rows[0];
@@ -240,7 +241,7 @@ describe('D2 choice-reachability validation', () => {
 
     // Zero effects: TB unchanged
     const afterState = await queryOLTP<{ flags: any; stats: any; current_node_id: string | null }>(
-      `SELECT flags, stats, current_node_id FROM player_states WHERE user_id = $1`,
+      `SELECT clock.flags, clock.stats, ps.current_node_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [TEST_USER_ID],
     );
     expect(await readClock(TEST_USER_ID)).toEqual(beforeClock);

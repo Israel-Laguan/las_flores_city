@@ -8,7 +8,7 @@ import {
 import { getRelationshipForFilter } from '../../src/database/repositories/RelationshipRepository.js';
 import { filterChoices, snapshotToConditionState } from '../../src/services/dialogueSupport.js';
 import { ensureCharacterStubs, removeCharacterStubs } from '../helpers/characterStubs';
-import { removeRuns, seedRelationship, startRunAt } from '../helpers/runClock.js';
+import { removeRuns, seedRelationship, seedStory, startRunAt } from '../helpers/runClock.js';
 import fs from 'fs';
 import path from 'path';
 import * as yaml from 'js-yaml';
@@ -108,11 +108,8 @@ describe('Valentina endings gate matrix (real YAML)', () => {
   const endings = () => loadDialogueYaml('dialogues/valentina_quan_relationship/dialogue_vq_endings.yaml');
 
   test('scenario 1: high trust/familiarity, low tension → Grounded offered', async () => {
-    // Player gave space during Act 3 (player flag lives on player_states).
-    await queryOLTP(
-      `UPDATE player_states SET flags = flags || '{"vq_gave_space": true}'::jsonb WHERE user_id = $1`,
-      [TEST_USER_ID]
-    );
+    // Player gave space during Act 3 (the flag belongs to the run).
+    await seedStory(TEST_USER_ID, { flags: { vq_gave_space: true } });
     await seedVq({
       trust: 50, familiarity: 60, tension: 10, daily_vibe: 20, romance_level: 30, status: 'CONFIDANT',
     });
@@ -129,10 +126,7 @@ describe('Valentina endings gate matrix (real YAML)', () => {
   });
 
   test('scenario 2: low trust / high romance → Grounded+Departed hidden, Friends shown', async () => {
-    await queryOLTP(
-      `UPDATE player_states SET flags = flags || '{"vq_gave_space": true}'::jsonb WHERE user_id = $1`,
-      [TEST_USER_ID]
-    );
+    await seedStory(TEST_USER_ID, { flags: { vq_gave_space: true } });
     await seedVq({
       trust: 10, familiarity: 40, tension: 20, daily_vibe: 10, romance_level: 35, status: 'ACQUAINTANCE',
     });
@@ -177,10 +171,7 @@ describe('Valentina endings gate matrix (real YAML)', () => {
   });
 
   test('scenario 5: neglect (low vibe) → pacing fallback; re-engagement → normal', async () => {
-    await queryOLTP(
-      `UPDATE player_states SET flags = flags || '{"vq_gave_space": true}'::jsonb WHERE user_id = $1`,
-      [TEST_USER_ID]
-    );
+    await seedStory(TEST_USER_ID, { flags: { vq_gave_space: true } });
     // Neglected: earned gates pass, but vibe has decayed far negative.
     await seedVq({ trust: 55, familiarity: 60, tension: 15, romance_level: 30, daily_vibe: -45 });
     const tree = endings();
@@ -205,10 +196,7 @@ describe('Valentina endings gate matrix (real YAML)', () => {
 
   test('scenario 6: pushed-away save reaches Shut-out; warm trust hides it', async () => {
     // Pushed-away save with low trust → Shut Out visible.
-    await queryOLTP(
-      `UPDATE player_states SET flags = flags || '{"vq_pushed_away": true, "vq_gave_space": false}'::jsonb WHERE user_id = $1`,
-      [TEST_USER_ID]
-    );
+    await seedStory(TEST_USER_ID, { flags: { vq_pushed_away: true } });
     await seedVq({ trust: 5, familiarity: 30, tension: 40 });
     const tree = endings();
 
@@ -228,10 +216,7 @@ describe('Valentina endings gate matrix (real YAML)', () => {
   });
 
   test('scenario 7: romantic success — Grounded needs trust AND romance; status→ROMANTIC effect present', async () => {
-    await queryOLTP(
-      `UPDATE player_states SET flags = flags || '{"vq_gave_space": true, "vq_pushed_away": false}'::jsonb WHERE user_id = $1`,
-      [TEST_USER_ID]
-    );
+    await seedStory(TEST_USER_ID, { flags: { vq_gave_space: true } });
     await seedVq({ trust: 50, familiarity: 60, tension: 10, romance_level: 30, daily_vibe: 20 });
     const tree = endings();
 

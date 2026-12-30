@@ -19,8 +19,8 @@ WITH player AS (
 ), mapped AS (
   INSERT INTO identity.legacy_user_map (user_id, player_id) SELECT '00000000-0000-0000-0000-000000000001', player_id FROM player RETURNING user_id, player_id
 ), run AS (
-  INSERT INTO runtime.games (player_id, current_day, time_blocks, location_id, credits)
-  SELECT m.player_id, ps.current_day, 48 - ps.time_blocks, ps.current_location_id, ps.credits
+  INSERT INTO runtime.games (player_id, current_day, time_blocks, location_id, credits, story_beat)
+  SELECT m.player_id, ps.current_day, 48 - ps.time_blocks, ps.current_location_id, ps.credits, ps.story_beat
     FROM mapped m JOIN player_states ps ON ps.user_id = m.user_id
   RETURNING game_id
 )

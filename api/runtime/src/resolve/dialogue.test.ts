@@ -108,9 +108,8 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     expect(await progress.get('p1', gameId, 'camila_intro')).toMatchObject({
       currentNodeId: 'n2',
       revisionId: 'r1',
-      stats: { trust: 3 },
-      storyBeat: 'camila_met',
     });
+    expect(await progress.getGameVars('p1', gameId)).toEqual({ state: {}, stats: { trust: 3 }, storyBeat: 'camila_met' });
   });
 
   test('rejects cursor_mismatch, missing world ports, and unmet target node condition before writes', async () => {

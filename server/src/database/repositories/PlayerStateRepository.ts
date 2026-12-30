@@ -69,7 +69,6 @@ export {
   enterSimulation,
   mergeFlags,
   mergeState,
-  mergeStats,
   mergeStatsClamped,
   createForNewUser,
 } from './PlayerStateRepository.write.js';
@@ -102,7 +101,6 @@ export class PlayerStateRepository {
   static enterSimulation = writeMethods.enterSimulation;
   static mergeFlags = writeMethods.mergeFlags;
   static mergeState = writeMethods.mergeState;
-  static mergeStats = writeMethods.mergeStats;
   static mergeStatsClamped = writeMethods.mergeStatsClamped;
   static createForNewUser = writeMethods.createForNewUser;
 }

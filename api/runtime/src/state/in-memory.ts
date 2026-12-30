@@ -211,6 +211,7 @@ export class InMemoryResolutionRepository implements ResolutionRepository {
 
 export class InMemoryDialogueProgressRepository implements DialogueProgressRepository {
   private rows = new Map<string, DialogueProgress>();
+  private vars = new Map<string, GameVars>();
 
   constructor(private readonly games: GameRepository) {}
 
@@ -220,31 +221,24 @@ export class InMemoryDialogueProgressRepository implements DialogueProgressRepos
 
   async get(playerId: string, gameId: string, dialogueSlug: string): Promise<DialogueProgress | undefined> {
     const row = this.rows.get(this.dKey(playerId, gameId, dialogueSlug));
-    return row === undefined
-      ? undefined
-      : { ...row, state: { ...row.state }, stats: { ...row.stats } };
+    return row && { ...row };
   }
 
   async getGameVars(playerId: string, gameId: string): Promise<GameVars> {
-    // Map keeps insertion order and upsert re-inserts, so the last match is the latest write.
-    const row = [...this.rows.values()].filter((r) => r.playerId === playerId && r.gameId === gameId).at(-1);
-    return { state: { ...row?.state }, stats: { ...row?.stats }, storyBeat: row?.storyBeat ?? null };
+    return structuredClone(this.vars.get(key(playerId, gameId)) ?? { state: {}, stats: {}, storyBeat: null });
   }
 
   async upsert(input: DialogueProgressInput): Promise<void> {
     if ((await this.games.getGame(input.playerId, input.gameId)) === undefined) {
       throw new GameNotFoundError(input.playerId, input.gameId);
     }
-    this.rows.delete(this.dKey(input.playerId, input.gameId, input.dialogueSlug));
+    this.vars.set(key(input.playerId, input.gameId), structuredClone({ state: input.state, stats: input.stats, storyBeat: input.storyBeat }));
     this.rows.set(this.dKey(input.playerId, input.gameId, input.dialogueSlug), {
       playerId: input.playerId,
       gameId: input.gameId,
       dialogueSlug: input.dialogueSlug,
       currentNodeId: input.currentNodeId,
       revisionId: input.revisionId,
-      state: { ...input.state },
-      stats: { ...input.stats },
-      storyBeat: input.storyBeat,
       updatedAt: new Date(),
     });
   }

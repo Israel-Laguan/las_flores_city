@@ -6,18 +6,18 @@ import path from 'node:path';
 import pg from 'pg';
 import { runMigrations } from '../../../db/src/migrate.js';
 
-// Migrations 116 to 119 (server/), 015 to 018 (db/): legacy clocks, locations, money, relationships and messages are copied into runs, once.
+// Migrations 116 to 120 (server/), 015 to 019 (db/): legacy clocks, locations, money, relationships, messages and stories are copied into runs, once.
 // Collision avoidance: a private scratch database (random suffix, dropped in afterAll), so no shared rows or locks.
 const ADMIN_URL = process.env.DATABASE_URL || 'postgresql://las_flores:las_flores_dev_password@localhost:5434/las_flores';
 const DB = `lf_clock_${randomBytes(4).toString('hex')}`;
 const MIGRATIONS = path.resolve(process.cwd(), '../db/migrations');
 const SERVER_MIGRATIONS = path.resolve(process.cwd(), 'src/database/migrations');
-const PAIRS = [['116_run_clock.sql', '015_run_clock.sql'], ['117_run_location.sql', '016_run_location.sql'], ['118_run_credits.sql', '017_run_credits.sql'], ['119_run_relationships.sql', '018_run_relationships.sql']];
+const PAIRS = [['116_run_clock.sql', '015_run_clock.sql'], ['117_run_location.sql', '016_run_location.sql'], ['118_run_credits.sql', '017_run_credits.sql'], ['119_run_relationships.sql', '018_run_relationships.sql'], ['120_run_story_state.sql', '019_run_story_state.sql']];
 const NEW = PAIRS.map(([, db]) => db);
 const readDb = (file: string) => readFile(path.join(MIGRATIONS, 'oltp', file), 'utf8');
 const statements = (sql: string) => sql.slice(sql.search(/^(ALTER|CREATE) TABLE/m)).replace(/\n+COMMIT;\s*$/, '\n');
 
-describe('run clock, location, credits and relationships migrations', () => {
+describe('run clock, location, credits, relationships and story migrations', () => {
   let admin: pg.Client;
   let pool: pg.Pool;
   let before: string; // db/migrations as they were before 015
@@ -43,7 +43,8 @@ describe('run clock, location, credits and relationships migrations', () => {
     await runMigrations('oltp', before, { pool, env: {} });
 
     // The part of the legacy tables the copies read.
-    await pool.query('CREATE TABLE public.player_states (user_id UUID PRIMARY KEY, current_day INT NOT NULL, time_blocks INT NOT NULL, current_location_id UUID, credits INT NOT NULL DEFAULT 100)');
+    await pool.query(`CREATE TABLE public.player_states (user_id UUID PRIMARY KEY, current_day INT NOT NULL, time_blocks INT NOT NULL, current_location_id UUID, credits INT NOT NULL DEFAULT 100,
+      story_beat VARCHAR(100) NOT NULL DEFAULT 'prologue', alignment VARCHAR(20) NOT NULL DEFAULT 'neutral', flags JSONB NOT NULL DEFAULT '{}', state JSONB NOT NULL DEFAULT '{}', stats JSONB NOT NULL DEFAULT '{}')`);
     await pool.query(`
       CREATE TABLE public.bank_transactions (user_id UUID NOT NULL, amount INT NOT NULL, currency_type VARCHAR(20) NOT NULL DEFAULT 'creds');
       CREATE TABLE public.mission_reward_claims (user_id UUID NOT NULL, claim_key VARCHAR(255) NOT NULL UNIQUE);
@@ -75,6 +76,9 @@ describe('run clock, location, credits and relationships migrations', () => {
     await pool.query(`INSERT INTO public.bank_transactions VALUES ($1, -10, 'creds'), ($1, 500, 'gold_credits'), ($2, 50, 'creds')`, [playing, past]);
     await pool.query(`INSERT INTO public.mission_reward_claims VALUES ($1, 'grant_a'), ($2, 'grant_b')`, [playing, past]);
     await pool.query(`INSERT INTO public.user_reputations VALUES ($1, 'syndicate', 7)`, [past]);
+    await pool.query(`UPDATE public.player_states SET alignment = 'loyalist', state = '{"act": "two"}', stats = '{"trust": 5}', flags = $2 WHERE user_id = $1`,
+      [playing, { met_vera: true, undone: false, odd: 'yes', 'bad slug': true, canon_x_committed: true, camila_santander_ending_lover: true, camila_santander_endings_done: true, layla_relationship_resolved: true, vq_ending_departed: true, camila_story_complete: true }]);
+    await pool.query(`UPDATE public.player_states SET story_beat = 'act2' WHERE user_id = $1`, [past]);
     const mint = async (key: string, user: string, status: string, clock: [number, number], ending = false) => {
       const player = (await pool.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = $1', [user])).rows[0]?.player_id ?? randomUUID();
       await pool.query('INSERT INTO identity.players (player_id, handle) VALUES ($1, $2) ON CONFLICT DO NOTHING', [player, `c_${player.slice(0, 8)}`]);
@@ -87,6 +91,13 @@ describe('run clock, location, credits and relationships migrations', () => {
     await mint('playing', playing, 'active', [2, 5]);
     await mint('waiting', waiting, 'active', [4, 7], true);
     await mint('past', past, 'abandoned', [15, 3]);
+    const progress = (key: string, slug: string, state: object, stats: object, beat: string, at: string) => pool.query(
+      `INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat, updated_at)
+       SELECT player_id, game_id, $2, 'n', gen_random_uuid(), $3, $4, $5, $6 FROM runtime.games WHERE game_id = $1`, [game[key], slug, state, stats, beat, at]);
+    await progress('playing', 'old', { act: 'zero' }, {}, 'act0', '2077-01-01');
+    await progress('playing', 'new', { act: 'one', only_run: 'yes' }, { trust: 1, wit: 2 }, 'act1', '2077-01-02');
+    await progress('past', 'd', { act: 'done' }, {}, 'act9', '2077-01-01');
+    await pool.query(`INSERT INTO runtime.game_flags (player_id, game_id, flag_slug) SELECT player_id, game_id, 'in_run' FROM runtime.games WHERE game_id = $1`, [game.playing]);
     await pool.query(`INSERT INTO runtime.relationships (game_id, character_id, trust, daily_vibe, memory, flags, last_encounter_day, last_decay_day)
        VALUES ($1, 'hana', 99, 'warm', '[{"type": "broken_promise"}]', '{"hangout": {"day": 1}, "kissed": false}', 1, 2)`, [game.playing]);
     await pool.query(
@@ -169,13 +180,32 @@ describe('run clock, location, credits and relationships migrations', () => {
     expect((await pool.query('SELECT 1 FROM public.user_relationships')).rowCount).toBe(3);
   });
 
+  const stories = async () => (await pool.query(
+    `SELECT m.user_id, g.status, g.alignment, g.story_beat, g.state, g.stats, ARRAY(SELECT f.flag_slug FROM runtime.game_flags f WHERE f.game_id = g.game_id ORDER BY 1) AS flags
+       FROM runtime.games g JOIN identity.legacy_user_map m USING (player_id) ORDER BY g.created_at, g.game_id`)).rows;
+
+  test('the story moves into the run each player sees, without old ending or canon flags; past runs keep their own', async () => {
+    const rows = await stories();
+    const of = (user: string, status: string) => rows.find((r) => r.user_id === user && r.status === status);
+    const fresh = { alignment: 'neutral', story_beat: null, state: {}, stats: {}, flags: [] };
+    expect(of(playing, 'active')).toMatchObject({
+      alignment: 'loyalist', story_beat: 'act1', state: { act: 'two', only_run: 'yes' }, stats: { trust: 5, wit: 2 }, flags: ['camila_story_complete', 'in_run', 'met_vera'],
+    });
+    expect(of(past, 'active')).toMatchObject({ ...fresh, story_beat: 'act2' });
+    expect(of(past, 'abandoned')).toMatchObject({ ...fresh, story_beat: 'act9', state: { act: 'done' } });
+    expect(of(noRun, 'active')).toMatchObject(fresh);
+    expect((await pool.query('SELECT flags FROM public.player_states WHERE user_id = $1', [playing])).rows[0].flags).toHaveProperty('camila_santander_ending_lover', true);
+  });
+
   test('running it again overwrites nothing players did since', async () => {
-    await pool.query('UPDATE runtime.games SET current_day = 10, time_blocks = 1, location_id = gen_random_uuid(), credits = 1 WHERE game_id = $1', [game.playing]);
+    await pool.query(`UPDATE runtime.games SET current_day = 10, time_blocks = 1, location_id = gen_random_uuid(), credits = 1,
+      alignment = 'fugitive', story_beat = 'act3', state = '{}' WHERE game_id = $1`, [game.playing]);
     await pool.query('UPDATE runtime.relationships SET trust = 50'); // so a second copy would show
     await pool.query('DELETE FROM runtime.message_threads');
-    const rows = await clocks();
+    await pool.query('DELETE FROM runtime.game_flags');
+    const rows = [await clocks(), await stories()];
     for (const f of NEW) await pool.query(await readDb(f));
-    expect(await clocks()).toEqual(rows);
+    expect([await clocks(), await stories()]).toEqual(rows);
     expect((await pool.query('SELECT DISTINCT trust FROM runtime.relationships')).rows).toEqual([{ trust: 50 }]);
     expect((await pool.query('SELECT 1 FROM runtime.message_threads')).rowCount).toBe(0);
   });

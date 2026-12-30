@@ -1,7 +1,8 @@
 import { PgRelationshipRepository, type Relationship } from '@las-flores/db';
 import { oltpPool, withOLTPTransaction } from '@las-flores/infra';
 import { characterKey } from '../../src/database/repositories/RelationshipRepository.js';
-import { RUN_CLOCK_JOIN, lockRun } from '../../src/database/repositories/RunClock.js';
+import { PlayerStateRepository } from '../../src/database/repositories/PlayerStateRepository.js';
+import { RUN_CLOCK_JOIN, currentGameId, lockRun } from '../../src/database/repositories/RunClock.js';
 
 const removePlayers = (userIds: string[], identities: boolean) => withOLTPTransaction(async (client) => {
   const { rows } = await client.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
@@ -52,6 +53,24 @@ export async function readCredits(userId: string): Promise<number> {
 export async function readGameId(userId: string): Promise<string> {
   const { rows } = await oltpPool.query(`SELECT clock.game_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
   return rows[0].game_id;
+}
+
+interface Story { flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; story_beat: string; alignment: string }
+
+/** The story of the current run, as the API shows it. */
+export async function readStory(userId: string): Promise<Story> {
+  const { flags, state, stats, story_beat, alignment } = (await PlayerStateRepository.getFullState(userId))!;
+  return { flags, state, stats, story_beat, alignment };
+}
+
+/** Replaces the story of the current run; what is left out is as in a new run. The user needs a run. */
+export async function seedStory(userId: string, { flags = {}, state = {}, stats = {}, story_beat, alignment = 'neutral' }: Partial<Story>): Promise<void> {
+  await withOLTPTransaction(async (client) => {
+    await client.query(`DELETE FROM runtime.game_flags WHERE game_id = ${currentGameId('$1')}`, [userId]);
+    await client.query(`UPDATE runtime.games SET state = $2, stats = $3, story_beat = $4, alignment = $5 WHERE game_id = ${currentGameId('$1')}`,
+      [userId, state, stats, story_beat ?? null, alignment]);
+    await PlayerStateRepository.mergeFlags(client, userId, flags);
+  });
 }
 
 type Closeness = Partial<Pick<Relationship, 'trust' | 'familiarity' | 'alignment' | 'tension' | 'debt' | 'visibility' | 'status' | 'lastEncounterDay' | 'lastDecayDay'>

@@ -35,11 +35,10 @@ export async function handleDevLogin(req: express.Request, res: express.Response
 
 // Ensure player_states row exists (idempotent via ON CONFLICT)
     await queryOLTP(
-      `INSERT INTO player_states (user_id, current_location_id, current_node_id, flags, time_blocks, credits, gold_credits, current_day, story_beat, alignment)
-       VALUES ($1, $2, NULL, '{}'::jsonb, 48, 100, 0, 1, 'prologue', 'neutral')
+      `INSERT INTO player_states (user_id, current_location_id, current_node_id, time_blocks, credits, gold_credits, current_day)
+       VALUES ($1, $2, NULL, 48, 100, 0, 1)
        ON CONFLICT (user_id) DO UPDATE SET
          current_node_id = EXCLUDED.current_node_id,
-         flags = EXCLUDED.flags,
          updated_at = NOW()`,
       [targetUserId, DEV_START_LOCATION]
     );
@@ -114,11 +113,10 @@ export async function handleDevAdminLogin(req: express.Request, res: express.Res
 
     // Ensure player_states row exists (idempotent via ON CONFLICT)
     await queryOLTP(
-      `INSERT INTO player_states (user_id, current_location_id, current_node_id, flags, time_blocks, credits, gold_credits, current_day, story_beat, alignment)
-       VALUES ($1, $2, NULL, '{}'::jsonb, 48, 100, 0, 1, 'prologue', 'neutral')
+      `INSERT INTO player_states (user_id, current_location_id, current_node_id, time_blocks, credits, gold_credits, current_day)
+       VALUES ($1, $2, NULL, 48, 100, 0, 1)
        ON CONFLICT (user_id) DO UPDATE SET
          current_node_id = EXCLUDED.current_node_id,
-         flags = EXCLUDED.flags,
          updated_at = NOW()`,
       [targetUserId, DEV_START_LOCATION]
     );

@@ -1,5 +1,5 @@
-// SC-901: rewards earned in runtime dialogues. Vault items and gold credits belong to the account, credits to the run.
-// The faction still sits in the legacy player table, until that moves.
+// SC-901: rewards earned in runtime dialogues. Vault items and gold credits belong to the account, credits and
+// the faction to the run.
 import { createHash } from 'node:crypto';
 import type { ApplyDialogueChoiceResult, PlayerRewards } from '@las-flores/api-runtime';
 import { deleteCache, invalidatePattern, queryOLAP } from '@las-flores/infra';

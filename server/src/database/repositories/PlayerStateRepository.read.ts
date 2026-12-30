@@ -15,11 +15,11 @@ export async function getFullState(userId: string): Promise<FullStateRow | null>
        ps.gold_credits,
        ps.current_node_id,
        clock.current_day,
-       ps.alignment,
-       ps.story_beat,
-       COALESCE(ps.flags, '{}') AS flags,
-       COALESCE(ps.state, '{}') AS state,
-       COALESCE(ps.stats, '{}') AS stats,
+       clock.alignment,
+       clock.story_beat,
+       clock.flags,
+       clock.state,
+       clock.stats,
        u.last_login,
        u.created_at,
        u.updated_at,
@@ -41,10 +41,7 @@ export async function getForChoiceFilter(userId: string): Promise<{
   credits: number; flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; time_blocks: number;
 } | null> {
   const result = await queryOLTP(
-    `SELECT clock.credits, clock.time_blocks,
-            COALESCE(ps.flags, '{}') AS flags,
-            COALESCE(ps.state, '{}') AS state,
-            COALESCE(ps.stats, '{}') AS stats
+    `SELECT clock.credits, clock.time_blocks, clock.flags, clock.state, clock.stats
      FROM player_states ps ${RUN_CLOCK_JOIN}
      WHERE ps.user_id = $1`,
     [userId]

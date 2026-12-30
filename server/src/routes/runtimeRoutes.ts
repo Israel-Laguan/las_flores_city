@@ -13,6 +13,7 @@ import {
   PgGameRepository, PgPlayerIdentityBridge, PgRelationshipRepository, PgResolutionRepository, PgRevisionReader, PgStoryThreadRepository,
   pgWorldPorts, withOLTPTransaction,
 } from '@las-flores/db';
+import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { lastRunDay } from '../database/repositories/RunClock.js';
 import { authMiddleware, type AuthRequest } from '../middleware/auth.js';
 import { resolveSpeakersBySlug } from '../services/dialogueSpeakers.js';
@@ -88,7 +89,11 @@ export function createRuntimeRouter(): express.Router {
 
   const settling = (h: (r: HandlerRequest) => Promise<HandlerResponse>) => mount(async (r, userId) => {
     const out = await h(r);
-    if (out.status < 300) await clearRunCaches(userId);
+    if (out.status < 300) {
+      // A dialogue left open must not go on in the next run: it would also skip the effects of its opening node.
+      await withOLTPTransaction((client) => PlayerStateRepository.clearDialogueAndSimulation(client, userId));
+      await clearRunCaches(userId);
+    }
     return out;
   });
 
@@ -109,7 +114,7 @@ export function createRuntimeRouter(): express.Router {
       const { data } = out.body as { data: Partial<ApplyDialogueChoiceResult> };
       await afterRuntimeRewards(userId, r.params?.slug ?? '', data);
       if (data.runEnding || data.runEnded) await clearRunCaches(userId);
-      else if (data.timeBlocksRemaining !== undefined) await deleteCache(userStateCacheKey(userId));
+      else await deleteCache(userStateCacheKey(userId)); // flags, state and beat show there too
     }
     return out;
   }));

@@ -252,6 +252,7 @@ Use the three player-state channels correctly:
 
 ### Flags (`flag_set` / `required_flags` / `hidden_if`)
 - Boolean: presence of key = true, absence = false
+- Lasts for the run and cannot be taken back: `false` in `flag_set` does nothing
 - Use for: binary states, path flags, event completion
 - Example: `adeyemi_first_contact_made: true`
 

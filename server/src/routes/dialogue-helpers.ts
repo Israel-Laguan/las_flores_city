@@ -104,7 +104,7 @@ export interface UserResolutionContext {
 export async function captureUserResolutionContext(userId: string): Promise<UserResolutionContext> {
   const [stateRes, mystRes, nsfwRes, activeRes] = await Promise.all([
     queryOLTP<{ alignment: string | null; story_beat: string | null; flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; time_blocks: number }>(
-      `SELECT ps.alignment, ps.story_beat, ps.flags, ps.state, ps.stats, clock.time_blocks
+      `SELECT clock.alignment, clock.story_beat, clock.flags, clock.state, clock.stats, clock.time_blocks
          FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     ),
@@ -139,7 +139,7 @@ export async function getCurrentResolutionContext(
 ): Promise<UserResolutionContext> {
   const [stateRes, mystRes, nsfwRes, activeRes] = await Promise.all([
     client.query(
-      `SELECT ps.alignment, COALESCE(ps.story_beat, 'prologue') as story_beat, ps.flags, ps.state, ps.stats, clock.time_blocks
+      `SELECT clock.alignment, clock.story_beat, clock.flags, clock.state, clock.stats, clock.time_blocks
          FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     ),
@@ -221,7 +221,7 @@ async function loadTreeWithNodes(treeId: string): Promise<{
 // ============================================================
 
 /**
- * Apply EffectsSchema-validated effects to player_states atomically.
+ * Apply EffectsSchema-validated effects to the current run; the caller has locked it.
  * Reused by both the dialogue-choice path (recordChoiceAndEffects)
  * and the guarded-leaf path (IronGateValidator._validateEffects).
  */
@@ -526,7 +526,7 @@ export async function recordChoiceAndEffects(
     ]
   );
 
-  // Apply EffectsSchema-validated effects to player_states.
+  // Apply EffectsSchema-validated effects to the current run.
   // Reuses the shared pipeline so NOW handling + clamping are
   // identical between the dialogue-choice path and IronGateValidator.
   const effects = nextNode.effects;

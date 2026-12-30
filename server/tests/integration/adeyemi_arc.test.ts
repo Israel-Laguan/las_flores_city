@@ -6,6 +6,7 @@ import { choicePassesFilters, metadataConditionsPass, PlayerConditionState } fro
 import { ADEYEMI_ENDINGS as ACT_5_ENDINGS } from '../fixtures/adeyemi_endings.js';
 import fs from 'fs';
 import path from 'path';
+import { readStory, removeRuns, seedStory, startRunAt } from '../helpers/runClock.js';
 import { withSchemaLock } from '../helpers/schemaLock.js';
 import * as yaml from 'js-yaml';
 
@@ -74,54 +75,22 @@ async function createTestUser(): Promise<void> {
   );
 
   await queryOLTP(
-    `INSERT INTO player_states (user_id, time_blocks, credits, gold_credits, current_day, story_beat, flags, state, stats)
-     VALUES ($1, 48, 0, 0, 1, 'prologue', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb)
+    `INSERT INTO player_states (user_id, time_blocks, credits, gold_credits, current_day)
+     VALUES ($1, 48, 0, 0, 1)
      ON CONFLICT (user_id) DO NOTHING`,
     [TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID);
 }
 
-// Helper to get player state
-async function getPlayerState(): Promise<{
-  flags: Record<string, boolean>;
-  state: Record<string, string>;
-  stats: Record<string, number>;
-}> {
-  const { rows } = await queryOLTP<{
-    flags: Record<string, boolean>;
-    state: Record<string, string>;
-    stats: Record<string, number>;
-  }>(
-    `SELECT flags, state, stats FROM player_states WHERE user_id = $1`,
-    [TEST_USER_ID]
-  );
-
-  if (rows.length === 0) {
-    throw new Error(`No player state found for user ${TEST_USER_ID}`);
-  }
-
-  return {
-    flags: rows[0].flags || {},
-    state: rows[0].state || {},
-    stats: rows[0].stats || {},
-  };
-}
-
-// Helper to update player state
-async function updatePlayerState(
-  flags: Record<string, boolean>,
-  state: Record<string, string>,
-  stats: Record<string, number>
-): Promise<void> {
-  await queryOLTP(
-    `UPDATE player_states SET flags = $1, state = $2, stats = $3 WHERE user_id = $4`,
-    [flags, state, stats, TEST_USER_ID]
-  );
-}
+const getPlayerState = () => readStory(TEST_USER_ID);
+const updatePlayerState = (flags: Record<string, boolean>, state: Record<string, string>, stats: Record<string, number>) =>
+  seedStory(TEST_USER_ID, { flags, state, stats });
 
 // Helper to clean up test user
 async function cleanupTestUser(): Promise<void> {
   try {
+    await removeRuns(TEST_USER_ID);
     await queryOLTP(`DELETE FROM player_states WHERE user_id = $1`, [TEST_USER_ID]);
     await queryOLTP(`DELETE FROM users WHERE id = $1`, [TEST_USER_ID]);
   } catch (err) {
@@ -140,12 +109,10 @@ const ACT_3_METADATA = {
 
 describe('Adeyemi Relationship Arc Integration Tests', () => {
   beforeAll(async () => {
-    // Apply schema migrations (029 adds time_blocks/credits/etc to player_states;
-    // 056 adds the typed state/stats JSONB columns createTestUser writes)
+    // Apply schema migrations (029 adds time_blocks/credits/etc to player_states)
     await applyMigration('001_initial_schema.sql');
     await applyMigration('005_dialogue_service.sql');
     await applyMigration('029_player_state_decoupling.sql');
-    await applyMigration('056_player_state_and_stats.sql');
 
     // Create test user
     await createTestUser();

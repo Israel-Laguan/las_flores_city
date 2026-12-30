@@ -1,8 +1,9 @@
-// The game clock, the player's location and their credits belong to the run (runtime.games). Everything in the server that
-// reads or spends time, or moves the player, goes through this file; money goes through PlayerStateRepository.write.currency.
+// The game clock, the player's location, their credits and their story (alignment, beat, state, stats, flags) belong to the
+// run. Everything in the server that reads or spends time, or moves the player, goes through this file; money and story
+// are written by PlayerStateRepository.
 // It speaks blocks REMAINING, like the API; the run stores blocks used. player_states.time_blocks, current_day,
 // current_location_id and credits are what a player had before runs owned them: read only to start the first run, never
-// written.
+// written. The story columns there are not read at all: migration 120 copied them, and a first run starts a new story.
 import {
   DEFAULT_BLOCKS_PER_DAY, LAST_RUN_DAY, endIfLastDayIsOver, remainingBlocks, sleepInRun, spendTime,
 } from '@las-flores/api-runtime';
@@ -14,7 +15,7 @@ export const START_LOCATION_ID = '550e8400-e29b-41d4-a716-446655440002';
 
 /** The active run, or the one that ended last: a finished run stays readable. `userId` is a SQL expression. */
 const currentRun = (userId: string): string => `
-  SELECT g.player_id, g.game_id, g.current_day, g.time_blocks, g.credits,
+  SELECT g.player_id, g.game_id, g.current_day, g.time_blocks, g.credits, g.alignment, g.story_beat, g.state, g.stats,
          COALESCE(g.location_id, '${START_LOCATION_ID}') AS location_id
     FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id
    WHERE m.user_id = ${userId}
@@ -24,14 +25,19 @@ const currentRun = (userId: string): string => `
 export const currentGameId = (userId: string): string => `(SELECT r.game_id FROM (${currentRun(userId)}) r)`;
 
 /**
- * SQL: adds `clock(game_id, current_day, time_blocks, location_id, credits)`, with blocks remaining, to a query over `player_states ps`.
+ * SQL: adds `clock(game_id, current_day, time_blocks, location_id, credits, alignment, story_beat, state, stats, flags)`,
+ * with blocks remaining and the set flags as `{flag: true}`, to a query over `player_states ps`.
  * Lock such a query with FOR UPDATE OF ps.
  */
 export const RUN_CLOCK_JOIN = `CROSS JOIN LATERAL (
   SELECT run.game_id, COALESCE(run.current_day, ps.current_day) AS current_day,
          COALESCE(${DEFAULT_BLOCKS_PER_DAY} - run.time_blocks, ps.time_blocks) AS time_blocks,
          COALESCE(run.location_id, ps.current_location_id) AS location_id,
-         COALESCE(run.credits, ps.credits) AS credits
+         COALESCE(run.credits, ps.credits) AS credits,
+         COALESCE(run.alignment, 'neutral') AS alignment, COALESCE(run.story_beat, 'prologue') AS story_beat,
+         COALESCE(run.state, '{}'::jsonb) AS state, COALESCE(run.stats, '{}'::jsonb) AS stats,
+         (SELECT COALESCE(jsonb_object_agg(f.flag_slug, TRUE), '{}'::jsonb) FROM runtime.game_flags f
+           WHERE f.player_id = run.player_id AND f.game_id = run.game_id) AS flags
     FROM (VALUES (1)) always(one) LEFT JOIN LATERAL (${currentRun('ps.user_id')}) run ON TRUE) clock`;
 
 /** Day 30 ends a run only when this is on. Off until every per-run fact has moved into the run (Phase 2, last step). */

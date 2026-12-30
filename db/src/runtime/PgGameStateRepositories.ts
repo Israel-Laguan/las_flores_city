@@ -319,7 +319,7 @@ export class PgDialogueProgressRepository implements DialogueProgressRepository 
     }
     const lock = opts?.forUpdate ? ' FOR UPDATE' : '';
     const { rows } = await this.query(
-      `SELECT player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat, updated_at
+      `SELECT player_id, game_id, dialogue_slug, current_node_id, revision_id, updated_at
          FROM runtime.game_dialogue_progress WHERE player_id = $1 AND game_id = $2 AND dialogue_slug = $3${lock}`,
       [playerId, gameId, dialogueSlug],
     );
@@ -332,9 +332,6 @@ export class PgDialogueProgressRepository implements DialogueProgressRepository 
           dialogueSlug: row.dialogue_slug,
           currentNodeId: row.current_node_id,
           revisionId: row.revision_id,
-          state: (row.state as Record<string, string> | null) ?? {},
-          stats: (row.stats as Record<string, number> | null) ?? {},
-          storyBeat: (row.story_beat as string | null) ?? null,
           updatedAt: row.updated_at,
         };
   }
@@ -342,8 +339,7 @@ export class PgDialogueProgressRepository implements DialogueProgressRepository 
   async getGameVars(playerId: string, gameId: string): Promise<GameVars> {
     if (!hasValidKey(playerId, gameId)) return { state: {}, stats: {}, storyBeat: null };
     const { rows } = await this.query(
-      `SELECT state, stats, story_beat FROM runtime.game_dialogue_progress
-        WHERE player_id = $1 AND game_id = $2 ORDER BY updated_at DESC LIMIT 1`,
+      'SELECT state, stats, story_beat FROM runtime.games WHERE player_id = $1 AND game_id = $2',
       [playerId, gameId],
     );
     return { state: rows[0]?.state ?? {}, stats: rows[0]?.stats ?? {}, storyBeat: rows[0]?.story_beat ?? null };
@@ -351,19 +347,18 @@ export class PgDialogueProgressRepository implements DialogueProgressRepository 
 
   async upsert(input: DialogueProgressInput): Promise<void> {
     if (!hasValidKey(input.playerId, input.gameId)) throw new GameNotFoundError(input.playerId, input.gameId);
-    // clock_timestamp(), not NOW(): getGameVars orders by it, and a transaction that waited on the game lock
-    // started before the one it waited for.
+    // One statement, so the cursor and the vars cannot part. The caller holds the run lock and has checked the run.
     try {
       await this.query(
-        `INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id, state, stats, story_beat, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())
+        `WITH vars AS (
+           UPDATE runtime.games SET state = $6, stats = $7, story_beat = $8 WHERE player_id = $1 AND game_id = $2
+         )
+         INSERT INTO runtime.game_dialogue_progress (player_id, game_id, dialogue_slug, current_node_id, revision_id)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (player_id, game_id, dialogue_slug) DO UPDATE
            SET current_node_id = EXCLUDED.current_node_id,
                revision_id = EXCLUDED.revision_id,
-               state = EXCLUDED.state,
-               stats = EXCLUDED.stats,
-               story_beat = EXCLUDED.story_beat,
-               updated_at = EXCLUDED.updated_at`,
+               updated_at = NOW()`,
         [
           input.playerId,
           input.gameId,
