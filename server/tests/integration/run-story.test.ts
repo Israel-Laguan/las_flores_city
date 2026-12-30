@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from '@jest/globals';
+import { afterAll, beforeAll, beforeEach, expect, jest, test } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -104,11 +104,26 @@ test('runtime dialogue reads what legacy dialogue wrote, and the other way round
   expect(await readStory(USER)).toEqual({ alignment: 'fugitive', story_beat: 'act2', flags: { met_vera: true, went: true }, state: { act: 'two', mood: 'calm' }, stats: { trust: 6 } });
 });
 
-test('a dialogue left open does not go on in the next run', async () => {
+test('a dialogue left open does not go on in the next run, and ending the old run again leaves the new one alone', async () => {
+  const openNode = async () => (await queryOLTP('SELECT current_node_id FROM player_states WHERE user_id = $1', [USER])).rows[0].current_node_id;
+  const open = (node: string) => queryOLTP('UPDATE player_states SET current_node_id = $2 WHERE user_id = $1', [USER, node]);
   const { gameId } = await startRunAt(USER);
-  await queryOLTP(`UPDATE player_states SET current_node_id = 'n' WHERE user_id = $1`, [USER]);
+  await open('old');
+  expect((await call('POST', '/runtime/games')).status).toBe(409);
+  expect(await openNode()).toBe('old');
   await call('POST', `/runtime/games/${gameId}/abandon`);
-  expect((await queryOLTP('SELECT current_node_id FROM player_states WHERE user_id = $1', [USER])).rows[0].current_node_id).toBeNull();
+
+  const cleanup = jest.spyOn(PlayerStateRepository, 'clearDialogueAndSimulation').mockRejectedValueOnce(new Error('connection lost'));
+  const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  expect((await call('POST', '/runtime/games')).status).toBe(500);
+  cleanup.mockRestore();
+  log.mockRestore();
+  expect((await call('POST', '/runtime/games')).status).toBe(201); // the failed start left no run behind
+  expect(await openNode()).toBeNull();
+
+  await open('new');
+  expect((await call('POST', `/runtime/games/${gameId}/abandon`)).status).toBe(200);
+  expect(await openNode()).toBe('new');
 });
 
 test('a reserved canon flag is refused, and nothing of the choice is kept', async () => {
