@@ -36,7 +36,9 @@ async function completeTravel(
 ): Promise<void> {
   eventBus.emit('tb:updated', result.data.time_blocks_remaining);
 
-  await scene.loadScene({ scene: result.data.scene, npcs: result.data.npcs });
+  const shown = await scene.loadScene({ scene: result.data.scene, npcs: result.data.npcs });
+  // Announcing a replaced trip would send the player back there, and charge them again.
+  if (!shown) return;
 
   eventBus.emit('travel:complete', {
     locationId: result.data.to_location_id,

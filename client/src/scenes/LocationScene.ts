@@ -170,11 +170,9 @@ export class LocationScene extends Phaser.Scene {
     try {
       const stateResult = await api.getPlayerState();
       if (stateResult.success && stateResult.data) {
-        // Not after a trip: its time is newer than this answer.
-        if (!this.currentPayload) {
-          const { timeBlocks, credits } = stateResult.data;
-          eventBus.emit('player:state-loaded', { timeBlocks, credits });
-        }
+        const { timeBlocks, credits } = stateResult.data;
+        // After a trip only the credits: the trip's time is newer than this answer.
+        eventBus.emit('player:state-loaded', this.currentPayload ? { credits } : { timeBlocks, credits });
         const locationId = stateResult.data.locationId || stateResult.data.current_location_id;
         if (locationId) await this.loadLocationById(locationId);
         else await this.loadLocationById('c3d4e5f6-a7b8-9012-cdef-123456789012');
@@ -195,12 +193,14 @@ export class LocationScene extends Phaser.Scene {
     }
   }
 
-  private async loadScene(payload: ScenePayload) {
+  /** Says whether the place was shown: false if a newer one replaced it meanwhile. */
+  private async loadScene(payload: ScenePayload): Promise<boolean> {
     this.currentPayload = payload;
     await bootstrapScene(this, payload, this.urlTextureCache, this.loadingOverlay);
-    if (this.currentPayload !== payload) return; // a newer place was loaded while we waited
+    if (this.currentPayload !== payload) return false;
     this.applyScenePayload(payload);
     this.cameras.main.fadeIn(500, 0, 0, 0);
+    return true;
   }
 
   private applyScenePayload(payload: ScenePayload) {

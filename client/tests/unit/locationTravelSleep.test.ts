@@ -103,6 +103,18 @@ describe('map, travel and sleep', () => {
     expect(scene.locationValueText.setText.mock.calls).toEqual([['new']]);
   });
 
+  it('announces only the last of two trips that overlap', async () => {
+    const scene = makeScene();
+    const complete = vi.fn();
+    eventBus.on('travel:complete', complete);
+    vi.mocked(api.movePlayer).mockResolvedValueOnce(moveTo('first')).mockResolvedValueOnce(moveTo('second'));
+
+    await Promise.all([scene.travelTo('first'), scene.travelTo('second')]);
+
+    expect(scene.locationValueText.setText.mock.calls).toEqual([['second']]);
+    expect(complete.mock.calls.map(([trip]) => trip.locationId)).toEqual(['second']);
+  });
+
   it('gives descriptions as plain text, with tags still harmless', async () => {
     const real = await vi.importActual<typeof api>('../../src/utils/api');
     const body = { success: true, data: { locations: [{ description: 'N&amp;M&#x27;s &lt;b&gt;' }, { description: null }] } };
@@ -154,6 +166,12 @@ describe('map, travel and sleep', () => {
     await makeScene().loadCurrentLocation();
 
     expect(loaded.mock.calls).toEqual([[{ timeBlocks: 40, credits: 90 }]]);
+
+    // When a trip answers first, its time is the newer one, but the credits are still needed.
+    const travelled = makeScene();
+    travelled.currentPayload = payload('cafe');
+    await travelled.loadCurrentLocation();
+    expect(loaded).toHaveBeenLastCalledWith({ credits: 90 });
   });
 
   it.each([

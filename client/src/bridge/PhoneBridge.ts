@@ -6,6 +6,7 @@ export class PhoneBridge {
   private containerElement: HTMLElement;
   private statusBarElement: HTMLElement;
   private unsubscribeStore: () => void;
+  private subs: Array<[string, (...a: any[]) => void]> = [];
 
   constructor(containerId: string) {
     this.containerElement = document.getElementById(containerId) as HTMLElement;
@@ -17,29 +18,45 @@ export class PhoneBridge {
       setState: (patch: Partial<ReturnType<typeof phoneStore.getState>>) => phoneStore.updateState(patch),
     };
     this.initEventBindings();
-    // render() rebuilds the status bar, so listen on the bar rather than on the button.
-    this.statusBarElement?.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('.phone-close')) eventBus.emit('phone:close');
-    });
+    this.buildStatusBar();
 
     // Render initial state
     this.render(phoneStore.getState());
   }
 
+  // Built once: render() only changes the texts, so the close button keeps its focus.
+  private buildStatusBar(): void {
+    if (!this.statusBarElement) return;
+    this.statusBarElement.innerHTML = `
+      <span id="phone-clock" data-testid="phone-clock" class="status-time"></span>
+      <div class="status-icons">
+        <span class="credits-pill credits-value" data-testid="credits-display"></span>
+        <span class="battery-icon">⚡ 100%</span>
+        <button type="button" class="phone-close" aria-label="Close phone">✕</button>
+      </div>
+    `;
+    this.statusBarElement.querySelector('.phone-close')!.addEventListener('click', () => eventBus.emit('phone:close'));
+  }
+
+  private listen(event: string, callback: (...args: any[]) => void): void {
+    this.subs.push([event, callback]);
+    eventBus.on(event, callback);
+  }
+
   private initEventBindings(): void {
-    eventBus.on('phone:toggle', (forceState?: boolean) => {
+    this.listen('phone:toggle', (forceState?: boolean) => {
       const current = phoneStore.getState().isOpen;
       phoneStore.updateState({ isOpen: forceState !== undefined ? forceState : !current });
     });
 
-    eventBus.on('phone:open', () => phoneStore.updateState({ isOpen: true }));
-    eventBus.on('phone:close', () => phoneStore.updateState({ isOpen: false }));
+    this.listen('phone:open', () => phoneStore.updateState({ isOpen: true }));
+    this.listen('phone:close', () => phoneStore.updateState({ isOpen: false }));
 
-    eventBus.on('tb:updated', (remaining: number) => {
+    this.listen('tb:updated', (remaining: number) => {
       phoneStore.updateState({ timeBlocks: remaining });
     });
 
-    eventBus.on('player:state-loaded', (data: { credits?: number; goldCredits?: number; timeBlocks?: number }) => {
+    this.listen('player:state-loaded', (data: { credits?: number; goldCredits?: number; timeBlocks?: number }) => {
       phoneStore.updateState({
         ...(data.credits !== undefined && { credits: data.credits }),
         ...(data.goldCredits !== undefined && { goldCredits: data.goldCredits }),
@@ -47,11 +64,11 @@ export class PhoneBridge {
       });
     });
 
-    eventBus.on('api:notification_received', (data: { unreadCount: number }) => {
+    this.listen('api:notification_received', (data: { unreadCount: number }) => {
       phoneStore.updateState({ unreadMessagesCount: data.unreadCount });
     });
 
-    eventBus.on('vault:new_item_unlocked', () => {
+    this.listen('vault:new_item_unlocked', () => {
       phoneStore.updateState({ hasNewVaultItem: true });
     });
   }
@@ -80,19 +97,14 @@ export class PhoneBridge {
     }
 
     if (this.statusBarElement) {
-      const formattedTime = calculateInGameTime(state.timeBlocks);
-      this.statusBarElement.innerHTML = `
-        <span id="phone-clock" data-testid="phone-clock" class="status-time">${formattedTime}</span>
-        <div class="status-icons">
-          <span class="credits-pill credits-value" data-testid="credits-display">${state.credits} C$</span>
-          <span class="battery-icon">⚡ 100%</span>
-          <button type="button" class="phone-close" aria-label="Close phone">✕</button>
-        </div>
-      `;
+      this.statusBarElement.querySelector('.status-time')!.textContent = calculateInGameTime(state.timeBlocks);
+      this.statusBarElement.querySelector('.credits-pill')!.textContent = `${state.credits} C$`;
     }
   }
 
   public destroy(): void {
     this.unsubscribeStore();
+    for (const [event, callback] of this.subs) eventBus.off(event, callback);
+    this.subs = [];
   }
 }

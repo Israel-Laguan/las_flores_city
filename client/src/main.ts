@@ -163,7 +163,9 @@ async function startGameForLocation(locationId: string): Promise<void> {
 
   let attempts = 0;
   const maxAttempts = 600;
+  const game = gameInstance;
   const waitForReady = () => {
+    if (gameInstance !== game) return; // the player left before this game was ready
     if (gameInstance?.scene.isActive('LocationScene')) {
       eventBus.emit('city:travel-to', { locationId });
       window.__lasFloresBootReady = true;
