@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals';
 import { oltpPool, queryOLTP } from '@las-flores/infra';
 import { createSceneDef, dialogueDefFromJSON, stringifyDialogueArtifact } from '@las-flores/api-contracts';
 import { buildArtifactRecord, buildSceneArtifactRecord, composeScene } from '@las-flores/api-planning';
@@ -19,7 +19,7 @@ const NOW = '2026-12-30T00:00:00.000Z';
 function records(text: string) {
   const dialogue = dialogueDefFromJSON({
     schema_version: 1, slug: `${PREFIX}_talk`, title: 'Talk', start_node_id: 'a',
-    nodes: { a: { id: 'a', type: 'character', speaker_id: `${PREFIX}_ana`, text, is_end: true, effects: { vault_unlock: VAULT_ITEM } } },
+    nodes: { a: { id: 'a', type: 'character', speaker_id: `${PREFIX}_ana`, text, is_end: true, effects: { vault_unlock: VAULT_ITEM.toUpperCase() } } }, // Postgres returns ids in lowercase
   });
   const scene = createSceneDef({
     id: LOCATION, slug: `${PREFIX}_plaza`, title: 'Plaza', description: 'd', location: LOCATION, dialogue_refs: [dialogue.slug],
@@ -92,6 +92,17 @@ describe('revision bundle (Postgres)', () => {
     const live = await activeId();
     expect(await importRevision(old)).toMatchObject({ status: 'imported', previous: live });
     expect(next.manifest_hash).not.toBe(old.manifest_hash);
+  });
+
+  test('does not report unchanged content as live when another revision went live meanwhile', async () => {
+    const bundle = await publishAndExport('old');
+    const stale = (await new PgRevisionReader().getActive())!;
+    await publishAndExport('new');
+    const live = await activeId();
+    // The first read happens before the other publish, every later one after it.
+    jest.spyOn(PgRevisionRepository.prototype, 'getActive').mockResolvedValueOnce(stale);
+    await expect(importRevision(bundle)).rejects.toThrow(/nothing imported.*is active/);
+    expect(await activeId()).toBe(live);
   });
 
   test('refuses a revision this database cannot play, and leaves the live one alone', async () => {

@@ -57,6 +57,9 @@ export async function importRevision(raw: unknown): Promise<ImportRevisionResult
   }
   const artifacts = bundle.records.length;
   if (activeId && (await revisions.getRevision(activeId))?.manifest_hash === bundle.manifest_hash) {
+    // publish() would catch a pointer that moved while checking; this path skips it.
+    const now = (await revisions.getActive())?.revision_id ?? null;
+    if (now !== activeId) throw new Error(`nothing imported: expected '${activeId}', but '${now}' is active`);
     return { status: 'unchanged', revisionId: activeId, previous: activeId, artifacts };
   }
   const note = `${bundle.note ?? 'revision'} (imported from ${bundle.revision_id})`;
@@ -94,7 +97,7 @@ async function findProblems(records: readonly ArtifactRecord[]): Promise<string[
           const { dialogue } = dialogueArtifactFromBytes(payload);
           for (const ref of extractDialogueCharacterRefs(dialogue)) characters.add(ref.slug);
           for (const node of Object.values(dialogue.nodes)) {
-            for (const { effects } of [node, ...(node.choices ?? [])]) if (effects?.vault_unlock) vaultItems.add(effects.vault_unlock);
+            for (const { effects } of [node, ...(node.choices ?? [])]) if (effects?.vault_unlock) vaultItems.add(effects.vault_unlock.toLowerCase());
           }
           break;
         }
