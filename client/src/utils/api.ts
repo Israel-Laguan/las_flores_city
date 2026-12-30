@@ -98,19 +98,6 @@ export async function getPlayerState(): Promise<any> {
   return fetchAPI('/player/state');
 }
 
-export async function updatePlayerState(data: {
-  time_blocks?: number;
-  credits?: number;
-  gold_credits?: number;
-  current_location_id?: string;
-  current_node_id?: string | null;
-}): Promise<any> {
-  return fetchAPI('/player/update', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
 export async function movePlayer(locationId: string): Promise<any> {
   return fetchAPI('/player/move', {
     method: 'POST',
@@ -121,20 +108,6 @@ export async function movePlayer(locationId: string): Promise<any> {
 export async function sleepPlayer(): Promise<any> {
   return fetchAPI('/player/sleep', {
     method: 'POST',
-  });
-}
-
-export async function spendTimeBlocks(amount: number, description: string): Promise<any> {
-  return fetchAPI('/player/spend-time-blocks', {
-    method: 'POST',
-    body: JSON.stringify({ amount, description }),
-  });
-}
-
-export async function setPlayerFlag(key: string, value: boolean): Promise<any> {
-  return fetchAPI('/player/set-flag', {
-    method: 'POST',
-    body: JSON.stringify({ key, value }),
   });
 }
 

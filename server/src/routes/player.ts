@@ -1,11 +1,10 @@
 import express from 'express';
-import { queryOLTP, withOLTPTransaction } from '@las-flores/infra';
+import { queryOLTP } from '@las-flores/infra';
 import { authMiddleware, AuthRequest } from '../middleware/auth.js';
 import { getCache, setCache, deleteCache } from '@las-flores/infra';
 import {
   userStateCacheKey,
   assemblePlayerState,
-  validateUpdateField,
   performMoveTransaction,
   emitMoveAnalytics,
   performSleepTransaction,
@@ -42,56 +41,6 @@ playerRouter.get('/state', authMiddleware, async (req: AuthRequest, res) => {
   } catch (error: any) {
     console.error('Get player state error:', error);
     res.status(500).json({ success: false, error: 'Failed to get player state', timestamp: new Date().toISOString() });
-  }
-});
-
-// POST /player/update - Update player state (requires auth)
-// 1.1.4a: Partial Update Logic + 1.1.4b: Validation + Atomic DB Update
-playerRouter.post('/update', authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const userId = req.userId!;
-    if (!userId) {
-      return res.status(401).json({ success: false, error: 'Unauthorized', timestamp: new Date().toISOString() });
-    }
-    const { time_blocks, credits, gold_credits, current_location_id, current_node_id } = req.body;
-
-    const tbValidation = validateUpdateField(time_blocks, 'time_blocks', 0, 48);
-    if (!tbValidation.valid) {
-      return res.status(400).json({ success: false, error: tbValidation.error, timestamp: new Date().toISOString() });
-    }
-
-    const creditsValidation = validateUpdateField(credits, 'credits', 0);
-    if (!creditsValidation.valid) {
-      return res.status(400).json({ success: false, error: creditsValidation.error, timestamp: new Date().toISOString() });
-    }
-
-    const gcValidation = validateUpdateField(gold_credits, 'gold_credits', 0);
-    if (!gcValidation.valid) {
-      return res.status(400).json({ success: false, error: gcValidation.error, timestamp: new Date().toISOString() });
-    }
-
-    // Build the partial-update object (only include defined fields)
-    const patch: Record<string, any> = {};
-    if (time_blocks !== undefined) patch.time_blocks = time_blocks;
-    if (credits !== undefined) patch.credits = credits;
-    if (gold_credits !== undefined) patch.gold_credits = gold_credits;
-    if (current_location_id !== undefined) patch.current_location_id = current_location_id;
-    if (current_node_id !== undefined) patch.current_node_id = current_node_id;
-
-    if (Object.keys(patch).length === 0) {
-      return res.status(400).json({ success: false, error: 'No updates provided', timestamp: new Date().toISOString() });
-    }
-
-    await PlayerStateRepository.partialUpdate(userId, patch);
-
-    await deleteCache(userStateCacheKey(userId));
-
-    const state = await assemblePlayerState(userId);
-
-    res.json({ success: true, data: state, timestamp: new Date().toISOString() });
-  } catch (error: any) {
-    console.error('Update player error:', error);
-    res.status(500).json({ success: false, error: 'Failed to update player', timestamp: new Date().toISOString() });
   }
 });
 
@@ -244,68 +193,3 @@ async function checkSleepLocation(
 
   return null;
 }
-
-// POST /player/spend-time-blocks - Spend time blocks (requires auth)
-playerRouter.post('/spend-time-blocks', authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const userId = req.userId!;
-    if (!userId) {
-      return res.status(401).json({ success: false, error: 'Unauthorized', timestamp: new Date().toISOString() });
-    }
-    const { amount, description } = req.body;
-
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ success: false, error: 'Valid amount is required', timestamp: new Date().toISOString() });
-    }
-
-    const result = await withOLTPTransaction(async (client) => {
-      const tbResult = await PlayerStateRepository.spendTimeBlocks(client, userId, amount);
-
-      if (!tbResult.success) {
-        return { success: false, error: 'insufficient_blocks' };
-      }
-
-      return {
-        success: true,
-        spent: amount,
-        description,
-        remaining: tbResult.remaining,
-      };
-    });
-
-    await deleteCache(userStateCacheKey(userId));
-
-    if (!result.success) {
-      return res.status(403).json({ success: false, error: 'Insufficient time blocks', timestamp: new Date().toISOString() });
-    }
-
-    res.json({ success: true, data: result, timestamp: new Date().toISOString() });
-  } catch (error: any) {
-    console.error('Spend time blocks error:', error);
-    res.status(500).json({ success: false, error: 'Failed to spend time blocks', timestamp: new Date().toISOString() });
-  }
-});
-
-// POST /player/set-flag - Set a player flag (requires auth)
-playerRouter.post('/set-flag', authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const userId = req.userId!;
-    if (!userId) {
-      return res.status(401).json({ success: false, error: 'Unauthorized', timestamp: new Date().toISOString() });
-    }
-    const { key, value } = req.body;
-
-    if (!key) {
-      return res.status(400).json({ success: false, error: 'key is required', timestamp: new Date().toISOString() });
-    }
-
-    await withOLTPTransaction(async (client) => {
-      await PlayerStateRepository.mergeFlags(client, userId, { [key]: value });
-    });
-
-    res.json({ success: true, data: { key, value }, timestamp: new Date().toISOString() });
-  } catch (error: any) {
-    console.error('Set flag error:', error);
-    res.status(500).json({ success: false, error: 'Failed to set flag', timestamp: new Date().toISOString() });
-  }
-});
