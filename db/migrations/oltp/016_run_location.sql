@@ -1,0 +1,23 @@
+-- Baseline 016: where the player is belongs to the run (runtime.games.location_id, a scene id; NULL: where every run
+-- starts). Where the legacy tables exist, player_states.current_location_id is copied into each player's run once.
+-- Mirrors server/src/database/migrations/117_run_location.sql: keep the statements identical.
+
+ALTER TABLE runtime.games ADD COLUMN IF NOT EXISTS location_id UUID;
+GRANT UPDATE (location_id) ON runtime.games TO runtime;
+
+DO $$
+BEGIN
+  -- The db/ baseline has no legacy tables until the legacy schema is there too.
+  IF to_regclass('public.player_states') IS NULL OR EXISTS (SELECT 1 FROM runtime.legacy_copies WHERE part = 'location') THEN
+    RETURN;
+  END IF;
+
+  -- The run each player sees: the active one, or else the latest. Older runs did not record where they were.
+  UPDATE runtime.games g SET location_id = ps.current_location_id
+    FROM public.player_states ps JOIN identity.legacy_user_map m ON m.user_id = ps.user_id
+   WHERE g.game_id = (SELECT r.game_id FROM runtime.games r WHERE r.player_id = m.player_id
+                       ORDER BY (r.status = 'active') DESC, r.created_at DESC LIMIT 1);
+
+  INSERT INTO runtime.legacy_copies (part) VALUES ('location');
+END
+$$;

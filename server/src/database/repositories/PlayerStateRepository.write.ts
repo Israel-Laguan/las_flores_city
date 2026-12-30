@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { queryOLTP } from '@las-flores/infra';
 import { RELATIONSHIP_STAT_PREFIXES } from '@las-flores/shared';
-import { lockRun, spendRunTime } from './RunClock.js';
+import { lockRun, setRunLocation, spendRunTime } from './RunClock.js';
 
 export { spendRunTime as spendTimeBlocks } from './RunClock.js';
 
@@ -27,11 +27,10 @@ export async function spendTimeBlocksWithLocation(
   client: pg.PoolClient,
   userId: string,
   amount: number
-): Promise<{ time_blocks: number; current_location_id: string | null } | null> {
+): Promise<{ time_blocks: number; current_location_id: string } | null> {
+  const { locationId } = await lockRun(client, userId);
   const spend = await spendRunTime(client, userId, amount);
-  if (!spend.success) return null;
-  const { rows } = await client.query('SELECT current_location_id FROM player_states WHERE user_id = $1', [userId]);
-  return { time_blocks: spend.remaining, current_location_id: rows[0]?.current_location_id ?? null };
+  return spend.success ? { time_blocks: spend.remaining, current_location_id: locationId } : null;
 }
 
 export async function setDialogueCursor(
@@ -72,12 +71,8 @@ export async function move(
   targetLocationId: string,
   tbCost: number
 ): Promise<MoveResultType> {
-  await lockRun(client, userId);
-  const lockResult = await client.query(
-    `SELECT current_location_id FROM player_states WHERE user_id = $1 FOR UPDATE`,
-    [userId]
-  );
-  const fromLocationId = lockResult.rows[0].current_location_id;
+  const run = await lockRun(client, userId);
+  const fromLocationId = run.locationId;
   if (fromLocationId === targetLocationId) {
     return { success: false, error: 'already_here' };
   }
@@ -86,10 +81,7 @@ export async function move(
     return { success: false, error: 'exhausted' };
   }
 
-  await client.query(
-    `UPDATE player_states SET current_location_id = $1, updated_at = NOW() WHERE user_id = $2`,
-    [targetLocationId, userId]
-  );
+  await setRunLocation(client, run, targetLocationId);
 
   return {
     success: true,

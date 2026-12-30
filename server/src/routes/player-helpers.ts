@@ -61,15 +61,9 @@ export async function performMoveTransaction(
 ): Promise<MoveResult> {
   return withOLTPTransaction(async (client) => {
     const run = await lockRun(client, userId);
-    const fromResult = await client.query(
-      'SELECT current_location_id FROM player_states WHERE user_id = $1',
-      [userId]
-    );
-    const fromLocationId = fromResult.rows[0].current_location_id;
-
-    let tbCost = fromLocationId === targetLocationId
+    let tbCost = run.locationId === targetLocationId
       ? 0
-      : await getTravelCost(client, fromLocationId, targetLocationId);
+      : await getTravelCost(client, run.locationId, targetLocationId);
     // The way home is always open: without it a player who is out of time could neither travel nor sleep.
     if (tbCost > run.remaining && await isSleepLocation(client, targetLocationId)) tbCost = run.remaining;
 
@@ -120,14 +114,15 @@ export type SleepResult = {
   run_ended?: true;
 };
 
-/** Null when `day` is neither the current day nor the one just slept through. */
+/** 'day_mismatch' when `day` is neither the current day nor the one just slept through. */
 export async function performSleepTransaction(
   userId: string,
   day: number
-): Promise<SleepResult | null> {
+): Promise<SleepResult | 'not_sleep_location' | 'day_mismatch'> {
   return withOLTPTransaction(async (client) => {
     const run = await lockRun(client, userId);
-    if (day !== run.day && day !== run.day - 1) return null;
+    if (!(await isSleepLocation(client, run.locationId))) return 'not_sleep_location';
+    if (day !== run.day && day !== run.day - 1) return 'day_mismatch';
 
     const slept = day === run.day ? await sleepRun(client, run) : undefined;
     if (slept && !slept.runEnded) {

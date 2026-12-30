@@ -8,7 +8,7 @@ export async function getFullState(userId: string): Promise<FullStateRow | null>
     `SELECT
        ps.user_id          AS id,
        u.username,
-       ps.current_location_id,
+       clock.location_id AS current_location_id,
        clock.time_blocks,
        ps.credits,
        ps.gold_credits,
@@ -56,17 +56,6 @@ export async function getForChoiceFilter(userId: string): Promise<{
     state: result.rows[0].state,
     stats: result.rows[0].stats,
   };
-}
-
-export async function getCurrentLocation(userId: string): Promise<{
-  current_location_id: string | null;
-} | null> {
-  const result = await queryOLTP(
-    `SELECT current_location_id FROM player_states WHERE user_id = $1`,
-    [userId]
-  );
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
 }
 
 export async function getDialogueCursor(userId: string): Promise<{

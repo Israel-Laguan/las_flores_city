@@ -77,7 +77,7 @@ Implementation: Map this to `relationship_change` + `required_flags` + `hidden_i
 - Players move between named, unlocked locations.
 - Movement costs 1 TB and is permanent for the session.
 - Each location has available dialogues, NPCs, and ambiance settings.
-- The `current_location_id` on the `users` table tracks position.
+- The active run tracks position (`runtime.games.location_id`).
 
 ### 6. Inventory & Shop System
 
@@ -158,7 +158,7 @@ This duality is delivered through:
 
 **Current implementation:**
 - Dialogue is served as text + optional speaker portrait (not yet implemented in content).
-- "Travel" is a menu action (select destination → server deducts 1 TB → updates `current_location_id`).
+- "Travel" is a menu action (select destination → server deducts 1 TB → updates the run's `location_id`).
 - The Phaser.js `WorldScene` provides a minimal grid visualization but is not the primary gameplay surface.
 - The Phone Overlay (DOM/CSS) is the primary interface.
 

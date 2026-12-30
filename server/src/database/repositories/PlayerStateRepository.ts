@@ -43,7 +43,6 @@ export type MoveResultType = MoveResultOk | MoveResultFail;
 export {
   getFullState,
   getForChoiceFilter,
-  getCurrentLocation,
   getDialogueCursor,
   lockDialogueCursor,
   getBalancesForLedger,
@@ -81,7 +80,6 @@ import * as writeMethods from './PlayerStateRepository.write.js';
 export class PlayerStateRepository {
   static getFullState = readMethods.getFullState;
   static getForChoiceFilter = readMethods.getForChoiceFilter;
-  static getCurrentLocation = readMethods.getCurrentLocation;
   static getDialogueCursor = readMethods.getDialogueCursor;
   static lockDialogueCursor = readMethods.lockDialogueCursor;
   static getBalancesForLedger = readMethods.getBalancesForLedger;

@@ -5,7 +5,7 @@ import express from 'express';
 import { playerRouter } from '../../src/routes/player.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis } from '@las-flores/infra';
-import { removeRuns, startRunAt } from '../helpers/runClock.js';
+import { placeAt, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -138,10 +138,7 @@ describe('POST /player/sleep', () => {
   });
 
   test('returns 403 when not at apartment', async () => {
-    await pool.query(
-      'UPDATE player_states SET current_location_id = $1 WHERE user_id = $2',
-      [CAFE_ID, TEST_USER_ID]
-    );
+    await placeAt(TEST_USER_ID, CAFE_ID);
 
     const port = server.address().port;
     const res = await fetch(`http://localhost:${port}/player/sleep`, {

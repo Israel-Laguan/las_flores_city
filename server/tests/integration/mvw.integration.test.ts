@@ -20,7 +20,7 @@ import { playerRouter } from '../../src/routes/player.js';
 import { dialogueRouter } from '../../src/routes/dialogue.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis, getRedis } from '@las-flores/infra';
-import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { readClock, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -395,11 +395,7 @@ describe(' Illegal Sleep Locations', () => {
     await resetPlayer({ location: CAFE_ID, timeBlocks: 10 });
     await post('/player/sleep', { day: 1 });
 
-    const row = await pool.query(
-      'SELECT current_location_id FROM player_states WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
-    expect(row.rows[0].current_location_id).toBe(CAFE_ID);
+    expect(await readLocation(TEST_USER_ID)).toBe(CAFE_ID);
     expect((await readClock(TEST_USER_ID)).time_blocks).toBe(10);
   });
 

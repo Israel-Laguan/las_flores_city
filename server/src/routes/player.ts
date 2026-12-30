@@ -12,7 +12,6 @@ import {
   emitSleepAnalytics,
 } from './player-helpers.js';
 import { assembleScenePayload } from './location.js';
-import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 
 export const playerRouter = express.Router();
 
@@ -156,14 +155,14 @@ playerRouter.post('/sleep', authMiddleware, async (req: AuthRequest, res) => {
       return res.status(400).json({ success: false, error: 'day is required', timestamp: new Date().toISOString() });
     }
 
-    const sleepLocationError = await checkSleepLocation(userId);
-    if (sleepLocationError) {
-      return res.status(sleepLocationError.status).json({ ...sleepLocationError.body, timestamp: new Date().toISOString() });
-    }
-
     const result = await performSleepTransaction(userId, day);
-    if (!result) {
-      return res.status(409).json({ success: false, error: 'day_mismatch', timestamp: new Date().toISOString() });
+    if (result === 'not_sleep_location') {
+      return res.status(403).json({
+        success: false, error: 'You cannot sleep here. Return to your apartment.', timestamp: new Date().toISOString(),
+      });
+    }
+    if (result === 'day_mismatch') {
+      return res.status(409).json({ success: false, error: result, timestamp: new Date().toISOString() });
     }
 
     await deleteCache(userStateCacheKey(userId));
@@ -176,35 +175,3 @@ playerRouter.post('/sleep', authMiddleware, async (req: AuthRequest, res) => {
     res.status(500).json({ success: false, error: 'Failed to sleep', timestamp: new Date().toISOString() });
   }
 });
-
-async function checkSleepLocation(
-  userId: string
-): Promise<{ status: number; body: Record<string, unknown> } | null> {
-  const locationRow = await PlayerStateRepository.getCurrentLocation(userId);
-
-  if (!locationRow) {
-    return { status: 404, body: { success: false, error: 'Player not found' } };
-  }
-
-  if (!locationRow.current_location_id) {
-    return {
-      status: 403,
-      body: { success: false, error: 'You cannot sleep here. Return to your apartment.' },
-    };
-  }
-
-  const sceneResult = await queryOLTP(
-    'SELECT metadata FROM scenes WHERE id = $1',
-    [locationRow.current_location_id]
-  );
-
-  const sceneMetadata = sceneResult.rows[0]?.metadata as Record<string, any> | null;
-  if (!sceneMetadata?.is_sleep_location) {
-    return {
-      status: 403,
-      body: { success: false, error: 'You cannot sleep here. Return to your apartment.' },
-    };
-  }
-
-  return null;
-}

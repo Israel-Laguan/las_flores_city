@@ -1,32 +1,38 @@
-// The game clock belongs to the player's run (runtime.games). Everything in the server that reads or spends time goes
-// through this file. It speaks blocks REMAINING, like the API; the run stores blocks used. player_states.time_blocks and
-// current_day are what a player had before runs owned the clock: read only to start the first run, never written.
+// The game clock and the player's location belong to the run (runtime.games). Everything in the server that reads or
+// spends time, or moves the player, goes through this file. It speaks blocks REMAINING, like the API; the run stores blocks
+// used. player_states.time_blocks, current_day and current_location_id are what a player had before runs owned them: read
+// only to start the first run, never written.
 import {
   DEFAULT_BLOCKS_PER_DAY, LAST_RUN_DAY, endIfLastDayIsOver, remainingBlocks, sleepInRun, spendTime,
 } from '@las-flores/api-runtime';
 import { PgGameRepository, PgPlayerIdentityBridge, pgWorldPorts, type QueryFn } from '@las-flores/db';
 import type pg from 'pg';
 
+/** Where every run starts: the Welcome Center (content/scenes/welcome_center). */
+export const START_LOCATION_ID = '550e8400-e29b-41d4-a716-446655440002';
+
 /** The active run, or the latest one: a finished run stays readable. `userId` is a SQL expression. */
 const currentRun = (userId: string): string => `
-  SELECT g.player_id, g.game_id, g.current_day, g.time_blocks
+  SELECT g.player_id, g.game_id, g.current_day, g.time_blocks,
+         COALESCE(g.location_id, '${START_LOCATION_ID}') AS location_id
     FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id
    WHERE m.user_id = ${userId}
    ORDER BY (g.status = 'active') DESC, g.created_at DESC LIMIT 1`;
 
 /**
- * SQL: adds `clock(current_day, time_blocks)`, with blocks remaining, to a query over `player_states ps`. Lock such a
- * query with FOR UPDATE OF ps.
+ * SQL: adds `clock(current_day, time_blocks, location_id)`, with blocks remaining, to a query over `player_states ps`.
+ * Lock such a query with FOR UPDATE OF ps.
  */
 export const RUN_CLOCK_JOIN = `CROSS JOIN LATERAL (
   SELECT COALESCE(run.current_day, ps.current_day) AS current_day,
-         COALESCE(${DEFAULT_BLOCKS_PER_DAY} - run.time_blocks, ps.time_blocks) AS time_blocks
+         COALESCE(${DEFAULT_BLOCKS_PER_DAY} - run.time_blocks, ps.time_blocks) AS time_blocks,
+         COALESCE(run.location_id, ps.current_location_id) AS location_id
     FROM (VALUES (1)) always(one) LEFT JOIN LATERAL (${currentRun('ps.user_id')}) run ON TRUE) clock`;
 
 /** Day 30 ends a run only when this is on. Off until every per-run fact has moved into the run (Phase 2, last step). */
 export const lastRunDay = (): number | undefined => (process.env.RUN_DAY_LIMIT_ENABLED === 'true' ? LAST_RUN_DAY : undefined);
 
-export interface PlayableRun { playerId: string; gameId: string; day: number; remaining: number }
+export interface PlayableRun { playerId: string; gameId: string; day: number; remaining: number; locationId: string }
 
 /**
  * Locks the player's run until the transaction ends. Every gameplay write calls this before it locks anything else, so
@@ -39,8 +45,11 @@ export async function lockRun(client: pg.PoolClient, userId: string): Promise<Pl
   const run = (await find()) ?? (await startFirstRun(q, userId), await find());
   if (!run) throw new Error('Player not found');
   await new PgGameRepository(q).assertPlayable(run.player_id, run.game_id);
-  const clock = await pgWorldPorts(q).clock.get(run.game_id);
-  return { playerId: run.player_id, gameId: run.game_id, day: clock.day, remaining: remainingBlocks(clock) };
+  const now = (await find())!; // read again: it may have changed while this waited for the lock
+  return {
+    playerId: run.player_id, gameId: run.game_id, locationId: now.location_id,
+    day: now.current_day, remaining: DEFAULT_BLOCKS_PER_DAY - now.time_blocks,
+  };
 }
 
 async function startFirstRun(q: QueryFn, userId: string): Promise<void> {
@@ -48,8 +57,8 @@ async function startFirstRun(q: QueryFn, userId: string): Promise<void> {
   // On this transaction, not the bridge's own: a second pooled connection per write could exhaust the pool.
   const playerId = await new PgPlayerIdentityBridge((fn) => fn(q)).resolvePlayerId(userId);
   await q(
-    `INSERT INTO runtime.games (player_id, current_day, time_blocks)
-     SELECT $1, GREATEST(ps.current_day, 1), ${DEFAULT_BLOCKS_PER_DAY} - ps.time_blocks FROM player_states ps
+    `INSERT INTO runtime.games (player_id, current_day, time_blocks, location_id)
+     SELECT $1, GREATEST(ps.current_day, 1), ${DEFAULT_BLOCKS_PER_DAY} - ps.time_blocks, ps.current_location_id FROM player_states ps
       WHERE ps.user_id = $2 AND NOT EXISTS (SELECT 1 FROM runtime.games g WHERE g.player_id = $1)
      ON CONFLICT (player_id) WHERE status = 'active' DO NOTHING`,
     [playerId, userId],
@@ -67,6 +76,11 @@ export async function spendRunTime(
   if (!now) return { success: false };
   await endIfLastDayIsOver(new PgGameRepository(q), clock, run.playerId, run.gameId, lastRunDay());
   return { success: true, remaining: remainingBlocks(now) };
+}
+
+/** Call it in the transaction that locked the run. A trip that ends the run still arrives, so this does not check. */
+export async function setRunLocation(client: pg.PoolClient, run: PlayableRun, locationId: string): Promise<void> {
+  await client.query('UPDATE runtime.games SET location_id = $2 WHERE game_id = $1', [run.gameId, locationId]);
 }
 
 /** Starts the next day, or ends the run after its last one. The caller charges the rent. */

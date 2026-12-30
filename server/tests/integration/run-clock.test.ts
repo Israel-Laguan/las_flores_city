@@ -18,9 +18,10 @@ import { gigsRouter } from '../../src/routes/gigs.js';
 import { playerRouter } from '../../src/routes/player.js';
 import { relationshipsRouter } from '../../src/routes/relationships.js';
 import { createRuntimeRouter } from '../../src/routes/runtimeRoutes.js';
-import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { START_LOCATION_ID, lockRun, setRunLocation } from '../../src/database/repositories/RunClock.js';
+import { placeAt, readClock, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
 
-// The run's clock behind the HTTP API: sleep, rent, movement, gigs, dialogue and the day-30 ending.
+// The run's clock and location behind the HTTP API: sleep, rent, movement, gigs, dialogue and the day-30 ending.
 // Collision avoidance: every id below is random and removed in afterAll. Gigs are shipped content, only read.
 const [USER, OTHER, HOME, CAFE, CHARACTER, NEAR, FAR] = Array.from({ length: 7 }, () => randomUUID());
 const GIG_NOODLE = '880e8400-e29b-41d4-a716-446655440001'; // 16 blocks, pays 50
@@ -138,19 +139,51 @@ describe('movement', () => {
     expect(await move(CAFE)).toMatchObject({ status: 403, body: { error: 'exhausted' } });
     expect((await sleep(1)).body.data).toMatchObject({ current_day: 2, time_blocks: 48 });
   });
+
+  test('parallel trips are paid one after the other, from where the player then is', async () => {
+    await at(1, 20);
+    const all = await Promise.all([move(CAFE), move(CAFE), move(CAFE)]);
+    expect(all.map((r) => r.status).sort()).toEqual([200, 400, 400]);
+    expect([await readLocation(USER), (await readClock(USER)).time_blocks]).toEqual([CAFE, 17]);
+  });
+
+  test('sleep looks at where the player is once their trip is done', async () => {
+    await at(1, 20);
+    // The trip holds the run's lock while sleep is requested; without the lock sleep would still see Home.
+    const { pending } = await withOLTPTransaction(async (client) => {
+      const run = await lockRun(client, USER);
+      const request = sleep(1);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await setRunLocation(client, run, CAFE);
+      return { pending: request };
+    });
+    expect(await pending).toMatchObject({ status: 403 });
+    expect([(await readClock(USER)).current_day, await rents()]).toEqual([1, 0]);
+  });
+
+  test('a trip that takes the last block of the run still arrives', async () => {
+    process.env.RUN_DAY_LIMIT_ENABLED = 'true';
+    const { gameId } = await at(30, 3);
+    expect((await move(CAFE)).body.data).toMatchObject({ to_location_id: CAFE, time_blocks_remaining: 0 });
+    expect(await run(gameId)).toMatchObject({ status: 'completed', ending_kind: 'time_limit', location_id: CAFE });
+    expect(await state()).toMatchObject({ locationId: CAFE });
+  });
 });
 
 describe('one clock per run', () => {
-  test('a new run starts at day 1 and the past run keeps its clock; the cached state follows', async () => {
+  test('a new run starts at day 1 at the start, the past run keeps its clock and place; the cached state follows', async () => {
     const first = await at(7, 11);
-    expect(await state()).toMatchObject({ currentDay: 7, timeBlocks: 11 });
+    await placeAt(USER, CAFE);
+    await deleteCache(`user:state:${USER}`);
+    expect(await state()).toMatchObject({ currentDay: 7, timeBlocks: 11, locationId: CAFE });
     expect((await call('POST', `/runtime/games/${first.gameId}/abandon`)).status).toBe(200);
-    expect(await state()).toMatchObject({ currentDay: 7, timeBlocks: 11 }); // finished runs stay readable
+    expect(await state()).toMatchObject({ currentDay: 7, timeBlocks: 11, locationId: CAFE }); // finished runs stay readable
     const second = (await call('POST', '/runtime/games')).body.data.gameId;
-    expect(await state()).toMatchObject({ currentDay: 1, timeBlocks: 48 });
+    expect(await state()).toMatchObject({ currentDay: 1, timeBlocks: 48, locationId: START_LOCATION_ID });
+    await placeAt(USER, HOME);
     await sleep(1);
     expect(await run(second)).toMatchObject({ current_day: 2 });
-    expect(await run(first.gameId)).toMatchObject({ current_day: 7, time_blocks: 37, status: 'abandoned' });
+    expect(await run(first.gameId)).toMatchObject({ current_day: 7, time_blocks: 37, status: 'abandoned', location_id: CAFE });
   });
 
   test('legacy actions and runtime dialogue spend from the same clock', async () => {
@@ -228,14 +261,17 @@ describe('day 30', () => {
   });
 });
 
-test('a player without a run gets one that continues the legacy clock', async () => {
+test('a player without a run gets one that continues the legacy clock and place', async () => {
   await removeRuns(USER);
   await queryOLTP('UPDATE player_states SET current_day = 6, time_blocks = 9 WHERE user_id = $1', [USER]);
   expect(await readClock(USER)).toEqual({ current_day: 6, time_blocks: 9 });
+  expect(await readLocation(USER)).toBe(HOME);
   const all = await Promise.all([move(CAFE), move(CAFE)]);
   expect(all.map((r) => r.status).sort()).toEqual([200, 400]); // the second one is already there
   expect(await readClock(USER)).toEqual({ current_day: 6, time_blocks: 6 });
-  expect((await queryOLTP('SELECT current_day, time_blocks FROM player_states WHERE user_id = $1', [USER])).rows[0]).toEqual({ current_day: 6, time_blocks: 9 });
+  expect(await readLocation(USER)).toBe(CAFE);
+  expect((await queryOLTP('SELECT current_day, time_blocks, current_location_id FROM player_states WHERE user_id = $1', [USER])).rows[0])
+    .toEqual({ current_day: 6, time_blocks: 9, current_location_id: HOME });
 });
 
 test('the endpoints that took values from the client are gone', async () => {
