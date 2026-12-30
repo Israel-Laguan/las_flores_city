@@ -7,15 +7,28 @@ import { decayRelationship } from './decay.js';
 import { interruptingThreads, threadEvents } from './inbox.js';
 import type { NewInboxEvent, Relationship, StoryThread, WorldClock, WorldPorts } from './ports.js';
 
-// Matches the legacy clock (client/src/utils/time.ts: a 24h cycle is 48 blocks of 30 min). NOTE: here `timeBlocks` is
-// ELAPSED blocks in the current day; legacy player_states.time_blocks is REMAINING (elapsed = 48 - remaining).
+// A 24h cycle is 48 blocks of 30 min (client/src/utils/time.ts). `WorldClock.timeBlocks` counts blocks USED today, 0..48:
+// 48 is a day with no time left, which only `sleep` ends. The legacy API and the client count blocks remaining;
+// `remainingBlocks` is the one conversion.
 export const DEFAULT_BLOCKS_PER_DAY = 48;
+export const remainingBlocks = (clock: WorldClock): number => DEFAULT_BLOCKS_PER_DAY - clock.timeBlocks;
 /** Bound per-tick daily processing; callers can split longer advances into multiple ticks. */
 export const MAX_DAYS_PER_TICK = 365;
 
 export interface TickOptions { blocksPerDay?: number }
 export interface TickResult { clock: WorldClock; daysAdvanced: number; missedCommitments: string[]; events: NewInboxEvent[]; interruptingThreads?: StoryThread[] }
 
+/** Spends time inside the current day. Undefined, and nothing written, when less than `tbCost` is left of it. */
+export async function spendTime(ports: Pick<WorldPorts, 'clock'>, gameId: string, tbCost: number): Promise<WorldClock | undefined> {
+  if (!Number.isSafeInteger(tbCost) || tbCost < 0) throw new RangeError(`tbCost must be a non-negative safe integer, got ${tbCost}`);
+  const prev = await ports.clock.get(gameId);
+  if (tbCost > remainingBlocks(prev)) return undefined;
+  const clock: WorldClock = { day: prev.day, timeBlocks: prev.timeBlocks + tbCost };
+  if (tbCost > 0) await ports.clock.set(gameId, clock);
+  return clock;
+}
+
+/** Moves the clock by any number of blocks, rolling over days. Gameplay uses `spendTime` and `sleep`. */
 export async function advanceTime(ports: WorldPorts, gameId: string, tbCost: number, opts: TickOptions = {}): Promise<TickResult> {
   if (!Number.isSafeInteger(tbCost) || tbCost < 0) throw new RangeError(`tbCost must be a non-negative safe integer, got ${tbCost}`);
   const bpd = opts.blocksPerDay ?? DEFAULT_BLOCKS_PER_DAY;

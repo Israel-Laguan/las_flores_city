@@ -3,7 +3,7 @@
  *
  * Seeds a dialogue tree with reward-bearing nodes and exercises the
  * full HTTP route path (start -> choose) to verify:
- *   - grant_credits modifies player_states.credits
+ *   - grant_credits modifies the run's credits
  *   - grant_item inserts into player_vault
  *   - mission_reward_claims rows are written
  *
@@ -13,6 +13,7 @@
 
 import { describe, test, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
 import { queryOLTP } from '@las-flores/infra';
+import { readCredits } from '../helpers/runClock.js';
 import { createMissionRewardFixture } from '../helpers/missionReward.js';
 import type { DialogueNode } from '@las-flores/shared';
 
@@ -126,11 +127,7 @@ describe('Mission reward grants (integration)', () => {
     expect(chooseRes.status).toBe(200);
     expect(chooseBody.success).toBe(true);
 
-    const stateRes = await queryOLTP<{ credits: number }>(
-      `SELECT credits FROM player_states WHERE user_id = $1`,
-      [TEST_USER_ID]
-    );
-    expect(stateRes.rows[0].credits).toBe(300);
+    expect(await readCredits(TEST_USER_ID)).toBe(300);
 
     const vaultRes = await queryOLTP<{ item_id: string }>(
       `SELECT item_id FROM player_vault WHERE user_id = $1 AND item_id = $2`,

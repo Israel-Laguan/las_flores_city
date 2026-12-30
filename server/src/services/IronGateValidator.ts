@@ -1,11 +1,13 @@
 import pg from 'pg';
 import { withOLTPTransaction } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun } from '../database/repositories/RunClock.js';
 import {
   processBreakthroughSolve,
   type BreakthroughResult,
 } from '../routes/dialogue-breakthrough-helpers.js';
-import { applyEffects, applyRelationshipEffect, tryClaimReward } from '../routes/dialogue-helpers.js';
+import { applyEffects, applyRelationshipEffect } from '../routes/dialogue-helpers.js';
+import { tryClaimReward } from '../database/repositories/PlayerStateRepository.write.currency.js';
 import type { Leaf, GuardedLeaf } from '@las-flores/shared';
 
 // ============================================================
@@ -122,6 +124,7 @@ export class IronGateValidator {
     targetSpeakerId?: string
   ): Promise<ValidationResult> {
     return withOLTPTransaction(async (client: pg.PoolClient) => {
+      await lockRun(client, userId);
       const result: ValidationResult = { success: true };
       const effectiveSpeakerId = leaf.target_speaker_id ?? targetSpeakerId;
 
@@ -331,8 +334,9 @@ export class IronGateValidator {
     // claim semantics (INSERT + ON CONFLICT DO NOTHING) live in one place,
     // identical to grantDialogueRewards.
     if (effects.grant_credits) {
-      const claimKey = `${claimKeyPrefix}_${userId}_${chunkId}_${choiceId}`;
-      if (await tryClaimReward(client, userId, claimKey, chunkId, choiceId)) {
+      const key = `${claimKeyPrefix}_${userId}_${chunkId}_${choiceId}`;
+      const oncePerAccount = effects.grant_credits.currency === 'gold_credits';
+      if (await tryClaimReward(client, userId, { key, dialogueId: chunkId, nodeId: choiceId, oncePerAccount })) {
         const creditsDelta = effects.grant_credits.currency === 'gold_credits' ? undefined : effects.grant_credits.amount;
         const goldDelta = effects.grant_credits.currency === 'gold_credits' ? effects.grant_credits.amount : undefined;
         await PlayerStateRepository.modifyBalance(client, userId, creditsDelta, goldDelta);
@@ -341,8 +345,8 @@ export class IronGateValidator {
     }
     // M15: grant vault item as mission reward (idempotent via claim ledger).
     if (effects.grant_item) {
-      const claimKey = `${claimKeyPrefix}_item_${userId}_${chunkId}_${choiceId}`;
-      if (await tryClaimReward(client, userId, claimKey, chunkId, choiceId)) {
+      const key = `${claimKeyPrefix}_item_${userId}_${chunkId}_${choiceId}`;
+      if (await tryClaimReward(client, userId, { key, dialogueId: chunkId, nodeId: choiceId, oncePerAccount: false })) {
         // RETURNING distinguishes a real insert from an ON CONFLICT no-op: the
         // player may already own this item (granted via vault_unlock or another
         // node), in which case nothing was actually granted and the response /

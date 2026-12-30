@@ -63,7 +63,8 @@ export class SleepOverlay {
 
     // Call the sleep endpoint
     try {
-      const result = await api.sleepPlayer();
+      const { data: player } = await api.getPlayerState();
+      const result = await api.sleepPlayer(player.currentDay, player.gameId);
       if (result.success) {
         eventBus.emit('sleep:complete', result.data);
       } else {
@@ -83,12 +84,19 @@ export class SleepOverlay {
     time_blocks: number;
     credits: number;
     overdraft?: boolean;
+    run_ended?: boolean;
   }) {
     this.overlay.innerHTML = '';
     this.overlay.style.opacity = '0';
 
-    this.overlay.appendChild(this.createDayHeader(data.current_day));
-    this.overlay.appendChild(this.createBankSummary(data));
+    // The run's last day: there is no next one, and no rent for it.
+    if (data.run_ended) {
+      this.overlay.appendChild(this.createDayHeader('RUN COMPLETE', ''));
+    } else {
+      this.overlay.appendChild(this.createDayHeader(`DAY ${data.current_day}`));
+      this.overlay.appendChild(this.createBankSummary(data));
+    }
+    eventBus.emit('player:state-loaded', { timeBlocks: data.time_blocks, credits: data.credits });
 
     requestAnimationFrame(() => {
       this.overlay.style.opacity = '1';
@@ -104,11 +112,11 @@ export class SleepOverlay {
     }, 3000);
   }
 
-  private createDayHeader(currentDay: number): HTMLDivElement {
+  private createDayHeader(title: string, subtitleText = 'of the Initiative'): HTMLDivElement {
     const wrapper = document.createElement('div');
 
     const dayTitle = document.createElement('div');
-    dayTitle.textContent = `DAY ${currentDay}`;
+    dayTitle.textContent = title;
     dayTitle.style.color = '#00ccff';
     dayTitle.style.fontSize = '48px';
     dayTitle.style.fontWeight = 'bold';
@@ -119,7 +127,7 @@ export class SleepOverlay {
     wrapper.appendChild(dayTitle);
 
     const subtitle = document.createElement('div');
-    subtitle.textContent = 'of the Initiative';
+    subtitle.textContent = subtitleText;
     subtitle.style.color = '#666666';
     subtitle.style.fontSize = '16px';
     subtitle.style.fontFamily = 'monospace';

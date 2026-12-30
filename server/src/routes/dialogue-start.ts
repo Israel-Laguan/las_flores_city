@@ -14,6 +14,7 @@ import { buildDialogueResponse, type ChunkPayload } from './dialogue-response-he
 import { resolveChunkSpeakers } from '../services/dialogueSpeakers.js';
 import { DialogueResolver } from '../services/DialogueResolver.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun } from '../database/repositories/RunClock.js';
 import { mapDialogueWriteError, isDialogueStartChunkRace, isDialogueStartContextRace, isDialogueStartRelationshipRace } from './dialogue-errors.js';
 
 export async function handleStartDialogue(req: any, res: any): Promise<any> {
@@ -170,6 +171,7 @@ async function handleStartFallback(userId: string, dialogue: any, pinnedRevision
   // the winner's committed `active_dialogue_id` instead of a stale
   // pre-start snapshot (which would double-apply the root deltas).
   await withOLTPTransaction(async (client) => {
+    await lockRun(client, userId);
     const existingCursor = await PlayerStateRepository.lockDialogueCursor(client, userId);
     const isRestart = existingCursor?.active_dialogue_id === dialogue.id;
 
@@ -291,6 +293,7 @@ async function handleStartChunk(userId: string, dialogue: any, startChunkId: str
   // (Avoids pool exhaustion deadlock when resolver needs additional queryOLTP clients.)
   let txResolved: any = resolvedChunk;
   await withOLTPTransaction(async (client) => {
+    await lockRun(client, userId);
     const existingCursor = await PlayerStateRepository.lockDialogueCursor(client, userId);
     const isRestart = existingCursor?.active_dialogue_id === dialogue.id;
 

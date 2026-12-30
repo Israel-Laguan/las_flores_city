@@ -79,6 +79,11 @@ export interface GameRepository {
   runExclusive?<T>(gameId: string, work: () => Promise<T>): Promise<T>;
   /** Stores the ending an active run reached. The first one stands. */
   recordEnding(playerId: string, gameId: string, ending: RunEnding): Promise<void>;
+  /**
+   * The run's last day is over: stores TIME_LIMIT_ENDING and completes the run. False, and nothing written, when the run
+   * already has an ending or is over. Part of a gameplay write, so call it after assertPlayable, under the same lock.
+   */
+  endByTimeLimit(playerId: string, gameId: string): Promise<boolean>;
   /** Ends the run and settles canon in one step. Repeating it with the same choice returns the same run. */
   completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game>;
   /** Safe to repeat; a completed run cannot be abandoned. */

@@ -4,6 +4,7 @@ import { withOLTPTransaction, queryOLAP } from '@las-flores/infra';
 import { applyRelationshipEffect, processRelationshipChange } from '../services/dialogueSupport.js';
 import { THREAD_BASE_SELECT, ThreadRow, applyChoiceFilters } from './comms.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun } from '../database/repositories/RunClock.js';
 import type { SMSMessage } from '../../../shared/src/types/sms.js';
 
 export interface ReplyTransactionDetail {
@@ -111,12 +112,7 @@ async function deductTimeBlocksIfNeeded(
     return { error: null, spent: 0 };
   }
 
-  let tbResult;
-  try {
-    tbResult = await PlayerStateRepository.spendTimeBlocks(client, userId, amount);
-  } catch {
-    return { error: makeError(404, 'player_not_found'), spent: 0 };
-  }
+  const tbResult = await PlayerStateRepository.spendTimeBlocks(client, userId, amount);
   if (!tbResult.success) {
     return { error: makeError(402, 'insufficient_time_blocks'), spent: 0 };
   }
@@ -214,6 +210,7 @@ export async function performReplyTransaction(
   tree: any
 ): Promise<ReplyTransactionResult> {
   return withOLTPTransaction(async (client) => {
+    await lockRun(client, userId);
     const threadResult = await loadAndValidateThread(client, userId, characterId, tree);
     if (threadResult.error) return threadResult.error;
     const thread = threadResult.thread!;

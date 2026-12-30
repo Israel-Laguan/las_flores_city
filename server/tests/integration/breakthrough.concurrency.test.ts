@@ -1,4 +1,5 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
+import { removeRuns } from '../helpers/runClock.js';
 import express from 'express';
 import { withSchemaLock } from '../helpers/schemaLock.js';
 import { queryOLTP, withOLTPTransaction, closeConnections } from '@las-flores/infra';
@@ -168,6 +169,7 @@ async function cleanupTestFixtures(userIds: string[]): Promise<void> {
     `DELETE FROM dialogue_trees WHERE id = $1`,
     [TEST_TREE_ID]
   );
+  await removeRuns(...generateTestUserIds());
   await queryOLTP(
     `DELETE FROM users WHERE id = ANY($1::uuid[])`,
     [userIds]

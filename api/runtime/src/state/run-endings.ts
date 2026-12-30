@@ -8,11 +8,14 @@
 import type { EndingKind } from '@las-flores/api-contracts';
 
 export interface RunEnding {
-  /** Character slug. */
-  heroine: string;
+  /** Character slug; null when the run ended without anyone. */
+  heroine: string | null;
   endingId: string;
-  kind: EndingKind;
+  kind: EndingKind | 'time_limit';
 }
+
+/** The ending of a run whose last day is over. It is never a romance, so it can never be canon. */
+export const TIME_LIMIT_ENDING: RunEnding = { heroine: null, endingId: 'time_limit', kind: 'time_limit' };
 
 export const RUN_ENDING_FLAGS: Readonly<Record<string, RunEnding>> = {
   camila_santander_ending_lover: { heroine: 'camila_santander', endingId: 'camila_santander_lover', kind: 'romance' },

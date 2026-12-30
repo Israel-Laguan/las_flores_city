@@ -1,4 +1,5 @@
 import express from 'express';
+import { RunConflictError } from '@las-flores/api-runtime';
 import { queryOLTP } from '@las-flores/infra';
 import { authMiddleware, AuthRequest } from '../middleware/auth.js';
 import { getCache, setCache, deleteCache } from '@las-flores/infra';
@@ -11,7 +12,6 @@ import {
   emitSleepAnalytics,
 } from './player-helpers.js';
 import { assembleScenePayload } from './location.js';
-import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 
 export const playerRouter = express.Router();
 
@@ -90,10 +90,14 @@ playerRouter.post('/move', authMiddleware, async (req: AuthRequest, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
+    if (error instanceof RunConflictError) return sendRunOver(res, error);
     console.error('Move error:', error);
     res.status(500).json({ success: false, error: 'Failed to move player', timestamp: new Date().toISOString() });
   }
 });
+
+const sendRunOver = (res: express.Response, { code }: RunConflictError) =>
+  res.status(409).json({ success: false, error: code, timestamp: new Date().toISOString() });
 
 async function validateMoveLocation(
   targetLocationId: string
@@ -130,7 +134,9 @@ function formatMoveError(error: 'already_here' | 'exhausted') {
   return { success: false, error: 'exhausted', reason: 'You are too exhausted to move. You need to sleep.' };
 }
 
-// POST /player/sleep - Reset TB and advance day (requires auth)
+// POST /player/sleep { day, gameId } - End `day` of that run and start the next one (requires auth)
+// `day` and `gameId` are what the player sees: a repeated or parallel request for a day that is already over charges
+// nothing, and one from an earlier run is refused. Whoever can sleep has a run: the trip to a sleep location starts it.
 // 2.2.2a: Location Verification
 // 2.2.2b: Atomic Reset & Date Increment
 // 2.2.2c: Redis Invalidation
@@ -145,51 +151,28 @@ playerRouter.post('/sleep', authMiddleware, async (req: AuthRequest, res) => {
       return res.status(401).json({ success: false, error: 'Unauthorized', timestamp: new Date().toISOString() });
     }
 
-    const sleepLocationError = await checkSleepLocation(userId);
-    if (sleepLocationError) {
-      return res.status(sleepLocationError.status).json({ ...sleepLocationError.body, timestamp: new Date().toISOString() });
+    const { day, gameId } = req.body ?? {};
+    if (!Number.isInteger(day) || typeof gameId !== 'string' || !gameId) {
+      return res.status(400).json({ success: false, error: 'day and gameId are required', timestamp: new Date().toISOString() });
     }
 
-    const result = await performSleepTransaction(userId);
+    const result = await performSleepTransaction(userId, day, gameId);
+    if (result === 'not_sleep_location') {
+      return res.status(403).json({
+        success: false, error: 'You cannot sleep here. Return to your apartment.', timestamp: new Date().toISOString(),
+      });
+    }
+    if (result === 'day_mismatch') {
+      return res.status(409).json({ success: false, error: result, timestamp: new Date().toISOString() });
+    }
 
     await deleteCache(userStateCacheKey(userId));
-    await emitSleepAnalytics(userId, result);
+    if (!result.already_slept) await emitSleepAnalytics(userId, result);
 
     res.json({ success: true, data: result, timestamp: new Date().toISOString() });
   } catch (error: any) {
+    if (error instanceof RunConflictError) return sendRunOver(res, error);
     console.error('Sleep error:', error);
     res.status(500).json({ success: false, error: 'Failed to sleep', timestamp: new Date().toISOString() });
   }
 });
-
-async function checkSleepLocation(
-  userId: string
-): Promise<{ status: number; body: Record<string, unknown> } | null> {
-  const locationRow = await PlayerStateRepository.getCurrentLocation(userId);
-
-  if (!locationRow) {
-    return { status: 404, body: { success: false, error: 'Player not found' } };
-  }
-
-  if (!locationRow.current_location_id) {
-    return {
-      status: 403,
-      body: { success: false, error: 'You cannot sleep here. Return to your apartment.' },
-    };
-  }
-
-  const sceneResult = await queryOLTP(
-    'SELECT metadata FROM scenes WHERE id = $1',
-    [locationRow.current_location_id]
-  );
-
-  const sceneMetadata = sceneResult.rows[0]?.metadata as Record<string, any> | null;
-  if (!sceneMetadata?.is_sleep_location) {
-    return {
-      status: 403,
-      body: { success: false, error: 'You cannot sleep here. Return to your apartment.' },
-    };
-  }
-
-  return null;
-}

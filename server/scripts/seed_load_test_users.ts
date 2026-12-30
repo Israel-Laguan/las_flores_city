@@ -55,10 +55,18 @@ async function seedUsers(): Promise<void> {
       `INSERT INTO player_states (user_id, current_location_id, time_blocks, credits, gold_credits, current_day, story_beat, flags, alignment)
        VALUES ($1, '550e8400-e29b-41d4-a716-446655440002', 48, 100, 0, 1, 'prologue', '{}'::jsonb, 'neutral')
        ON CONFLICT (user_id) DO UPDATE SET
-         current_location_id = EXCLUDED.current_location_id,
-         time_blocks = 48,
-         credits = 100,
          alignment = 'neutral'`,
+      [userId]
+    );
+    // A user from an earlier seed has runs, and the clock, location and credits live there: give them a fresh one.
+    await queryOLTP(
+      `UPDATE runtime.games g SET status = 'abandoned', ended_at = clock_timestamp()
+         FROM identity.legacy_user_map m
+        WHERE m.user_id = $1 AND g.player_id = m.player_id AND g.status = 'active'`,
+      [userId]
+    );
+    await queryOLTP(
+      `INSERT INTO runtime.games (player_id) SELECT player_id FROM identity.legacy_user_map WHERE user_id = $1`,
       [userId]
     );
 

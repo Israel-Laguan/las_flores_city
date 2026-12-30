@@ -50,7 +50,7 @@ describe('runtime player-state tables: grants (SC-501)', () => {
   let gameId = '';
   // 108 revokes everything on runtime.games, column grants included, so the later migrations that grant columns must
   // follow it: without them the shared database would keep a `runtime` role that cannot move the clock or end a run.
-  const sql = () => [MIGRATION, '113_runtime_simulation_state.sql', '115_run_lifecycle.sql']
+  const sql = () => [MIGRATION, '113_runtime_simulation_state.sql', '115_run_lifecycle.sql', '116_run_clock.sql', '117_run_location.sql', '118_run_credits.sql']
     .map((f) => fs.readFileSync(path.resolve(process.cwd(), 'src/database/migrations', f), 'utf-8')).join('\n');
 
   beforeAll(async () => {
@@ -101,12 +101,12 @@ describe('runtime player-state tables: grants (SC-501)', () => {
     }
   });
 
-  test('runtime may UPDATE exactly the clock and run-outcome columns of games', async () => {
+  test('runtime may UPDATE exactly the clock, location, credits and run-outcome columns of games', async () => {
     const { rows } = await owner.query<{ attname: string }>(
       `SELECT attname FROM pg_attribute
         WHERE attrelid = 'runtime.games'::regclass AND attnum > 0 AND NOT attisdropped
           AND has_column_privilege('runtime', attrelid, attnum, 'UPDATE') ORDER BY 1`);
-    expect(rows.map((r) => r.attname)).toEqual(['canon', 'current_day', 'ended_at', 'ending_id', 'ending_kind', 'heroine', 'status', 'time_blocks']);
+    expect(rows.map((r) => r.attname)).toEqual(['canon', 'credits', 'current_day', 'ended_at', 'ending_id', 'ending_kind', 'heroine', 'location_id', 'status', 'time_blocks']);
   });
 
   test('runtime may UPDATE game_resolution (upsert replaces) but never DELETE or TRUNCATE it', async () => {

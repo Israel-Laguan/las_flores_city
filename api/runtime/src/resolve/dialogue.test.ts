@@ -103,7 +103,7 @@ describe('dialogue reachability & effect application (SC-505 / SC-506)', () => {
     expect(res.appliedFlags).toEqual(['met_camila', 'finished_intro']);
     expect(res.statSet).toEqual({ trust: 3 });
     expect(res.storyBeat).toBe('camila_met');
-    expect(res.tickResult?.clock).toEqual({ day: 1, timeBlocks: 2 });
+    expect(res.timeBlocksRemaining).toBe(46);
     expect(await flags.getTrueFlags('p1', gameId)).toEqual(new Set(['met_camila', 'finished_intro']));
     expect(await progress.get('p1', gameId, 'camila_intro')).toMatchObject({
       currentNodeId: 'n2',

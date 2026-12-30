@@ -10,6 +10,7 @@ import { compileDialogueTree } from '../../src/content/compiler.js';
 import { publishDialogueTree } from '../../src/services/ContentPublishService.js';
 import { DialogueResolver } from '../../src/services/DialogueResolver.js';
 import type { DialogueNode } from '@las-flores/shared';
+import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 // ============================================================
 // Dialogue Chunk API Integration Tests — Task 10.1
@@ -247,6 +248,7 @@ afterAll(async () => {
   );
   await queryOLTP(`DELETE FROM dialogue_chunks WHERE tree_id = $1`, [TEST_TREE_ID]);
   await queryOLTP(`DELETE FROM dialogue_trees   WHERE id      = $1`, [TEST_TREE_ID]);
+  await removeRuns(TEST_USER_ID);
   await queryOLTP(`DELETE FROM player_states    WHERE user_id = $1`, [TEST_USER_ID]);
   await queryOLTP(`DELETE FROM users            WHERE id      = $1`, [TEST_USER_ID]);
   await queryOLTP(`DELETE FROM characters        WHERE id      = $1`, [MOCK_CHARACTER_ID]);
@@ -265,10 +267,11 @@ async function resetDialogueState() {
   await queryOLTP(`DELETE FROM player_dialogue_states WHERE user_id = $1`, [TEST_USER_ID]);
   await queryOLTP(
     `UPDATE player_states
-       SET active_dialogue_id = NULL, current_node_id = NULL, time_blocks = 48
+       SET active_dialogue_id = NULL, current_node_id = NULL
      WHERE user_id = $1`,
     [TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID);
   await deleteCache(`user:state:${TEST_USER_ID}`);
   await invalidatePattern(`dialogue:resolved:chunk:${TEST_TREE_ID}:*`);
 }
@@ -470,10 +473,7 @@ describe('Dialogue Chunk API Integration Tests (Task 10.1)', () => {
 
     test('returns 403 when player has insufficient time blocks', async () => {
       // Drain TB so the 2-TB guard fails
-      await queryOLTP(
-        `UPDATE player_states SET time_blocks = 1 WHERE user_id = $1`,
-        [TEST_USER_ID]
-      );
+      await startRunAt(TEST_USER_ID, { remaining: 1 });
 
       const { res: startRes, body: startBody } = await startDialogue();
       expect(startRes.status).toBe(201);
@@ -503,10 +503,7 @@ describe('Dialogue Chunk API Integration Tests (Task 10.1)', () => {
     });
 
     test('GUARDED leaf succeeds with sufficient TB and deducts atomically', async () => {
-      await queryOLTP(
-        `UPDATE player_states SET time_blocks = 10 WHERE user_id = $1`,
-        [TEST_USER_ID]
-      );
+      await startRunAt(TEST_USER_ID, { remaining: 10 });
 
       const { res: startRes, body: startBody } = await startDialogue();
       expect(startRes.status).toBe(201);
@@ -547,11 +544,7 @@ describe('Dialogue Chunk API Integration Tests (Task 10.1)', () => {
       expect(chooseBody.data.is_chunk_boundary_crossing).toBe(true);
 
       // Requirement 3.5: TB atomically deducted in DB
-      const stateRow = await queryOLTP<{ time_blocks: number }>(
-        `SELECT time_blocks FROM player_states WHERE user_id = $1`,
-        [TEST_USER_ID]
-      );
-      expect(stateRow.rows[0].time_blocks).toBe(8);
+      expect((await readClock(TEST_USER_ID)).time_blocks).toBe(8);
     });
 
     test('returns 400 for invalid_choice when choice_id is not in chunk leaves', async () => {
@@ -624,10 +617,7 @@ describe('Dialogue Chunk API Integration Tests (Task 10.1)', () => {
     beforeEach(resetDialogueState);
 
     test('both current_chunk_id and current_node_id reflect new position', async () => {
-      await queryOLTP(
-        `UPDATE player_states SET time_blocks = 10 WHERE user_id = $1`,
-        [TEST_USER_ID]
-      );
+      await startRunAt(TEST_USER_ID, { remaining: 10 });
 
       const { body: startBody } = await startDialogue();
       const currentChunkId = startBody.data.current_chunk_id;
@@ -714,10 +704,7 @@ describe('Dialogue Chunk API Integration Tests (Task 10.1)', () => {
     beforeEach(resetDialogueState);
 
     test('GUARDED leaf emits event with chunk_id, boundary flag, leaf_type, and TB cost', async () => {
-      await queryOLTP(
-        `UPDATE player_states SET time_blocks = 10 WHERE user_id = $1`,
-        [TEST_USER_ID]
-      );
+      await startRunAt(TEST_USER_ID, { remaining: 10 });
 
       const { body: startBody } = await startDialogue();
       const currentChunkId = startBody.data.current_chunk_id;

@@ -5,10 +5,9 @@ import { generateToken, authMiddleware, AuthRequest } from '../middleware/auth.j
 import { adminMiddleware } from '../middleware/adminAuth.js';
 import { setSessionCookie, clearSessionCookie } from '../utils/cookies.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { START_LOCATION_ID } from '../database/repositories/RunClock.js';
 import { handleChangePassword } from './auth.handlers.js';
 import { handleDevLogin, handleDevAdminLogin } from './auth.dev-handlers.js';
-
-const START_LOCATION_ID = '550e8400-e29b-41d4-a716-446655440002';
 
 export const authRouter = express.Router();
 

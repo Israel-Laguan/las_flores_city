@@ -7,11 +7,12 @@
 // or DELETE of flags here, and the `runtime` role is not granted either, so the guarantee is a grant.
 
 import { queryOLTP } from '@las-flores/infra';
-import { canonCommittedFlag, isReservedFlagSlug, isUuid, validateWritableFlagSlug, type EndingKind } from '@las-flores/api-contracts';
+import { canonCommittedFlag, isReservedFlagSlug, isUuid, validateWritableFlagSlug } from '@las-flores/api-contracts';
 import {
   ActiveRunExistsError,
   GameNotFoundError,
   RunConflictError,
+  TIME_LIMIT_ENDING,
   type DialogueProgress,
   type DialogueProgressInput,
   type DialogueProgressRepository,
@@ -35,7 +36,7 @@ const RUN_COLUMNS = 'game_id, player_id, created_at, status, protagonist, heroin
 
 interface RunRow {
   game_id: string; player_id: string; created_at: Date; status: RunStatus; protagonist: string; heroine: string | null;
-  ending_id: string | null; ending_kind: EndingKind | null; ended_at: Date | null; canon: boolean;
+  ending_id: string | null; ending_kind: RunEnding['kind'] | null; ended_at: Date | null; canon: boolean;
 }
 
 const toRun = (r: RunRow): Game => ({
@@ -44,7 +45,7 @@ const toRun = (r: RunRow): Game => ({
   createdAt: r.created_at,
   status: r.status,
   protagonist: r.protagonist,
-  ending: r.heroine && r.ending_id && r.ending_kind ? { heroine: r.heroine, endingId: r.ending_id, kind: r.ending_kind } : null,
+  ending: r.ending_id && r.ending_kind ? { heroine: r.heroine, endingId: r.ending_id, kind: r.ending_kind } : null,
   endedAt: r.ended_at,
   canon: r.canon,
 });
@@ -115,6 +116,16 @@ export class PgGameRepository implements GameRepository {
         WHERE player_id = $1 AND game_id = $2 AND status = 'active' AND ending_id IS NULL`,
       [playerId, gameId, ending.heroine, ending.endingId, ending.kind],
     );
+  }
+
+  async endByTimeLimit(playerId: string, gameId: string): Promise<boolean> {
+    if (!hasValidKey(playerId, gameId)) throw new GameNotFoundError(playerId, gameId);
+    const { rows } = await this.query(
+      `UPDATE runtime.games SET ending_id = $3, ending_kind = $4, status = 'completed', ended_at = clock_timestamp()
+        WHERE player_id = $1 AND game_id = $2 AND status = 'active' AND ending_id IS NULL RETURNING game_id`,
+      [playerId, gameId, TIME_LIMIT_ENDING.endingId, TIME_LIMIT_ENDING.kind],
+    );
+    return rows.length === 1;
   }
 
   /** One UPDATE decides the ending and canon together; when it matches nothing, the run's state says why. */

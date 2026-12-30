@@ -15,6 +15,7 @@
  * so two suites can run in parallel without touching the other's rows.
  */
 
+import { removeRuns, startRunAt } from './runClock.js';
 import express from 'express';
 import { queryOLTP, closeConnections } from '@las-flores/infra';
 import { dialogueRouter } from '../../src/routes/dialogue.js';
@@ -141,9 +142,10 @@ export function createMissionRewardFixture(
   async function resetState(): Promise<void> {
     await queryOLTP(`DELETE FROM player_dialogue_states WHERE user_id = $1`, [config.userId]);
     await queryOLTP(
-      `UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL, credits = 200, time_blocks = 48 WHERE user_id = $1`,
+      `UPDATE player_states SET active_dialogue_id = NULL, current_node_id = NULL, credits = 200 WHERE user_id = $1`,
       [config.userId],
     );
+    await startRunAt(config.userId);
     await queryOLTP(`DELETE FROM mission_reward_claims WHERE user_id = $1`, [config.userId]);
     await queryOLTP(`DELETE FROM player_vault WHERE user_id = $1`, [config.userId]);
   }
@@ -164,6 +166,7 @@ export function createMissionRewardFixture(
     );
     await queryOLTP(`DELETE FROM dialogue_chunks WHERE tree_id = $1`, [config.treeId]);
     await queryOLTP(`DELETE FROM dialogue_trees WHERE id = $1`, [config.treeId]);
+    await removeRuns(config.userId);
     await queryOLTP(`DELETE FROM player_states WHERE user_id = $1`, [config.userId]);
     await queryOLTP(`DELETE FROM vault_items WHERE id = $1`, [config.vaultItemId]);
     await queryOLTP(`DELETE FROM users WHERE id = $1`, [config.userId]);

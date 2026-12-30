@@ -1,6 +1,7 @@
 import { withOLTPTransaction, queryOLTP } from '@las-flores/infra';
 import { deleteCache } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { currentGameId, lockRun } from '../database/repositories/RunClock.js';
 import type { BankLedgerResponse } from '../../../shared/src/types/bank.js';
 
 export class BankService {
@@ -30,6 +31,7 @@ export class BankService {
 
     try {
       const newBalances = await withOLTPTransaction(async (client) => {
+        if (creditsDelta !== undefined) await lockRun(client, userId);
         const balances = await PlayerStateRepository.modifyBalance(
           client,
           userId,
@@ -37,14 +39,11 @@ export class BankService {
           goldDelta
         );
 
-        await client.query(
-          `INSERT INTO bank_transactions
-             (user_id, amount, currency_type, transaction_type, description, balance_after, reference_type, reference_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [userId, amount, currencyType, transactionType, description,
-           currencyType === 'gold_credits' ? balances.gold_credits : balances.credits,
-           referenceType ?? null, referenceId ?? null]
-        );
+        await PlayerStateRepository.recordTransaction(client, userId, {
+          amount, currency: currencyType, type: transactionType, description,
+          balanceAfter: currencyType === 'gold_credits' ? balances.gold_credits : balances.credits,
+          referenceType, referenceId,
+        });
 
         return balances;
       });
@@ -60,6 +59,7 @@ export class BankService {
     }
   }
 
+  /** The credits of the current run and the account's gold. Rows without a run are gold. */
   public static async getLedger(userId: string): Promise<BankLedgerResponse> {
     const [balanceRes, ledgerRes] = await Promise.all([
       PlayerStateRepository.getBalancesForLedger(userId),
@@ -70,7 +70,7 @@ export class BankService {
                 description,
                 created_at                       AS "createdAt"
          FROM bank_transactions
-         WHERE user_id = $1
+         WHERE user_id = $1 AND (game_id IS NULL OR game_id = ${currentGameId('$1')})
          ORDER BY created_at DESC
          LIMIT 30`,
         [userId]

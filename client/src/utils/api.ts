@@ -105,9 +105,11 @@ export async function movePlayer(locationId: string): Promise<any> {
   });
 }
 
-export async function sleepPlayer(): Promise<any> {
+/** The day being ended and its run, so a retry after a lost answer cannot sleep (and pay rent) twice, or in a later run. */
+export async function sleepPlayer(day: number, gameId: string): Promise<any> {
   return fetchAPI('/player/sleep', {
     method: 'POST',
+    body: JSON.stringify({ day, gameId }),
   });
 }
 

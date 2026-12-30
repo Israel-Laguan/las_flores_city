@@ -19,6 +19,8 @@ export type PlayerStatsBag = z.infer<typeof PlayerStatsBagSchema>;
 export const PlayerStateSchema = z.object({
   userId: zodUuid(),
   username: z.string(),
+  // The current run; null until the player's first action starts one.
+  gameId: zodUuidNullable(),
   locationId: zodUuidNullable(),
   timeBlocks: z.number().int().min(0).max(48),
   credits: z.number().int(),

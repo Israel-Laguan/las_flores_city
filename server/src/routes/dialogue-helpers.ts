@@ -5,6 +5,8 @@ import {
   type BreakthroughResult,
 } from './dialogue-breakthrough-helpers.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { tryClaimReward } from '../database/repositories/PlayerStateRepository.write.currency.js';
+import { RUN_CLOCK_JOIN, lockRun } from '../database/repositories/RunClock.js';
 import {
   getRelationshipForFilter,
   getRelationshipUpdatedAts,
@@ -102,7 +104,8 @@ export interface UserResolutionContext {
 export async function captureUserResolutionContext(userId: string): Promise<UserResolutionContext> {
   const [stateRes, mystRes, nsfwRes, activeRes] = await Promise.all([
     queryOLTP<{ alignment: string | null; story_beat: string | null; flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; time_blocks: number }>(
-      `SELECT alignment, story_beat, flags, state, stats, time_blocks FROM player_states WHERE user_id = $1`,
+      `SELECT ps.alignment, ps.story_beat, ps.flags, ps.state, ps.stats, clock.time_blocks
+         FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     ),
     queryOLTP<{ mystery_id: string }>(
@@ -136,7 +139,8 @@ export async function getCurrentResolutionContext(
 ): Promise<UserResolutionContext> {
   const [stateRes, mystRes, nsfwRes, activeRes] = await Promise.all([
     client.query(
-      `SELECT alignment, COALESCE(story_beat, 'prologue') as story_beat, flags, state, stats, time_blocks FROM player_states WHERE user_id = $1`,
+      `SELECT ps.alignment, COALESCE(ps.story_beat, 'prologue') as story_beat, ps.flags, ps.state, ps.stats, clock.time_blocks
+         FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
       [userId]
     ),
     client.query(
@@ -421,33 +425,6 @@ export async function processTimeBlockCost(
 }
 
 /**
- * Atomically claim a reward for a dialogue node. Returns true if this
- * is the first claim (grants should proceed), false if already claimed
- * (grants should be skipped).
- *
- * The full `claimKey` is passed by the caller so each effect path can
- * use a distinct, collision-free key (node-rewards, choice-rewards,
- * root-rewards) WITHOUT changing existing keys — preserving the
- * idempotency of already-claimed rewards for production users.
- */
-export async function tryClaimReward(
-  client: any,
-  userId: string,
-  claimKey: string,
-  dialogueId: string,
-  nodeId: string
-): Promise<boolean> {
-  const result = await client.query(
-    `INSERT INTO mission_reward_claims (user_id, claim_key, dialogue_id, node_id)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (claim_key) DO NOTHING
-     RETURNING id`,
-    [userId, claimKey, dialogueId, nodeId]
-  );
-  return result.rows.length > 0;
-}
-
-/**
  * Apply M15 reward grants (grant_credits / grant_item) idempotently.
  *
  * Centralized here so every effect path — selected-choice effects,
@@ -483,7 +460,9 @@ export async function grantDialogueRewards(
   if (effects?.grant_credits || effects?.grant_item) {
     const scopeSuffix = claimScope ? `_${claimScope}` : '';
     const claimKey = `${claimKeyPrefix}_${userId}_${dialogueId}_${nodeId}${scopeSuffix}`;
-    const isFirstClaim = await tryClaimReward(client, userId, claimKey, dialogueId, nodeId);
+    const isFirstClaim = await tryClaimReward(client, userId, {
+      key: claimKey, dialogueId, nodeId, oncePerAccount: effects.grant_credits?.currency === 'gold_credits',
+    });
     if (isFirstClaim) {
       if (effects.grant_credits) {
         const creditsDelta = effects.grant_credits.currency === 'gold_credits' ? undefined : effects.grant_credits.amount;
@@ -738,9 +717,10 @@ export async function processChoiceInTransaction(
   nodes: any
 ): Promise<ProcessChoiceResult> {
   try {
-    return await withOLTPTransaction((client) =>
-      processChoice(client, userId, dialogueId, choiceIndex, chosenOption, currentNodeId, nodes)
-    );
+    return await withOLTPTransaction(async (client) => {
+      await lockRun(client, userId);
+      return processChoice(client, userId, dialogueId, choiceIndex, chosenOption, currentNodeId, nodes);
+    });
   } catch (err) {
     if (err instanceof ChoiceFailureError) {
       return { success: false, error: err.errorCode };

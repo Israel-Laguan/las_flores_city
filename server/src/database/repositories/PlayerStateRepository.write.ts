@@ -1,6 +1,10 @@
 import pg from 'pg';
 import { queryOLTP } from '@las-flores/infra';
 import { RELATIONSHIP_STAT_PREFIXES } from '@las-flores/shared';
+import { modifyBalance } from './PlayerStateRepository.write.currency.js';
+import { lockRun, setRunLocation, spendRunTime } from './RunClock.js';
+
+export { spendRunTime as spendTimeBlocks } from './RunClock.js';
 
 export type MoveResultOk = {
   success: true;
@@ -17,56 +21,17 @@ export type MoveResultFail = {
 
 export type MoveResultType = MoveResultOk | MoveResultFail;
 
-export interface SleepResult {
-  time_blocks: number;
-  credits: number;
-  current_day: number;
-  credits_deducted: number;
-  previous_day: number;
-  rent_paid: true;
-  overdraft: boolean;
-}
-
-export { modifyBalance, chargeCurrency, getBalances } from './PlayerStateRepository.write.currency.js';
+export { modifyBalance, chargeCurrency, getBalances, recordTransaction } from './PlayerStateRepository.write.currency.js';
 export { setDialogueChunkCursor, initDialogueChunkState } from './PlayerStateRepository.write.dialogue.js';
 
 export async function spendTimeBlocksWithLocation(
   client: pg.PoolClient,
   userId: string,
   amount: number
-): Promise<{ time_blocks: number; current_location_id: string | null } | null> {
-  const result = await client.query(
-    `UPDATE player_states
-       SET time_blocks = time_blocks - $1, updated_at = NOW()
-     WHERE user_id = $2 AND time_blocks >= $1
-     RETURNING time_blocks, current_location_id`,
-    [amount, userId]
-  );
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
-}
-
-export async function spendTimeBlocks(
-  client: pg.PoolClient,
-  userId: string,
-  amount: number
-): Promise<{ success: true; remaining: number } | { success: false }> {
-  const lockResult = await client.query(
-    `SELECT time_blocks FROM player_states WHERE user_id = $1 FOR UPDATE`,
-    [userId]
-  );
-  if (lockResult.rows.length === 0) throw new Error('Player not found');
-
-  const currentTB = lockResult.rows[0].time_blocks;
-  if (currentTB < amount) return { success: false };
-
-  await client.query(
-    `UPDATE player_states SET time_blocks = time_blocks - $1, updated_at = NOW()
-     WHERE user_id = $2`,
-    [amount, userId]
-  );
-
-  return { success: true, remaining: currentTB - amount };
+): Promise<{ time_blocks: number; current_location_id: string } | null> {
+  const { locationId } = await lockRun(client, userId);
+  const spend = await spendRunTime(client, userId, amount);
+  return spend.success ? { time_blocks: spend.remaining, current_location_id: locationId } : null;
 }
 
 export async function setDialogueCursor(
@@ -107,83 +72,35 @@ export async function move(
   targetLocationId: string,
   tbCost: number
 ): Promise<MoveResultType> {
-  const lockResult = await client.query(
-    `SELECT time_blocks, current_location_id FROM player_states
-     WHERE user_id = $1 FOR UPDATE`,
-    [userId]
-  );
-  if (lockResult.rows.length === 0) throw new Error('Player not found');
-
-  const currentTB = lockResult.rows[0].time_blocks;
-  const fromLocationId = lockResult.rows[0].current_location_id;
-
+  const run = await lockRun(client, userId);
+  const fromLocationId = run.locationId;
   if (fromLocationId === targetLocationId) {
     return { success: false, error: 'already_here' };
   }
-  if (currentTB < tbCost) {
+  const spend = await spendRunTime(client, userId, tbCost);
+  if (!spend.success) {
     return { success: false, error: 'exhausted' };
   }
 
-  await client.query(
-    `UPDATE player_states
-       SET time_blocks = time_blocks - $1,
-           current_location_id = $2,
-           updated_at = NOW()
-     WHERE user_id = $3`,
-    [tbCost, targetLocationId, userId]
-  );
+  await setRunLocation(client, run, targetLocationId);
 
   return {
     success: true,
     from_location_id: fromLocationId,
     to_location_id: targetLocationId,
     tb_cost: tbCost,
-    time_blocks_remaining: currentTB - tbCost,
+    time_blocks_remaining: spend.remaining,
   };
 }
 
-export async function sleep(
+/** Rent is always charged, into the red if need be. Waking up also leaves any open dialogue. */
+export async function chargeRent(
   client: pg.PoolClient,
   userId: string,
   rentAmount: number
-): Promise<SleepResult> {
-  const lockResult = await client.query(
-    `SELECT time_blocks, credits, current_day FROM player_states
-     WHERE user_id = $1 FOR UPDATE`,
-    [userId]
-  );
-  if (lockResult.rows.length === 0) throw new Error('Player not found');
-
-  const previousDay = lockResult.rows[0].current_day;
-
-  await client.query(
-    `UPDATE player_states
-       SET time_blocks = 48,
-           current_day = current_day + 1,
-           current_node_id = NULL,
-           credits = credits - $1,
-           updated_at = NOW()
-     WHERE user_id = $2`,
-    [rentAmount, userId]
-  );
-
-  const newResult = await client.query(
-    `SELECT time_blocks, credits, current_day FROM player_states
-     WHERE user_id = $1`,
-    [userId]
-  );
-
-  const newCredits = newResult.rows[0].credits;
-
-  return {
-    time_blocks: newResult.rows[0].time_blocks,
-    credits: newCredits,
-    current_day: newResult.rows[0].current_day,
-    credits_deducted: rentAmount,
-    previous_day: previousDay,
-    rent_paid: true,
-    overdraft: newCredits < 0,
-  };
+): Promise<number> {
+  await client.query('UPDATE player_states SET current_node_id = NULL, updated_at = NOW() WHERE user_id = $1', [userId]);
+  return (await modifyBalance(client, userId, -rentAmount)).credits;
 }
 
 export async function setStoryBeat(

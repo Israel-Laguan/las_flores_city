@@ -9,6 +9,7 @@ import { playerRouter } from '../../src/routes/player.js';
 import { locationRouter } from '../../src/routes/location.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis } from '@las-flores/infra';
+import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -185,6 +186,7 @@ afterAll(async () => {
   if (server) {
     await new Promise<void>((resolve, reject) => server.close((error: Error | undefined) => error ? reject(error) : resolve()));
   }
+  await removeRuns(TEST_USER_ID);
   await pool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
 
@@ -221,6 +223,7 @@ beforeEach(async () => {
   // Re-seed in case other test files ran migrations that dropped/recreated the
   // scenes table between tests. seedTestData is idempotent.
   await seedTestData();
+  await startRunAt(TEST_USER_ID);
 });
 
 describe('POST /player/move', () => {
@@ -290,10 +293,7 @@ describe('POST /player/move', () => {
   });
 
   test('returns 403 when player has 0 time blocks and moving to another district', async () => {
-    await pool.query(
-      'UPDATE player_states SET time_blocks = 0 WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
+    await startRunAt(TEST_USER_ID, { remaining: 0 });
 
     const port = server.address().port;
     const res = await fetch(`http://localhost:${port}/player/move`, {
@@ -369,10 +369,7 @@ describe('POST /player/move', () => {
   });
 
   test('does not deduct TB when move fails (exhausted)', async () => {
-    await pool.query(
-      'UPDATE player_states SET time_blocks = 0 WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
+    await startRunAt(TEST_USER_ID, { remaining: 0 });
 
     const port = server.address().port;
     await fetch(`http://localhost:${port}/player/move`, {
@@ -381,11 +378,7 @@ describe('POST /player/move', () => {
       body: JSON.stringify({ target_location_id: CAFE_ID }),
     });
 
-    const stateResult = await pool.query(
-      'SELECT time_blocks FROM player_states WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
-    expect(stateResult.rows[0].time_blocks).toBe(0);
+    expect((await readClock(TEST_USER_ID)).time_blocks).toBe(0);
   });
 
   test('returns 401 without auth token', async () => {

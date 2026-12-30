@@ -126,6 +126,13 @@ export class LocationScene extends Phaser.Scene {
       dialogueOpened: () => { this.input.enabled = false; },
       dialogueClosed: () => { this.syncInputEnabled(); },
       navigationLocked: () => { this.navigationLocked = true; this.syncInputEnabled(); },
+      runStarted: async () => {
+        this.currentPayload = null; // the old run's place
+        await this.loadCurrentLocation();
+        // Only the address: opening the route would travel there. Left on the old place, a reload would travel back to it.
+        const id = (this.currentPayload as ScenePayload | null)?.scene.id;
+        if (id) window.history.replaceState(null, '', `/city/loc/${id}`);
+      },
       navigationUnlocked: () => { this.navigationLocked = false; this.syncInputEnabled(); },
     };
 
@@ -137,6 +144,7 @@ export class LocationScene extends Phaser.Scene {
     listenInScene(this, 'phaser:enable_inputs', handlers.enableInputs);
     listenInScene(this, 'dialogue:opened', handlers.dialogueOpened);
     listenInScene(this, 'dialogue:closed', handlers.dialogueClosed);
+    listenInScene(this, 'run:started', handlers.runStarted);
     listenInScene(this, 'navigation:locked', handlers.navigationLocked);
     listenInScene(this, 'navigation:unlocked', handlers.navigationUnlocked);
   }

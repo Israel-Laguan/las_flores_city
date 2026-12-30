@@ -1,0 +1,59 @@
+import { oltpPool, withOLTPTransaction } from '@las-flores/infra';
+import { RUN_CLOCK_JOIN, lockRun } from '../../src/database/repositories/RunClock.js';
+
+const removePlayers = (userIds: string[], identities: boolean) => withOLTPTransaction(async (client) => {
+  const { rows } = await client.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
+  const players = rows.map((r) => r.player_id);
+  for (const table of ['relationships', 'story_threads', 'commitments', 'inbox_events', 'reputations']) {
+    await client.query(`DELETE FROM runtime.${table} WHERE game_id IN (SELECT game_id FROM runtime.games WHERE player_id = ANY($1))`, [players]);
+  }
+  for (const table of ['game_resolution', 'game_dialogue_progress', 'game_flags', 'discovered_endings', 'games']) {
+    await client.query(`DELETE FROM runtime.${table} WHERE player_id = ANY($1)`, [players]);
+  }
+  if (!identities) return;
+  await client.query('DELETE FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
+  await client.query('DELETE FROM identity.players WHERE player_id = ANY($1)', [players]);
+});
+
+/** Removes every run and the identity of these users. Call it in afterAll: deleting a user does not reach its runs. */
+export const removeRuns = (...userIds: string[]): Promise<void> => removePlayers(userIds, true);
+
+/** Gives the user one fresh active run at this clock, with the place and credits of their player_states row. The user needs that row. */
+export async function startRunAt(userId: string, clock: { day?: number; remaining?: number } = {}): Promise<{ playerId: string; gameId: string }> {
+  await removePlayers([userId], false); // the identity stays: a running router remembers it
+  return withOLTPTransaction(async (client) => {
+    const { playerId, gameId } = await lockRun(client, userId);
+    await client.query('UPDATE runtime.games SET current_day = $2, time_blocks = 48 - $3::int WHERE game_id = $1',
+      [gameId, clock.day ?? 1, clock.remaining ?? 48]);
+    return { playerId, gameId };
+  });
+}
+
+/** Puts the player somewhere without a trip. */
+export const placeAt = (userId: string, sceneId: string) => oltpPool.query(
+  `UPDATE runtime.games g SET location_id = $2 FROM identity.legacy_user_map m
+    WHERE m.user_id = $1 AND g.player_id = m.player_id AND g.status = 'active'`, [userId, sceneId]);
+
+/** Where the API says the player is. */
+export async function readLocation(userId: string): Promise<string> {
+  const { rows } = await oltpPool.query(`SELECT clock.location_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0].location_id;
+}
+
+/** The credits of the current run, as the API shows them. */
+export async function readCredits(userId: string): Promise<number> {
+  const { rows } = await oltpPool.query(`SELECT clock.credits FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0].credits;
+}
+
+/** The id of the current run, as the API shows it. */
+export async function readGameId(userId: string): Promise<string> {
+  const { rows } = await oltpPool.query(`SELECT clock.game_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0].game_id;
+}
+
+/** The clock as the API shows it, with blocks remaining. */
+export async function readClock(userId: string): Promise<{ current_day: number; time_blocks: number }> {
+  const { rows } = await oltpPool.query(`SELECT clock.current_day, clock.time_blocks FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0];
+}

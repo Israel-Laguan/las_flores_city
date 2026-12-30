@@ -34,6 +34,7 @@ const CHOICE_STATUS: Record<DialogueChoiceError['code'], number> = {
   target_node_not_found: 500,
   target_condition_unmet: 409,
   cursor_mismatch: 409,
+  insufficient_time_blocks: 403,
   vault_item_missing: 500,
   world_ports_required: 500,
 };
@@ -103,6 +104,7 @@ export const createDialogueChoiceHandler = (deps: {
   runInTransaction?: <T>(fn: (txPorts: DialogueEffectPorts) => Promise<T>) => Promise<T>;
   telemetry?: RuntimeTelemetry;
   tierOf?: ApplyDialogueChoiceInput['tierOf'];
+  lastDay?: ApplyDialogueChoiceInput['lastDay'];
 }) =>
   async (req: HandlerRequest): Promise<HandlerResponse> => {
     const start = performance.now();
@@ -129,6 +131,7 @@ export const createDialogueChoiceHandler = (deps: {
           currentNodeId,
           restart: req.body?.restart === true,
           tierOf: deps.tierOf,
+          lastDay: deps.lastDay,
         });
       const result = deps.runInTransaction ? await deps.runInTransaction(exec) : await exec(deps.ports);
       (deps.telemetry ?? noopTelemetry).record({

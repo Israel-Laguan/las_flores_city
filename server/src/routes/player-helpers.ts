@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
+import { RunConflictError } from '@las-flores/api-runtime';
 import { queryOLAP, withOLTPTransaction } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { lockRun, sleepRun } from '../database/repositories/RunClock.js';
 
 export function userStateCacheKey(userId: string): string {
   return `user:state:${userId}`;
@@ -13,6 +15,7 @@ export async function assemblePlayerState(userId: string) {
   return {
     userId: row.id,
     username: row.username,
+    gameId: row.game_id,
     locationId: row.current_location_id,
     timeBlocks: row.time_blocks,
     credits: row.credits,
@@ -59,20 +62,20 @@ export async function performMoveTransaction(
   targetLocationId: string
 ): Promise<MoveResult> {
   return withOLTPTransaction(async (client) => {
-    const fromResult = await client.query(
-      'SELECT current_location_id FROM player_states WHERE user_id = $1',
-      [userId]
-    );
-    if (fromResult.rows.length === 0) throw new Error('Player not found');
-    const fromLocationId = fromResult.rows[0].current_location_id;
-
-    const tbCost = fromLocationId === targetLocationId
+    const run = await lockRun(client, userId);
+    let tbCost = run.locationId === targetLocationId
       ? 0
-      : await getTravelCost(client, fromLocationId, targetLocationId);
+      : await getTravelCost(client, run.locationId, targetLocationId);
+    // The way home is always open: without it a player who is out of time could neither travel nor sleep.
+    if (tbCost > run.remaining && await isSleepLocation(client, targetLocationId)) tbCost = run.remaining;
 
-    const result = await PlayerStateRepository.move(client, userId, targetLocationId, tbCost);
-    return result;
+    return PlayerStateRepository.move(client, userId, targetLocationId, tbCost);
   });
+}
+
+async function isSleepLocation(client: PoolClient, sceneId: string): Promise<boolean> {
+  const { rows } = await client.query('SELECT metadata FROM scenes WHERE id = $1', [sceneId]);
+  return !!rows[0]?.metadata?.is_sleep_location;
 }
 
 export async function emitMoveAnalytics(
@@ -105,40 +108,46 @@ export type SleepResult = {
   current_day: number;
   credits_deducted: number;
   previous_day: number;
-  rent_paid: true;
+  rent_paid: boolean;
   overdraft: boolean;
+  /** This night was already slept: the answer to a retry. Nothing was charged now. */
+  already_slept?: true;
+  /** That was the run's last day: the run is over, there is no next day and no rent. */
+  run_ended?: true;
 };
 
+/** 'day_mismatch' when `day` is neither the current day nor the one just slept through. Throws when `gameId` is not the active run. */
 export async function performSleepTransaction(
-  userId: string
-): Promise<SleepResult> {
+  userId: string,
+  day: number,
+  gameId: string
+): Promise<SleepResult | 'not_sleep_location' | 'day_mismatch'> {
   return withOLTPTransaction(async (client) => {
-    // First: get the current day for analytics (before sleep overwrites it)
-    const stateResult = await client.query(
-      `SELECT current_day FROM player_states WHERE user_id = $1`,
-      [userId]
-    );
-    if (stateResult.rows.length === 0) throw new Error('Player not found');
-    const previousDay = stateResult.rows[0].current_day;
+    const run = await lockRun(client, userId);
+    // Only one run is active, so a request for another one is a late retry from a run that is over.
+    if (gameId !== run.gameId) throw new RunConflictError('run_ended', gameId);
+    if (!(await isSleepLocation(client, run.locationId))) return 'not_sleep_location';
+    if (day !== run.day && day !== run.day - 1) return 'day_mismatch';
 
-    // Perform the sleep via repo (atomic under this transaction's client)
-    const result = await PlayerStateRepository.sleep(client, userId, RENT_AMOUNT);
+    const slept = day === run.day ? await sleepRun(client, run) : undefined;
+    if (slept && !slept.runEnded) {
+      const credits = await PlayerStateRepository.chargeRent(client, userId, RENT_AMOUNT);
+      await PlayerStateRepository.recordTransaction(client, userId, {
+        amount: RENT_AMOUNT, currency: 'creds', type: 'debit', description: 'Daily Rent - Nakamura & Morgan LTD', balanceAfter: credits, referenceType: 'rent',
+      });
+    }
 
-    // Bank transaction ledger entry
-    await client.query(
-      `INSERT INTO bank_transactions (user_id, transaction_type, amount, description, balance_after, reference_type)
-       VALUES ($1, 'debit', $2, 'Daily Rent - Nakamura & Morgan LTD', $3, 'rent')`,
-      [userId, RENT_AMOUNT, result.credits]
-    );
-
+    const { credits } = (await PlayerStateRepository.getBalances(client, userId))!;
     return {
-      time_blocks: result.time_blocks,
-      credits: result.credits,
-      current_day: result.current_day,
-      credits_deducted: RENT_AMOUNT,
-      previous_day: previousDay,
-      rent_paid: true,
-      overdraft: result.overdraft,
+      time_blocks: slept?.remaining ?? run.remaining,
+      credits,
+      current_day: slept?.day ?? run.day,
+      credits_deducted: slept?.runEnded ? 0 : RENT_AMOUNT,
+      previous_day: day,
+      rent_paid: !slept?.runEnded,
+      overdraft: credits < 0,
+      ...(slept ? {} : { already_slept: true as const }),
+      ...(slept?.runEnded ? { run_ended: true as const } : {}),
     };
   });
 }

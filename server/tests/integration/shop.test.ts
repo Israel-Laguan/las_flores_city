@@ -21,6 +21,7 @@ import pg from 'pg';
 import express from 'express';
 import { withSchemaLock, withOlapSchemaLock } from '../helpers/schemaLock.js';
 import { shopRouter } from '../../src/routes/shop.js';
+import { readCredits, removeRuns, startRunAt } from '../helpers/runClock.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis, deleteCache } from '@las-flores/infra';
 
@@ -149,6 +150,7 @@ afterAll(async () => {
   await oltpPool.query('DELETE FROM public_profiles WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM player_inventory WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM bank_transactions WHERE user_id = $1', [TEST_USER_ID]);
+  await removeRuns(TEST_USER_ID);
   await oltpPool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await oltpPool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   // Shop items are shared — leave them; they're cleaned up by the test runner
@@ -166,6 +168,7 @@ async function resetShopState() {
     `UPDATE player_states SET credits = 200, gold_credits = 0 WHERE user_id = $1`,
     [TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID);
   await deleteCache(`user:state:${TEST_USER_ID}`);
   await deleteCache(`user:inventory:${TEST_USER_ID}`);
   await deleteCache('shop:catalog:active');
@@ -213,8 +216,7 @@ describe('Shop API', () => {
     expect(data.data.inventory_item.shop_item_id).toBe(THEME_ITEM_ID);
 
     // Verify balance was actually debited
-    const userRes = await oltpPool.query('SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
-    expect(userRes.rows[0].credits).toBe(150);
+    expect(await readCredits(TEST_USER_ID)).toBe(150);
 
     // Verify inventory row exists
     const invRes = await oltpPool.query(
@@ -262,8 +264,7 @@ describe('Shop API', () => {
     expect(data.error).toBe('INSUFFICIENT_FUNDS');
 
     // Verify balance was NOT debited
-    const userRes = await oltpPool.query('SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
-    expect(userRes.rows[0].credits).toBe(200);
+    expect(await readCredits(TEST_USER_ID)).toBe(200);
   });
 
   test('POST /shop/buy returns ITEM_NOT_FOUND for unknown id', async () => {

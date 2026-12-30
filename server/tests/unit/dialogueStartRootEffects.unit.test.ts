@@ -73,8 +73,8 @@ const withOLTPTransactionMock = jest.fn(async (callback: any) => {
         return { rows: hasStartChunk ? [{ id: 'chunk-1', chunk_key: 'root' }] : [] };
       }
       // Context revalidation queries (cheap SELECTs under lock for race abort)
-      // Match on SELECT alignment alone; the lock query uses FOR UPDATE, not SELECT alignment
-      if (sql.includes('SELECT alignment')) {
+      // Match on SELECT ps.alignment alone; the lock query uses FOR UPDATE, not SELECT ps.alignment
+      if (sql.includes('SELECT ps.alignment')) {
         if (simulateContextRace) {
           return { rows: [{ alignment: 'fugitive', story_beat: 'mid_start_beat', flags: {}, state: {}, stats: {}, time_blocks: 0 }] };
         }
@@ -193,6 +193,12 @@ jest.mock('../../src/services/DialogueResolver.js', () => ({
       nodes: { root: rootNode },
     })),
   },
+}));
+
+jest.mock('../../src/database/repositories/RunClock.js', () => ({
+  RUN_CLOCK_JOIN: '',
+  currentGameId: () => 'NULL',
+  lockRun: jest.fn(async () => ({ playerId: 'p', gameId: 'g', day: 1, remaining: 48 })),
 }));
 
 jest.mock('../../src/database/repositories/PlayerStateRepository.js', () => ({

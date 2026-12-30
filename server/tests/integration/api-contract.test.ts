@@ -15,6 +15,7 @@ import { dialogueRouter } from '../../src/routes/dialogue.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { vaultRouter } from '../../src/routes/vault.js';
 import { deleteCache, closeRedis } from '@las-flores/infra';
+import { removeRuns } from '../helpers/runClock.js';
 
 // M32: dialogue node maps are externalized to the CDN via `content_url`.
 // The comms routes fetch the node map through `fetchNodesFromContentUrl`,
@@ -213,6 +214,7 @@ afterAll(async () => {
   }
 
   await deleteCache(`user:state:${TEST_USER_ID}`);
+  await removeRuns(TEST_USER_ID);
   await pool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM player_sms_threads WHERE user_id = $1', [TEST_USER_ID]);

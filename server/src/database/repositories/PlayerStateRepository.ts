@@ -3,6 +3,7 @@
 export interface FullStateRow {
   id: string;
   username: string;
+  game_id: string | null;
   current_location_id: string | null;
   time_blocks: number;
   credits: number;
@@ -38,22 +39,11 @@ export type MoveResultFail = {
 
 export type MoveResultType = MoveResultOk | MoveResultFail;
 
-export interface SleepResult {
-  time_blocks: number;
-  credits: number;
-  current_day: number;
-  credits_deducted: number;
-  previous_day: number;
-  rent_paid: true;
-  overdraft: boolean;
-}
-
 // ── Read Methods ───────────────────────────────────────────────
 
 export {
   getFullState,
   getForChoiceFilter,
-  getCurrentLocation,
   getDialogueCursor,
   lockDialogueCursor,
   getBalancesForLedger,
@@ -65,6 +55,7 @@ export {
   modifyBalance,
   chargeCurrency,
   getBalances,
+  recordTransaction,
   spendTimeBlocksWithLocation,
   spendTimeBlocks,
   setDialogueCursor,
@@ -72,7 +63,7 @@ export {
   initDialogueChunkState,
   clearDialogueAndSimulation,
   move,
-  sleep,
+  chargeRent,
   setStoryBeat,
   setAlignment,
   enterSimulation,
@@ -91,13 +82,13 @@ import * as writeMethods from './PlayerStateRepository.write.js';
 export class PlayerStateRepository {
   static getFullState = readMethods.getFullState;
   static getForChoiceFilter = readMethods.getForChoiceFilter;
-  static getCurrentLocation = readMethods.getCurrentLocation;
   static getDialogueCursor = readMethods.getDialogueCursor;
   static lockDialogueCursor = readMethods.lockDialogueCursor;
   static getBalancesForLedger = readMethods.getBalancesForLedger;
   static getBalances = writeMethods.getBalances;
   static modifyBalance = writeMethods.modifyBalance;
   static chargeCurrency = writeMethods.chargeCurrency;
+  static recordTransaction = writeMethods.recordTransaction;
   static spendTimeBlocksWithLocation = writeMethods.spendTimeBlocksWithLocation;
   static spendTimeBlocks = writeMethods.spendTimeBlocks;
   static setDialogueCursor = writeMethods.setDialogueCursor;
@@ -105,7 +96,7 @@ export class PlayerStateRepository {
   static initDialogueChunkState = writeMethods.initDialogueChunkState;
   static clearDialogueAndSimulation = writeMethods.clearDialogueAndSimulation;
   static move = writeMethods.move;
-  static sleep = writeMethods.sleep;
+  static chargeRent = writeMethods.chargeRent;
   static setStoryBeat = writeMethods.setStoryBeat;
   static setAlignment = writeMethods.setAlignment;
   static enterSimulation = writeMethods.enterSimulation;

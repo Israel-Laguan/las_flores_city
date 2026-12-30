@@ -57,8 +57,11 @@ ON CONFLICT (user_id, character_id) DO UPDATE SET
   last_interaction_day = 1, last_decay_day = 1, updated_at = NOW();
 -- Pin decay bookkeeping to the player's current day so the decay
 -- worker cannot shift daily_vibe/tension mid-playtest.
-UPDATE user_relationships SET last_interaction_day = (SELECT current_day FROM player_states WHERE user_id = '$USER_ID'),
-  last_decay_day = (SELECT current_day FROM player_states WHERE user_id = '$USER_ID')
+-- The day lives in the player's run; without one yet, day 1 as seeded above.
+UPDATE user_relationships SET (last_interaction_day, last_decay_day) = (
+  SELECT COALESCE(MAX(g.current_day), 1), COALESCE(MAX(g.current_day), 1)
+    FROM identity.legacy_user_map m JOIN runtime.games g ON g.player_id = m.player_id AND g.status = 'active'
+   WHERE m.user_id = '$USER_ID')
 WHERE user_id = '$USER_ID' AND character_id = '$VQ_ID';
 SQL
 }

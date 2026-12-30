@@ -41,6 +41,12 @@ jestGlobals.mock('@las-flores/infra', () => ({
   closeRedis: jestGlobals.fn(async () => undefined),
 }));
 
+jestGlobals.mock('../../src/database/repositories/RunClock.js', () => ({
+  RUN_CLOCK_JOIN: '',
+  currentGameId: () => 'NULL',
+  lockRun: jestGlobals.fn(async () => ({ playerId: 'p', gameId: 'g', day: 1, remaining: 48 })),
+}));
+
 jestGlobals.mock('../../src/database/repositories/PlayerStateRepository.js', () => ({
   PlayerStateRepository: {
     spendTimeBlocks: jestGlobals.fn(),

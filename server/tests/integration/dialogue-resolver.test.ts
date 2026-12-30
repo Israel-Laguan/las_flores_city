@@ -11,6 +11,7 @@ import express from 'express';
 import { withSchemaLock } from '../helpers/schemaLock.js';
 import { dialogueRouter } from '../../src/routes/dialogue.js';
 import { generateToken } from '../../src/middleware/auth.js';
+import { removeRuns } from '../helpers/runClock.js';
 
 // ============================================================
 // Dialogue Overlay Resolver integration tests
@@ -526,6 +527,7 @@ describe('DialogueResolver', () => {
     afterAll(async () => {
       await queryOLTP(`DELETE FROM player_dialogue_states WHERE dialogue_tree_id = $1`, [TB_TEST_TREE_ID]);
       await queryOLTP(`DELETE FROM dialogue_trees WHERE id = $1`, [TB_TEST_TREE_ID]);
+      await removeRuns(TB_TEST_USER_ID);
       await queryOLTP(`DELETE FROM player_states WHERE user_id = $1`, [TB_TEST_USER_ID]);
       await queryOLTP(`DELETE FROM users WHERE id = $1`, [TB_TEST_USER_ID]);
       if (olapServer) {

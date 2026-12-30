@@ -66,6 +66,12 @@ jest.mock('../../src/routes/dialogue-breakthrough-helpers.js', () => ({
 }));
 
 const spendTimeBlocksMock = jest.fn<any>();
+jest.mock('../../src/database/repositories/RunClock.js', () => ({
+  RUN_CLOCK_JOIN: '',
+  currentGameId: () => 'NULL',
+  lockRun: jest.fn(async () => ({ playerId: 'p', gameId: 'g', day: 1, remaining: 48 })),
+}));
+
 jest.mock('../../src/database/repositories/PlayerStateRepository.js', () => ({
   PlayerStateRepository: {
     spendTimeBlocks: spendTimeBlocksMock,

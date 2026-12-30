@@ -1,18 +1,20 @@
 import pg from 'pg';
 import { queryOLTP } from '@las-flores/infra';
 import type { FullStateRow } from './PlayerStateRepository.js';
+import { RUN_CLOCK_JOIN } from './RunClock.js';
 
 export async function getFullState(userId: string): Promise<FullStateRow | null> {
   const result = await queryOLTP<FullStateRow>(
     `SELECT
        ps.user_id          AS id,
        u.username,
-       ps.current_location_id,
-       ps.time_blocks,
-       ps.credits,
+       clock.game_id,
+       clock.location_id AS current_location_id,
+       clock.time_blocks,
+       clock.credits,
        ps.gold_credits,
        ps.current_node_id,
-       ps.current_day,
+       clock.current_day,
        ps.alignment,
        ps.story_beat,
        COALESCE(ps.flags, '{}') AS flags,
@@ -26,6 +28,7 @@ export async function getFullState(userId: string): Promise<FullStateRow | null>
      FROM users u
      JOIN player_states ps ON ps.user_id = u.id
      LEFT JOIN user_entitlements ue ON u.id = ue.user_id
+     ${RUN_CLOCK_JOIN}
      WHERE u.id = $1`,
     [userId]
   );
@@ -38,12 +41,12 @@ export async function getForChoiceFilter(userId: string): Promise<{
   credits: number; flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; time_blocks: number;
 } | null> {
   const result = await queryOLTP(
-    `SELECT credits, time_blocks,
-            COALESCE(flags, '{}') AS flags,
-            COALESCE(state, '{}') AS state,
-            COALESCE(stats, '{}') AS stats
-     FROM player_states
-     WHERE user_id = $1`,
+    `SELECT clock.credits, clock.time_blocks,
+            COALESCE(ps.flags, '{}') AS flags,
+            COALESCE(ps.state, '{}') AS state,
+            COALESCE(ps.stats, '{}') AS stats
+     FROM player_states ps ${RUN_CLOCK_JOIN}
+     WHERE ps.user_id = $1`,
     [userId]
   );
   if (result.rows.length === 0) return null;
@@ -54,17 +57,6 @@ export async function getForChoiceFilter(userId: string): Promise<{
     state: result.rows[0].state,
     stats: result.rows[0].stats,
   };
-}
-
-export async function getCurrentLocation(userId: string): Promise<{
-  current_location_id: string | null;
-} | null> {
-  const result = await queryOLTP(
-    `SELECT current_location_id FROM player_states WHERE user_id = $1`,
-    [userId]
-  );
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
 }
 
 export async function getDialogueCursor(userId: string): Promise<{
@@ -80,7 +72,7 @@ export async function getDialogueCursor(userId: string): Promise<{
     `SELECT
        ps.current_node_id,
        ps.active_dialogue_id,
-       ps.time_blocks,
+       clock.time_blocks,
        COALESCE(u.is_in_simulation, FALSE)  AS is_in_simulation,
        u.simulation_mystery_id,
        pds.current_chunk_id,
@@ -90,6 +82,7 @@ export async function getDialogueCursor(userId: string): Promise<{
      LEFT JOIN player_dialogue_states pds
        ON pds.user_id = ps.user_id
        AND pds.dialogue_tree_id = ps.active_dialogue_id
+     ${RUN_CLOCK_JOIN}
      WHERE u.id = $1`,
     [userId]
   );
@@ -124,18 +117,7 @@ export async function getBalancesForLedger(userId: string): Promise<{
   credits: number; gold_credits: number;
 } | null> {
   const result = await queryOLTP(
-    `SELECT credits, gold_credits FROM player_states WHERE user_id = $1`,
-    [userId]
-  );
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
-}
-
-export async function getBalances(client: pg.PoolClient, userId: string): Promise<{
-  credits: number; gold_credits: number;
-} | null> {
-  const result = await client.query(
-    `SELECT credits, gold_credits FROM player_states WHERE user_id = $1 FOR UPDATE`,
+    `SELECT clock.credits, ps.gold_credits FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
     [userId]
   );
   if (result.rows.length === 0) return null;
