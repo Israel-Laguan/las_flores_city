@@ -197,6 +197,7 @@ jest.mock('../../src/services/DialogueResolver.js', () => ({
 
 jest.mock('../../src/database/repositories/RunClock.js', () => ({
   RUN_CLOCK_JOIN: '',
+  currentGameId: () => 'NULL',
   lockRun: jest.fn(async () => ({ playerId: 'p', gameId: 'g', day: 1, remaining: 48 })),
 }));
 

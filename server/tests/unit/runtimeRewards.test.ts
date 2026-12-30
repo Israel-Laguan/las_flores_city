@@ -7,7 +7,7 @@ jest.mock('@las-flores/infra', () => ({ deleteCache, invalidatePattern, queryOLA
 
 import { afterRuntimeRewards, runtimeRewards } from '../../src/services/runtimeRewards.js';
 
-/** Fake client: claims are unique per key, like mission_reward_claims.claim_key. */
+/** Fake client: one run, in which claims are unique per key. */
 function fakeClient(items: string[] = []) {
   const claims = new Set<string>();
   const owned = new Set<string>();
@@ -26,6 +26,7 @@ function fakeClient(items: string[] = []) {
       return { rows: [{ item_id: params[1] }] };
     }
     if (sql.includes('FROM vault_items')) return { rows: items.includes(params[0] as string) ? [{ id: params[0], title: 'Item' }] : [] };
+    if (!sql.trim().startsWith('UPDATE')) return { rows: [{ credits: 0, gold_credits: 0 }] };
     updates.push([sql.replace(/\s+/g, ' ').trim(), params]);
     return { rows: [{}] };
   };
@@ -42,8 +43,8 @@ describe('runtimeRewards', () => {
     expect(await rewards.grantCredits('p', 'd:node:a', { amount: 5, currency: 'credits' })).toBe(false);
     expect(await rewards.grantCredits('p', 'd:node:b', { amount: 7, currency: 'gold_credits' })).toBe(true);
     expect(updates).toHaveLength(2);
-    expect(updates[0]).toEqual([expect.stringMatching(/SET credits = credits \+ \$1/), [5, 'u1']]);
-    expect(updates[1]).toEqual([expect.stringMatching(/SET gold_credits = gold_credits \+ \$1/), [7, 'u1']]);
+    expect(updates[0]).toEqual([expect.stringMatching(/UPDATE runtime\.games SET credits = credits \+ \$2/), ['u1', 5]]);
+    expect(updates[1]).toEqual([expect.stringMatching(/UPDATE player_states SET gold_credits = gold_credits \+ \$2/), ['u1', 7]]);
   });
 
   it('keeps claims distinct and within the column limit for ids of any length', async () => {

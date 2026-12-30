@@ -127,14 +127,12 @@ export async function performSleepTransaction(
     const slept = day === run.day ? await sleepRun(client, run) : undefined;
     if (slept && !slept.runEnded) {
       const credits = await PlayerStateRepository.chargeRent(client, userId, RENT_AMOUNT);
-      await client.query(
-        `INSERT INTO bank_transactions (user_id, transaction_type, amount, description, balance_after, reference_type)
-         VALUES ($1, 'debit', $2, 'Daily Rent - Nakamura & Morgan LTD', $3, 'rent')`,
-        [userId, RENT_AMOUNT, credits]
-      );
+      await PlayerStateRepository.recordTransaction(client, userId, {
+        amount: RENT_AMOUNT, currency: 'creds', type: 'debit', description: 'Daily Rent - Nakamura & Morgan LTD', balanceAfter: credits, referenceType: 'rent',
+      });
     }
 
-    const { credits } = (await client.query('SELECT credits FROM player_states WHERE user_id = $1', [userId])).rows[0];
+    const { credits } = (await PlayerStateRepository.getBalances(client, userId))!;
     return {
       time_blocks: slept?.remaining ?? run.remaining,
       credits,

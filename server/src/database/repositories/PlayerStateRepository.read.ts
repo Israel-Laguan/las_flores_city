@@ -10,7 +10,7 @@ export async function getFullState(userId: string): Promise<FullStateRow | null>
        u.username,
        clock.location_id AS current_location_id,
        clock.time_blocks,
-       ps.credits,
+       clock.credits,
        ps.gold_credits,
        ps.current_node_id,
        clock.current_day,
@@ -40,7 +40,7 @@ export async function getForChoiceFilter(userId: string): Promise<{
   credits: number; flags: Record<string, boolean>; state: Record<string, string>; stats: Record<string, number>; time_blocks: number;
 } | null> {
   const result = await queryOLTP(
-    `SELECT ps.credits, clock.time_blocks,
+    `SELECT clock.credits, clock.time_blocks,
             COALESCE(ps.flags, '{}') AS flags,
             COALESCE(ps.state, '{}') AS state,
             COALESCE(ps.stats, '{}') AS stats
@@ -116,18 +116,7 @@ export async function getBalancesForLedger(userId: string): Promise<{
   credits: number; gold_credits: number;
 } | null> {
   const result = await queryOLTP(
-    `SELECT credits, gold_credits FROM player_states WHERE user_id = $1`,
-    [userId]
-  );
-  if (result.rows.length === 0) return null;
-  return result.rows[0];
-}
-
-export async function getBalances(client: pg.PoolClient, userId: string): Promise<{
-  credits: number; gold_credits: number;
-} | null> {
-  const result = await client.query(
-    `SELECT credits, gold_credits FROM player_states WHERE user_id = $1 FOR UPDATE`,
+    `SELECT clock.credits, ps.gold_credits FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`,
     [userId]
   );
   if (result.rows.length === 0) return null;

@@ -4,6 +4,7 @@ import {
   EquipRequestSchema,
   type PlayerInventoryItem,
 } from '@las-flores/shared';
+import { RunConflictError } from '@las-flores/api-runtime';
 import { authMiddleware, AuthRequest } from '../middleware/auth.js';
 import { queryOLTP } from '@las-flores/infra';
 import { getCache, setCache, deleteCache } from '@las-flores/infra';
@@ -141,6 +142,10 @@ shopRouter.post('/buy', authMiddleware, async (req: AuthRequest, res, next) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
+    if (error instanceof RunConflictError) {
+      res.status(409).json({ success: false, error: error.code, timestamp: new Date().toISOString() });
+      return;
+    }
     if (error.code === '23514') {
       sendShopError(res, 'INSUFFICIENT_FUNDS');
       return;

@@ -71,19 +71,15 @@ export async function buyShopItem(userId: string, shopItemId: string): Promise<S
       return { error: 'INSUFFICIENT_FUNDS' as const };
     }
 
-    await client.query(
-      `INSERT INTO bank_transactions
-         (user_id, amount, currency_type, transaction_type, description, balance_after, reference_type, reference_id)
-       VALUES ($1, $2, $3, 'debit', $4, $5, 'shop_purchase', $6)`,
-      [
-        userId,
-        -item.price,
-        item.currency_type === 'gold_credits' ? 'gold_credits' : 'creds',
-        `Shop purchase: ${item.name}`,
-        newBalance,
-        shopItemId,
-      ]
-    );
+    await PlayerStateRepository.recordTransaction(client, userId, {
+      amount: -item.price,
+      currency: currencyCol === 'gold_credits' ? 'gold_credits' : 'creds',
+      type: 'debit',
+      description: `Shop purchase: ${item.name}`,
+      balanceAfter: newBalance,
+      referenceType: 'shop_purchase',
+      referenceId: shopItemId,
+    });
 
     const invRes = await client.query(
       `INSERT INTO player_inventory (user_id, shop_item_id, acquired_via, reference_id)

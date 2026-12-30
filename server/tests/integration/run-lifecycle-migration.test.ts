@@ -34,8 +34,8 @@ describe('run lifecycle migration', () => {
     pool.on('error', () => undefined); // DROP DATABASE ... WITH (FORCE) may reach a closing client
     before = await mkdtemp(path.join(os.tmpdir(), 'runs-migration-'));
     await cp(MIGRATIONS, before, { recursive: true });
-    // 015 and 016 build on 014 and have their own suite.
-    for (const f of ['014_run_lifecycle.sql', '015_run_clock.sql', '016_run_location.sql']) await rm(path.join(before, 'oltp', f));
+    // 015 to 017 build on 014 and have their own suite.
+    for (const f of ['014_run_lifecycle.sql', '015_run_clock.sql', '016_run_location.sql', '017_run_credits.sql']) await rm(path.join(before, 'oltp', f));
     await runMigrations('oltp', before, { pool, env: {} });
 
     const game = async (player: string, at: string) =>
@@ -55,7 +55,7 @@ describe('run lifecycle migration', () => {
        VALUES ($1, $2, 'd', 'n', gen_random_uuid(), '2026-02-01')`, [many, id.played]);
     await pool.query(`INSERT INTO runtime.game_flags (player_id, game_id, flag_slug) VALUES ($1, $2, 'met_vera'), ($1, $2, 'canon_old_committed')`, [many, id.oldest]);
     await pool.query(`INSERT INTO runtime.game_flags (player_id, game_id, flag_slug) VALUES ($1, $2, 'camila_santander_ending_lover')`, [ended, id.ended]);
-    expect((await runMigrations('oltp', MIGRATIONS, { pool, env: {} })).applied).toEqual(['014_run_lifecycle.sql', '015_run_clock.sql', '016_run_location.sql']);
+    expect((await runMigrations('oltp', MIGRATIONS, { pool, env: {} })).applied).toEqual(['014_run_lifecycle.sql', '015_run_clock.sql', '016_run_location.sql', '017_run_credits.sql']);
   }, 60_000);
 
   afterAll(async () => {

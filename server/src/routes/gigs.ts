@@ -7,6 +7,7 @@ import { RunConflictError } from '@las-flores/api-runtime';
 import { oltpPool, queryOLAP } from '@las-flores/infra';
 import { deleteCache } from '@las-flores/infra';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
+import { currentGameId } from '../database/repositories/RunClock.js';
 import { GigFileSchema, Gig } from '../../../shared/src/schemas/gig.js';
 
 export const gigsRouter = express.Router();
@@ -17,8 +18,6 @@ function loadGigs(): Gig[] {
   const candidates = [
     path.resolve(process.cwd(), 'content/gigs/gigs.yaml'),
     path.resolve(process.cwd(), '../content/gigs/gigs.yaml'),
-    path.resolve(__dirname, '../../../../content/gigs/gigs.yaml'),
-    path.resolve(__dirname, '../../../../../content/gigs/gigs.yaml'),
   ];
   const filePath = candidates.find(fs.existsSync);
   if (!filePath) throw new Error('Unable to locate content/gigs/gigs.yaml');
@@ -70,19 +69,16 @@ gigsRouter.post('/execute', authMiddleware, async (req: AuthRequest, res, next) 
         gig.credit_payout
       );
 
-      await client.query(
-        `INSERT INTO bank_transactions
-         (user_id, amount, currency_type, transaction_type, description, balance_after)
-         VALUES ($1, $2, 'creds', 'salary', $3, $4)`,
-        [userId, gig.credit_payout, `Completed: ${gig.title}`, newBalances.credits]
-      );
+      await PlayerStateRepository.recordTransaction(client, userId, {
+        amount: gig.credit_payout, currency: 'creds', type: 'salary', description: `Completed: ${gig.title}`, balanceAfter: newBalances.credits,
+      });
 
       if (gig.reputation_target && gig.reputation_reward) {
         await client.query(
-          `INSERT INTO user_reputations (user_id, faction, score)
-           VALUES ($1, $2, $3)
-           ON CONFLICT (user_id, faction)
-           DO UPDATE SET score = user_reputations.score + EXCLUDED.score`,
+          `INSERT INTO runtime.reputations (game_id, faction, score)
+           VALUES (${currentGameId('$1')}, $2, $3)
+           ON CONFLICT (game_id, faction)
+           DO UPDATE SET score = reputations.score + EXCLUDED.score`,
           [userId, gig.reputation_target, gig.reputation_reward]
         );
       }

@@ -154,10 +154,8 @@ describe('POST /player/sleep', () => {
   });
 
   test('allows negative credits (overdraft)', async () => {
-    await pool.query(
-      'UPDATE player_states SET credits = 5 WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
+    await pool.query('UPDATE player_states SET credits = 5 WHERE user_id = $1', [TEST_USER_ID]);
+    await startRunAt(TEST_USER_ID); // starts with those credits
 
     const port = server.address().port;
     const res = await fetch(`http://localhost:${port}/player/sleep`, {

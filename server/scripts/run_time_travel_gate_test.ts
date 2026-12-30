@@ -66,13 +66,12 @@ async function main() {
     `INSERT INTO player_states (user_id, time_blocks, credits, gold_credits, current_day, current_location_id, current_node_id, active_dialogue_id, story_beat, flags, alignment)
      VALUES ($1, 48, 100, 0, 1, $2, NULL, NULL, 'prologue', '{}'::jsonb, 'neutral')
      ON CONFLICT (user_id) DO UPDATE SET
-       credits = 100,
        current_node_id = NULL, active_dialogue_id = NULL`,
     [USER_ID, CAFE_ID]
   );
-  // A user from an earlier run of this script already has a run, and the clock and location live there.
+  // A user from an earlier run of this script already has a run, and the clock, location and credits live there.
   await queryOLTP(
-    `UPDATE runtime.games g SET current_day = 1, time_blocks = 0, location_id = $2
+    `UPDATE runtime.games g SET current_day = 1, time_blocks = 0, credits = 100, location_id = $2
        FROM identity.legacy_user_map m
       WHERE m.user_id = $1 AND g.player_id = m.player_id AND g.status = 'active' AND g.ending_id IS NULL`,
     [USER_ID, CAFE_ID]

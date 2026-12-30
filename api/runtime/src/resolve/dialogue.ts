@@ -131,11 +131,11 @@ export function validateDialogueChoice(
   return { choice, nextNode };
 }
 
-/** Rewards owned by the player's account rather than by one game. */
+/** Rewards kept outside the run's flags and progress. Vault items and gold credits belong to the account, credits to the run. */
 export interface PlayerRewards {
   /** Undefined when the item does not exist. Unlocking twice is a no-op, reported as `isNew: false`. */
   unlockVaultItem(playerId: string, itemId: string): Promise<{ id: string; title: string; isNew: boolean } | undefined>;
-  /** Pays at most once per (player, claimKey); false when already paid. */
+  /** Pays each claimKey at most once: credits once per run, gold once per account. False when already paid. */
   grantCredits(playerId: string, claimKey: string, grant: NonNullable<DialogueEffects['grant_credits']>): Promise<boolean>;
   setAlignment(playerId: string, alignment: NonNullable<DialogueEffects['alignment_change']>): Promise<void>;
 }

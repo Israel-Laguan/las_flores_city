@@ -54,6 +54,7 @@ export {
   modifyBalance,
   chargeCurrency,
   getBalances,
+  recordTransaction,
   spendTimeBlocksWithLocation,
   spendTimeBlocks,
   setDialogueCursor,
@@ -86,6 +87,7 @@ export class PlayerStateRepository {
   static getBalances = writeMethods.getBalances;
   static modifyBalance = writeMethods.modifyBalance;
   static chargeCurrency = writeMethods.chargeCurrency;
+  static recordTransaction = writeMethods.recordTransaction;
   static spendTimeBlocksWithLocation = writeMethods.spendTimeBlocksWithLocation;
   static spendTimeBlocks = writeMethods.spendTimeBlocks;
   static setDialogueCursor = writeMethods.setDialogueCursor;

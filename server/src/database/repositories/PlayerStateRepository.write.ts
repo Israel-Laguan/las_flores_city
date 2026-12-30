@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { queryOLTP } from '@las-flores/infra';
 import { RELATIONSHIP_STAT_PREFIXES } from '@las-flores/shared';
+import { modifyBalance } from './PlayerStateRepository.write.currency.js';
 import { lockRun, setRunLocation, spendRunTime } from './RunClock.js';
 
 export { spendRunTime as spendTimeBlocks } from './RunClock.js';
@@ -20,7 +21,7 @@ export type MoveResultFail = {
 
 export type MoveResultType = MoveResultOk | MoveResultFail;
 
-export { modifyBalance, chargeCurrency, getBalances } from './PlayerStateRepository.write.currency.js';
+export { modifyBalance, chargeCurrency, getBalances, recordTransaction } from './PlayerStateRepository.write.currency.js';
 export { setDialogueChunkCursor, initDialogueChunkState } from './PlayerStateRepository.write.dialogue.js';
 
 export async function spendTimeBlocksWithLocation(
@@ -98,13 +99,8 @@ export async function chargeRent(
   userId: string,
   rentAmount: number
 ): Promise<number> {
-  const { rows } = await client.query(
-    `UPDATE player_states
-       SET current_node_id = NULL, credits = credits - $1, updated_at = NOW()
-     WHERE user_id = $2 RETURNING credits`,
-    [rentAmount, userId]
-  );
-  return rows[0].credits;
+  await client.query('UPDATE player_states SET current_node_id = NULL, updated_at = NOW() WHERE user_id = $1', [userId]);
+  return (await modifyBalance(client, userId, -rentAmount)).credits;
 }
 
 export async function setStoryBeat(

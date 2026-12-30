@@ -19,7 +19,7 @@ import { playerRouter } from '../../src/routes/player.js';
 import { relationshipsRouter } from '../../src/routes/relationships.js';
 import { createRuntimeRouter } from '../../src/routes/runtimeRoutes.js';
 import { START_LOCATION_ID, lockRun, setRunLocation } from '../../src/database/repositories/RunClock.js';
-import { placeAt, readClock, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { placeAt, readClock, readCredits, readLocation, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 // The run's clock and location behind the HTTP API: sleep, rent, movement, gigs, dialogue and the day-30 ending.
 // Collision avoidance: every id below is random and removed in afterAll. Gigs are shipped content, only read.
@@ -49,7 +49,7 @@ const move = (to: string) => call('POST', '/player/move', { target_location_id: 
 const state = async (user = USER) => (await call('GET', '/player/state', undefined, user)).body.data;
 const run = async (gameId: string) => (await queryOLTP('SELECT * FROM runtime.games WHERE game_id = $1', [gameId])).rows[0];
 const rents = async () => (await queryOLTP(`SELECT 1 FROM bank_transactions WHERE user_id = $1 AND reference_type = 'rent'`, [USER])).rows.length;
-const credits = async () => (await queryOLTP('SELECT credits FROM player_states WHERE user_id = $1', [USER])).rows[0].credits;
+const credits = () => readCredits(USER);
 
 const node = (id: string, extra = {}) => ({ id, type: 'narrator' as const, text: id, ...extra });
 const DIALOGUE: DialogueDef = {

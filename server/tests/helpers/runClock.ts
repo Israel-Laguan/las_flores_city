@@ -4,7 +4,7 @@ import { RUN_CLOCK_JOIN, lockRun } from '../../src/database/repositories/RunCloc
 const removePlayers = (userIds: string[], identities: boolean) => withOLTPTransaction(async (client) => {
   const { rows } = await client.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
   const players = rows.map((r) => r.player_id);
-  for (const table of ['relationships', 'story_threads', 'commitments', 'inbox_events']) {
+  for (const table of ['relationships', 'story_threads', 'commitments', 'inbox_events', 'reputations']) {
     await client.query(`DELETE FROM runtime.${table} WHERE game_id IN (SELECT game_id FROM runtime.games WHERE player_id = ANY($1))`, [players]);
   }
   for (const table of ['game_resolution', 'game_dialogue_progress', 'game_flags', 'discovered_endings', 'games']) {
@@ -18,7 +18,7 @@ const removePlayers = (userIds: string[], identities: boolean) => withOLTPTransa
 /** Removes every run and the identity of these users. Call it in afterAll: deleting a user does not reach its runs. */
 export const removeRuns = (...userIds: string[]): Promise<void> => removePlayers(userIds, true);
 
-/** Gives the user one fresh active run at this clock, where their player_states row says. The user needs that row. */
+/** Gives the user one fresh active run at this clock, with the place and credits of their player_states row. The user needs that row. */
 export async function startRunAt(userId: string, clock: { day?: number; remaining?: number } = {}): Promise<{ playerId: string; gameId: string }> {
   await removePlayers([userId], false); // the identity stays: a running router remembers it
   return withOLTPTransaction(async (client) => {
@@ -38,6 +38,12 @@ export const placeAt = (userId: string, sceneId: string) => oltpPool.query(
 export async function readLocation(userId: string): Promise<string> {
   const { rows } = await oltpPool.query(`SELECT clock.location_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
   return rows[0].location_id;
+}
+
+/** The credits of the current run, as the API shows them. */
+export async function readCredits(userId: string): Promise<number> {
+  const { rows } = await oltpPool.query(`SELECT clock.credits FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
+  return rows[0].credits;
 }
 
 /** The clock as the API shows it, with blocks remaining. */

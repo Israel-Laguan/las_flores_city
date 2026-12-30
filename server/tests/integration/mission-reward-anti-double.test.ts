@@ -15,6 +15,7 @@
 
 import { describe, test, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
 import { queryOLTP } from '@las-flores/infra';
+import { readCredits } from '../helpers/runClock.js';
 import { createMissionRewardFixture } from '../helpers/missionReward.js';
 import type { DialogueNode } from '@las-flores/shared';
 
@@ -95,10 +96,7 @@ describe('Mission reward anti-double (integration)', () => {
     expect(res1.status).toBe(200);
     await res1.json();
 
-    const midCredits = (await queryOLTP<{ credits: number }>(
-      `SELECT credits FROM player_states WHERE user_id = $1`,
-      [TEST_USER_ID]
-    )).rows[0].credits;
+    const midCredits = await readCredits(TEST_USER_ID);
 
     const midVaultCount = (await queryOLTP<{ count: string }>(
       `SELECT COUNT(*)::text AS count FROM player_vault WHERE user_id = $1 AND item_id = $2`,
@@ -120,10 +118,7 @@ describe('Mission reward anti-double (integration)', () => {
     const res2Body = await res2.json();
     expect(res2Body.error).toBe('dialogue_chunk_mismatch');
 
-    const finalCredits = (await queryOLTP<{ credits: number }>(
-      `SELECT credits FROM player_states WHERE user_id = $1`,
-      [TEST_USER_ID]
-    )).rows[0].credits;
+    const finalCredits = await readCredits(TEST_USER_ID);
 
     const finalVaultCount = (await queryOLTP<{ count: string }>(
       `SELECT COUNT(*)::text AS count FROM player_vault WHERE user_id = $1 AND item_id = $2`,

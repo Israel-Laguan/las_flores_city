@@ -13,7 +13,7 @@ import express from 'express';
 import { gigsRouter } from '../../src/routes/gigs.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { closeRedis } from '@las-flores/infra';
-import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { readClock, readCredits, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -148,12 +148,8 @@ describe(' POST /gigs/execute happy path', () => {
     expect(data.success).toBe(true);
     expect(data.newTimeBlocks).toBe(48 - 16); // 32
 
-    const row = await oltpPool.query(
-      'SELECT credits FROM player_states WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
     expect((await readClock(TEST_USER_ID)).time_blocks).toBe(32);
-    expect(row.rows[0].credits).toBe(150); // 100 + 50
+    expect(await readCredits(TEST_USER_ID)).toBe(150); // 100 + 50
   });
 });
 
@@ -168,12 +164,8 @@ describe(' Insufficient TBs', () => {
     expect(res.status).toBe(400);
     expect(data.error).toBe('INSUFFICIENT_TIME_BLOCKS');
 
-    const row = await oltpPool.query(
-      'SELECT credits FROM player_states WHERE user_id = $1',
-      [TEST_USER_ID]
-    );
     expect((await readClock(TEST_USER_ID)).time_blocks).toBe(10);
-    expect(row.rows[0].credits).toBe(100);
+    expect(await readCredits(TEST_USER_ID)).toBe(100);
   });
 });
 

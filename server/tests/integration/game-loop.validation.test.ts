@@ -20,7 +20,7 @@ import { authRouter } from '../../src/routes/auth.js';
 import { generateToken } from '../../src/middleware/auth.js';
 import { getCache, deleteCache, closeRedis } from '@las-flores/infra';
 import { SocialFeedService } from '../../src/services/SocialFeedService.js';
-import { readClock, removeRuns, startRunAt } from '../helpers/runClock.js';
+import { readClock, readCredits, removeRuns, startRunAt } from '../helpers/runClock.js';
 
 const { Pool } = pg;
 
@@ -161,10 +161,7 @@ describe(' GET /bank/ledger matches database state', () => {
     expect(body.data).toHaveProperty('goldCredits');
     expect(Array.isArray(body.data.transactions)).toBe(true);
 
-    const dbRow = await oltpPool.query(
-      'SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
-    );
-    expect(body.data.credits).toBe(dbRow.rows[0].credits);
+    expect(body.data.credits).toBe(await readCredits(TEST_USER_ID));
   });
 });
 
@@ -193,11 +190,8 @@ describe(' POST /gigs/execute happy path is atomic', () => {
     expect(body.success).toBe(true);
     expect(body.newTimeBlocks).toBe(32); // 48 - 16
 
-    const row = await oltpPool.query(
-      'SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
-    );
     expect((await readClock(TEST_USER_ID)).time_blocks).toBe(32);
-    expect(row.rows[0].credits).toBe(150); // 100 + 50 payout
+    expect(await readCredits(TEST_USER_ID)).toBe(150); // 100 + 50 payout
 
     const ledger = await oltpPool.query(
       `SELECT amount FROM bank_transactions
@@ -218,11 +212,8 @@ describe(' POST /gigs/execute with insufficient TBs rolls back atomically', () =
     expect(res.status).toBe(400);
     expect(body.error).toBe('INSUFFICIENT_TIME_BLOCKS');
 
-    const row = await oltpPool.query(
-      'SELECT credits FROM player_states WHERE user_id = $1', [TEST_USER_ID]
-    );
     expect((await readClock(TEST_USER_ID)).time_blocks).toBe(5);
-    expect(row.rows[0].credits).toBe(100);
+    expect(await readCredits(TEST_USER_ID)).toBe(100);
 
     const ledger = await oltpPool.query(
       `SELECT COUNT(*) AS c FROM bank_transactions

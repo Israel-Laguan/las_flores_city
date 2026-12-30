@@ -1,9 +1,10 @@
-// SC-901: account rewards earned in runtime dialogues (vault items, credits, faction). They stay in the legacy
-// player tables, which the phone apps read, until those tables move.
+// SC-901: rewards earned in runtime dialogues. Vault items and gold credits belong to the account, credits to the run.
+// The faction still sits in the legacy player table, until that moves.
 import { createHash } from 'node:crypto';
 import type { ApplyDialogueChoiceResult, PlayerRewards } from '@las-flores/api-runtime';
 import { deleteCache, invalidatePattern, queryOLAP } from '@las-flores/infra';
 import type pg from 'pg';
+import { tryClaimReward } from '../database/repositories/PlayerStateRepository.write.currency.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { userStateCacheKey } from '../routes/player-helpers.js';
 
@@ -19,12 +20,13 @@ export function runtimeRewards(client: pg.PoolClient, userId: string): PlayerRew
     async grantCredits(_playerId, claimKey, { amount, currency }) {
       // Ids in a claim have no length limit but claim_key and node_id are VARCHAR(255): key by hash, keep node_id readable.
       // dialogue_id is a UUID column but runtime dialogues are named by slug: store a UUID derived from the claim.
-      const { rows } = await client.query(
-        `INSERT INTO mission_reward_claims (user_id, claim_key, dialogue_id, node_id)
-         VALUES ($1, $2, md5($3)::uuid, left($3, 255)) ON CONFLICT (claim_key) DO NOTHING RETURNING id`,
-        [userId, `runtime_${userId}_${createHash('sha256').update(claimKey).digest('hex')}`, claimKey],
-      );
-      if (!rows[0]) return false;
+      const claimed = await tryClaimReward(client, userId, {
+        key: `runtime_${userId}_${createHash('sha256').update(claimKey).digest('hex')}`,
+        dialogueId: createHash('md5').update(claimKey).digest('hex'),
+        nodeId: claimKey.slice(0, 255),
+        oncePerAccount: currency === 'gold_credits',
+      });
+      if (!claimed) return false;
       if (currency === 'credits') await PlayerStateRepository.modifyBalance(client, userId, amount);
       else await PlayerStateRepository.modifyBalance(client, userId, undefined, amount);
       return true;
