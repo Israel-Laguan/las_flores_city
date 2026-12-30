@@ -47,7 +47,7 @@ let hasStartChunk = true;
 // Controls simulation of context race (player state changed while waiting for lock).
 let simulateContextRace = false;
 
-// Controls simulation of relationship version race (user_relationships.updated_at changed).
+// Controls simulation of relationship version race (runtime.relationships.updated_at changed).
 let simulateRelationshipRace = false;
 
 // Captured SQLs executed inside withOLTPTransaction (batches for per-tx assertions).
@@ -89,9 +89,9 @@ const withOLTPTransactionMock = jest.fn(async (callback: any) => {
       // Relationship version revalidation under the player lock (getRelationshipUpdatedAts).
       // The pre-lock capture (oltpPool.query) returns no rows ⇒ relVersions[id] === null;
       // the in-tx read must match (no rows) OR abort when simulating a relationship race.
-      if (sql.includes('FROM user_relationships') && sql.includes('ANY($')) {
+      if (sql.includes('runtime.relationships') && sql.includes('ANY($')) {
         if (simulateRelationshipRace) {
-          return { rows: [{ character_id: CHARACTER_ID, updated_at: new Date() }] };
+          return { rows: [{ character_id: CHARACTER_ID, flags: {}, updated_at: new Date() }] };
         }
         return { rows: [] };
       }
@@ -370,7 +370,7 @@ describe.each([
     expect(db.stats.adeyemi_trust).toBeUndefined();
   });
 
-  it('aborts with 409 retryable on relationship version race (user_relationships changed while waiting for lock)', async () => {
+  it('aborts with 409 retryable on relationship version race (runtime.relationships changed while waiting for lock)', async () => {
     simulateRelationshipRace = true;
     const res = makeRes();
     await handleStartDialogue(makeReq(), res);

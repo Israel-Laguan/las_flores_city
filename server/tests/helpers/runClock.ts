@@ -1,10 +1,12 @@
+import { PgRelationshipRepository, type Relationship } from '@las-flores/db';
 import { oltpPool, withOLTPTransaction } from '@las-flores/infra';
+import { characterKey } from '../../src/database/repositories/RelationshipRepository.js';
 import { RUN_CLOCK_JOIN, lockRun } from '../../src/database/repositories/RunClock.js';
 
 const removePlayers = (userIds: string[], identities: boolean) => withOLTPTransaction(async (client) => {
   const { rows } = await client.query('SELECT player_id FROM identity.legacy_user_map WHERE user_id = ANY($1)', [userIds]);
   const players = rows.map((r) => r.player_id);
-  for (const table of ['relationships', 'story_threads', 'commitments', 'inbox_events', 'reputations']) {
+  for (const table of ['relationships', 'message_threads', 'story_threads', 'commitments', 'inbox_events', 'reputations']) {
     await client.query(`DELETE FROM runtime.${table} WHERE game_id IN (SELECT game_id FROM runtime.games WHERE player_id = ANY($1))`, [players]);
   }
   for (const table of ['game_resolution', 'game_dialogue_progress', 'game_flags', 'discovered_endings', 'games']) {
@@ -50,6 +52,20 @@ export async function readCredits(userId: string): Promise<number> {
 export async function readGameId(userId: string): Promise<string> {
   const { rows } = await oltpPool.query(`SELECT clock.game_id FROM player_states ps ${RUN_CLOCK_JOIN} WHERE ps.user_id = $1`, [userId]);
   return rows[0].game_id;
+}
+
+type Closeness = Partial<Pick<Relationship, 'trust' | 'familiarity' | 'alignment' | 'tension' | 'debt' | 'visibility' | 'status' | 'lastEncounterDay' | 'lastDecayDay'>
+  & { friendship: number; romance: number; bond: number; vibe: number; memory: Record<string, number>; flags: Record<string, boolean> }>;
+
+/** Sets how close the player and a character are in the current run; what is left out is neutral. The user needs a run. */
+export async function seedRelationship(userId: string, characterId: string, closeness: Closeness): Promise<void> {
+  const { friendship = 0, romance = 0, bond = 0, vibe = 0, memory = {}, flags = {}, ...rest } = closeness;
+  const { rows } = await oltpPool.query(`SELECT ${characterKey('c')} AS slug FROM characters c WHERE c.id = $1`, [characterId]);
+  await new PgRelationshipRepository().put({
+    gameId: await readGameId(userId), characterId: rows[0].slug, trust: 0, familiarity: 0, alignment: 0, tension: 0, debt: 0, visibility: 0,
+    status: 'STRANGER', posture: null, dailyVibe: null, memory: [], lastEncounterDay: null, lastDecayDay: null, ...rest,
+    flags: { ...flags, memory, meters: { friendship, romance, bond, vibe } },
+  });
 }
 
 /** The clock as the API shows it, with blocks remaining. */

@@ -194,14 +194,6 @@ beforeAll(async () => {
   );
 
   await deleteCache(`user:state:${TEST_USER_ID}`);
-  await pool.query(
-    'DELETE FROM player_sms_threads WHERE user_id = $1',
-    [TEST_USER_ID]
-  );
-  await pool.query(
-    'DELETE FROM user_relationships WHERE user_id = $1',
-    [TEST_USER_ID]
-  );
 
   await new Promise<void>((resolve) => {
     server = app.listen(0, () => resolve());
@@ -217,8 +209,6 @@ afterAll(async () => {
   await removeRuns(TEST_USER_ID);
   await pool.query('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
-  await pool.query('DELETE FROM player_sms_threads WHERE user_id = $1', [TEST_USER_ID]);
-  await pool.query('DELETE FROM user_relationships WHERE user_id = $1', [TEST_USER_ID]);
   await pool.query('DELETE FROM dialogue_chunks WHERE id = $1', [HANDLER_CHUNK_ID]);
   await pool.query('DELETE FROM dialogue_trees WHERE id = $1', [HANDLER_TREE_ID]);
   // Note: We don't delete scenes/districts here as they may be shared with other tests

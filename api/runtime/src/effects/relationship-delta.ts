@@ -37,7 +37,7 @@ const stranger = (gameId: string, characterId: string): Relationship => ({
 });
 
 // shortcut: meters and numeric memory live in the flags JSONB (like flags.hangout), add columns when SQL must filter on them
-const metersOf = (r: Relationship): Partial<Record<RelationshipMeter, number>> =>
+export const metersOf = (r: Relationship): Partial<Record<RelationshipMeter, number>> =>
   (r.flags.meters as Partial<Record<RelationshipMeter, number>> | undefined) ?? {};
 
 /** The relationship as dialogue gates see it. */

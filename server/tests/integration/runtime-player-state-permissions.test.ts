@@ -50,7 +50,7 @@ describe('runtime player-state tables: grants (SC-501)', () => {
   let gameId = '';
   // 108 revokes everything on runtime.games, column grants included, so the later migrations that grant columns must
   // follow it: without them the shared database would keep a `runtime` role that cannot move the clock or end a run.
-  const sql = () => [MIGRATION, '113_runtime_simulation_state.sql', '115_run_lifecycle.sql', '116_run_clock.sql', '117_run_location.sql', '118_run_credits.sql']
+  const sql = () => [MIGRATION, '113_runtime_simulation_state.sql', '115_run_lifecycle.sql', '116_run_clock.sql', '117_run_location.sql', '118_run_credits.sql', '119_run_relationships.sql']
     .map((f) => fs.readFileSync(path.resolve(process.cwd(), 'src/database/migrations', f), 'utf-8')).join('\n');
 
   beforeAll(async () => {

@@ -12,7 +12,8 @@ import { getCache, setCache, deleteCache } from '@las-flores/infra';
 import { userStateCacheKey } from './player-helpers.js';
 import { PlayerStateRepository } from '../database/repositories/PlayerStateRepository.js';
 import { performStartThreadTransaction, emitStartThreadAnalytics } from './comms-start-helpers.js';
-import { getRelationshipForFilter } from '../database/repositories/RelationshipRepository.js';
+import { RELATIONSHIP_COLUMNS, characterKey, getRelationshipForFilter } from '../database/repositories/RelationshipRepository.js';
+import { currentGameId } from '../database/repositories/RunClock.js';
 import { snapshotToConditionState, isStoryBeatAllowed } from '../services/dialogueSupport.js';
 import type {
   SMSMessage,
@@ -52,14 +53,11 @@ export function err(error: string, status = 400) {
 }
 
 export interface ThreadRow {
-  id: string;
-  user_id: string;
   character_id: string;
   current_node_id: string | null;
   chat_history: SMSMessage[];
   unread: boolean;
-  last_npc_message_at: string | null;
-  updated_at: string;
+  last_npc_message_at: string;
   character_name: string;
   character_title: string | null;
   avatar_url: string | null;
@@ -76,43 +74,29 @@ export interface ThreadRow {
   relationship_status: string;
 }
 
+/** SQL: the threads of `$1`'s current run, as `pst`, with the character `c` and how close they are. */
 export const THREAD_BASE_SELECT = `
   SELECT
-    pst.id,
-    pst.user_id,
-    pst.character_id,
+    c.id AS character_id,
     pst.current_node_id,
     pst.chat_history,
     pst.unread,
     pst.last_npc_message_at,
-    pst.updated_at,
     c.name AS character_name,
     c.title AS character_title,
     c.avatar_url,
-    COALESCE(ur.friendship_level, 0) AS friendship_level,
-    COALESCE(ur.romance_level, 0) AS romance_level,
-    COALESCE(ur.trust, 0) AS trust,
-    COALESCE(ur.familiarity, 0) AS familiarity,
-    COALESCE(ur.alignment, 0) AS alignment,
-    COALESCE(ur.tension, 0) AS tension,
-    COALESCE(ur.debt, 0) AS debt,
-    COALESCE(ur.visibility, 0) AS visibility,
-    COALESCE(ur.bond_level, 0) AS bond_level,
-    COALESCE(ur.daily_vibe, 0) AS daily_vibe,
-    COALESCE(ur.status, 'STRANGER') AS relationship_status
-  FROM player_sms_threads pst
-  JOIN characters c ON c.id = pst.character_id
-  LEFT JOIN user_relationships ur
-    ON ur.user_id = pst.user_id AND ur.character_id = pst.character_id
-`;
+    ${RELATIONSHIP_COLUMNS}
+  FROM runtime.message_threads pst
+  JOIN characters c ON ${characterKey('c')} = pst.character_id
+  LEFT JOIN runtime.relationships r ON r.game_id = pst.game_id AND r.character_id = pst.character_id
+  WHERE pst.game_id = ${currentGameId('$1')}`;
 
 export async function loadThread(
   userId: string,
   characterId: string
 ): Promise<ThreadRow | null> {
   const result = await queryOLTP<ThreadRow>(
-    `${THREAD_BASE_SELECT}
-     WHERE pst.user_id = $1 AND pst.character_id = $2`,
+    `${THREAD_BASE_SELECT} AND c.id = $2`,
     [userId, characterId]
   );
   return result.rows.length > 0 ? result.rows[0] : null;
@@ -122,55 +106,8 @@ async function loadInbox(userId: string): Promise<SMSThreadPreview[]> {
   const cached = await getCache<SMSThreadPreview[]>(inboxCacheKey(userId));
   if (cached) return cached;
 
-  const result = await queryOLTP<{
-    character_id: string;
-    character_name: string;
-    character_title: string | null;
-    avatar_url: string | null;
-    chat_history: SMSMessage[];
-    unread: boolean;
-    last_npc_message_at: string | null;
-    updated_at: string;
-    friendship_level: number;
-    romance_level: number;
-    trust: number;
-    familiarity: number;
-    alignment: number;
-    tension: number;
-    debt: number;
-    visibility: number;
-    bond_level: number;
-    daily_vibe: number;
-    relationship_status: string;
-  }>(
-    `
-    SELECT
-      pst.character_id,
-      c.name AS character_name,
-      c.title AS character_title,
-      c.avatar_url,
-      pst.chat_history,
-      pst.unread,
-      pst.last_npc_message_at,
-      pst.updated_at,
-      COALESCE(ur.friendship_level, 0) AS friendship_level,
-      COALESCE(ur.romance_level, 0) AS romance_level,
-      COALESCE(ur.trust, 0) AS trust,
-      COALESCE(ur.familiarity, 0) AS familiarity,
-      COALESCE(ur.alignment, 0) AS alignment,
-      COALESCE(ur.tension, 0) AS tension,
-      COALESCE(ur.debt, 0) AS debt,
-      COALESCE(ur.visibility, 0) AS visibility,
-      COALESCE(ur.bond_level, 0) AS bond_level,
-      COALESCE(ur.daily_vibe, 0) AS daily_vibe,
-      COALESCE(ur.status, 'STRANGER') AS relationship_status
-    FROM player_sms_threads pst
-    JOIN characters c ON c.id = pst.character_id
-    LEFT JOIN user_relationships ur
-      ON ur.user_id = pst.user_id AND ur.character_id = pst.character_id
-    WHERE pst.user_id = $1
-    ORDER BY pst.last_npc_message_at DESC NULLS LAST, pst.updated_at DESC
-    `,
+  const result = await queryOLTP<ThreadRow>(
+    `${THREAD_BASE_SELECT} ORDER BY pst.last_npc_message_at DESC, pst.character_id`,
     [userId]
   );
 
@@ -438,7 +375,7 @@ commsRouter.post(
       }
 
       const createResult = await performStartThreadTransaction(userId, characterId, tree);
-      if (createResult.status !== 200 || !createResult.threadId) {
+      if (createResult.status !== 200) {
         return res.status(createResult.status).json(createResult.payload);
       }
 
@@ -539,9 +476,10 @@ commsRouter.post(
 
     try {
       const result = await queryOLTP(
-        `UPDATE player_sms_threads
-           SET unread = FALSE
-         WHERE user_id = $1 AND character_id = $2`,
+        // Reading is not gameplay: the messages of a finished run can be marked as read too.
+        `UPDATE runtime.message_threads pst SET unread = FALSE
+           FROM characters c
+          WHERE pst.game_id = ${currentGameId('$1')} AND pst.character_id = ${characterKey('c')} AND c.id = $2`,
         [userId, characterId]
       );
 

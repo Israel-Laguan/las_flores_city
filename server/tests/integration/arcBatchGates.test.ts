@@ -2,6 +2,7 @@ import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import { queryOLTP, closeConnections, closeRedis } from '@las-flores/infra';
 import { filterChoices } from '../../src/services/dialogueSupport.js';
 import { ensureCharacterStubs, removeCharacterStubs } from '../helpers/characterStubs';
+import { removeRuns, seedRelationship, startRunAt } from '../helpers/runClock.js';
 import fs from 'fs';
 import path from 'path';
 import * as yaml from 'js-yaml';
@@ -11,7 +12,7 @@ import * as yaml from 'js-yaml';
 // for the arcs converted in batches 2/4/5 (Camila, Ana, Lin
 // sisters). Loads the REAL converted YAML and drives the
 // production filterChoices path against relationship rows
-// seeded directly into user_relationships.
+// seeded directly into the player's run.
 //
 // For each arc: romance/friendship-gated choices must NOT
 // surface in an incompatible state while the ungated fallback
@@ -42,30 +43,6 @@ function loadDialogueYaml(relativePath: string): any {
   return yaml.load(raw);
 }
 
-async function seedRelationship(
-  characterId: string,
-  row: { friendship?: number; romance?: number; trust?: number; tension?: number }
-): Promise<void> {
-  await queryOLTP(
-    `INSERT INTO user_relationships (
-       user_id, character_id, friendship_level, romance_level,
-       trust, familiarity, alignment, tension, debt, visibility,
-       bond_level, daily_vibe, status, memory, flags
-     ) VALUES ($1,$2,
-       COALESCE($3,0), COALESCE($4,0),
-       COALESCE($5,0), 0, 0, COALESCE($6,0), 0, 0,
-       0, 0, 'STRANGER', '{}'::jsonb, '{}'::jsonb)
-     ON CONFLICT (user_id, character_id) DO UPDATE SET
-       friendship_level = COALESCE($3,0), romance_level = COALESCE($4,0),
-       trust = COALESCE($5,0), tension = COALESCE($6,0)`,
-    [
-      TEST_USER_ID, characterId,
-      row.friendship ?? null, row.romance ?? null,
-      row.trust ?? null, row.tension ?? null,
-    ]
-  );
-}
-
 beforeAll(async () => {
   createdCharacterIds = await ensureCharacterStubs([CAMILA_ID, ANA_ID, LIN_XIU_ID, SOFIA_ID, VANCE_ID]);
   await queryOLTP(
@@ -80,11 +57,12 @@ beforeAll(async () => {
      ON CONFLICT (user_id) DO NOTHING`,
     [TEST_USER_ID]
   );
+  await startRunAt(TEST_USER_ID);
 });
 
 afterAll(async () => {
   // Clean up this suite's own rows only (dedicated UUID avoids collisions).
-  await queryOLTP('DELETE FROM user_relationships WHERE user_id = $1', [TEST_USER_ID]);
+  await removeRuns(TEST_USER_ID);
   await queryOLTP('DELETE FROM player_states WHERE user_id = $1', [TEST_USER_ID]);
   await queryOLTP('DELETE FROM users WHERE id = $1', [TEST_USER_ID]);
   await removeCharacterStubs(createdCharacterIds);
@@ -100,12 +78,12 @@ describe('Camila Santander (batch 2) — incompatible states', () => {
     const tree = confrontation();
     const node = tree.nodes['f0000000-0000-0000-0000-000000000062'];
 
-    await seedRelationship(CAMILA_ID, { friendship: 2 });
+    await seedRelationship(TEST_USER_ID, CAMILA_ID, { friendship: 2 });
     let ids = (await filterChoices(node.choices, TEST_USER_ID, CAMILA_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('confront_call_it');
     expect(ids).toContain('confront_let_go');
 
-    await seedRelationship(CAMILA_ID, { friendship: 6 });
+    await seedRelationship(TEST_USER_ID, CAMILA_ID, { friendship: 6 });
     ids = (await filterChoices(node.choices, TEST_USER_ID, CAMILA_ID)).map((c: any) => c.id);
     expect(ids).toContain('confront_call_it');
   });
@@ -115,14 +93,14 @@ describe('Camila Santander (batch 2) — incompatible states', () => {
     const hub = tree.nodes['camila_ending_hub'];
 
     // Incompatible with FRIEND: low friendship. Compatible with ENEMY: low trust.
-    await seedRelationship(CAMILA_ID, { friendship: 3, trust: 5 });
+    await seedRelationship(TEST_USER_ID, CAMILA_ID, { friendship: 3, trust: 5 });
     let ids = (await filterChoices(hub.choices, TEST_USER_ID, CAMILA_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('trigger_friend');
     expect(ids).toContain('trigger_enemy');
     expect(ids).toContain('trigger_default'); // ungated fallback
 
     // Warm relationship: friend unlocks, enemy hides.
-    await seedRelationship(CAMILA_ID, { friendship: 10, trust: 50 });
+    await seedRelationship(TEST_USER_ID, CAMILA_ID, { friendship: 10, trust: 50 });
     ids = (await filterChoices(hub.choices, TEST_USER_ID, CAMILA_ID)).map((c: any) => c.id);
     expect(ids).toContain('trigger_friend');
     expect(ids).not.toContain('trigger_enemy');
@@ -162,13 +140,13 @@ describe('Ana Kim (batch 5) — incompatible states', () => {
     const tree = midgame();
     const node = tree.nodes['c1110000-0000-0000-0000-000000000022'];
 
-    await seedRelationship(ANA_ID, { friendship: 10 });
+    await seedRelationship(TEST_USER_ID, ANA_ID, { friendship: 10 });
     let ids = (await filterChoices(node.choices, TEST_USER_ID, ANA_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('confront_flaw');
     expect(ids).toContain('agree_cold');   // ungated
     expect(ids).toContain('angry_reject'); // ungated
 
-    await seedRelationship(ANA_ID, { friendship: 25 });
+    await seedRelationship(TEST_USER_ID, ANA_ID, { friendship: 25 });
     ids = (await filterChoices(node.choices, TEST_USER_ID, ANA_ID)).map((c: any) => c.id);
     expect(ids).toContain('confront_flaw');
   });
@@ -191,12 +169,12 @@ describe('Lin sisters (batch 4) — incompatible states', () => {
     // Xiu's response node carries the tension-gated flirt choice.
     const node = tree.nodes['b2222222-2222-3333-4444-555555555555'];
 
-    await seedRelationship(LIN_XIU_ID, { tension: 80 });
+    await seedRelationship(TEST_USER_ID, LIN_XIU_ID, { tension: 80 });
     let ids = (await filterChoices(node.choices, TEST_USER_ID, LIN_XIU_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('reply_flirt_xiu');
     expect(ids).toContain('reply_friendly_end'); // ungated
 
-    await seedRelationship(LIN_XIU_ID, { tension: 10 });
+    await seedRelationship(TEST_USER_ID, LIN_XIU_ID, { tension: 10 });
     ids = (await filterChoices(node.choices, TEST_USER_ID, LIN_XIU_ID)).map((c: any) => c.id);
     expect(ids).toContain('reply_flirt_xiu');
   });
@@ -205,12 +183,12 @@ describe('Lin sisters (batch 4) — incompatible states', () => {
     const tree = language();
     const node = tree.nodes['e5555555-4444-5555-6666-777777777777'];
 
-    await seedRelationship(LIN_XIU_ID, { friendship: 5 });
+    await seedRelationship(TEST_USER_ID, LIN_XIU_ID, { friendship: 5 });
     let ids = (await filterChoices(node.choices, TEST_USER_ID, LIN_XIU_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('playful_translate');
     expect(ids).not.toContain('playful_accept');
 
-    await seedRelationship(LIN_XIU_ID, { friendship: 20 });
+    await seedRelationship(TEST_USER_ID, LIN_XIU_ID, { friendship: 20 });
     ids = (await filterChoices(node.choices, TEST_USER_ID, LIN_XIU_ID)).map((c: any) => c.id);
     expect(ids).toContain('playful_translate');
     expect(ids).toContain('playful_accept');
@@ -262,13 +240,13 @@ describe('M49 batch — sofia/valentina_reyes gate integration', () => {
     const tree = albertoRisk();
     const node = tree.nodes['node_sofia_contact'];
 
-    await seedRelationship(SOFIA_ID, { trust: 0 });
+    await seedRelationship(TEST_USER_ID, SOFIA_ID, { trust: 0 });
     let ids = (await filterChoices(node.choices, TEST_USER_ID, SOFIA_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('choice_intercept_reason');
     expect(ids).toContain('choice_sell_out');
     expect(ids).toContain('choice_lethal_force');
 
-    await seedRelationship(SOFIA_ID, { trust: 10 });
+    await seedRelationship(TEST_USER_ID, SOFIA_ID, { trust: 10 });
     ids = (await filterChoices(node.choices, TEST_USER_ID, SOFIA_ID)).map((c: any) => c.id);
     expect(ids).toContain('choice_intercept_reason');
   });
@@ -277,12 +255,12 @@ describe('M49 batch — sofia/valentina_reyes gate integration', () => {
     const tree = sofiaResolution();
     const node = tree.nodes['node_resolution_check'];
 
-    await seedRelationship(SOFIA_ID, { trust: 0 });
+    await seedRelationship(TEST_USER_ID, SOFIA_ID, { trust: 0 });
     let ids = (await filterChoices(node.choices, TEST_USER_ID, SOFIA_ID)).map((c: any) => c.id);
     expect(ids).not.toContain('check_high_trust');
     expect(ids).toContain('check_default');
 
-    await seedRelationship(SOFIA_ID, { trust: 80 });
+    await seedRelationship(TEST_USER_ID, SOFIA_ID, { trust: 80 });
     ids = (await filterChoices(node.choices, TEST_USER_ID, SOFIA_ID)).map((c: any) => c.id);
     expect(ids).toContain('check_high_trust');
   });
@@ -349,7 +327,7 @@ describe('M49 backlog audit — Aisha & Vance canonical gates', () => {
     }
 
     // A zero-romance / no-bond player still reaches both alignment endings.
-    await seedRelationship(VANCE_ID, { romance: 0 });
+    await seedRelationship(TEST_USER_ID, VANCE_ID, { romance: 0 });
     const ids = (await filterChoices(reveal.choices, TEST_USER_ID, VANCE_ID)).map((c: any) => c.id);
     expect(ids).toContain('finale_loyalist_choice');
     expect(ids).toContain('finale_fugitive_choice');

@@ -43,24 +43,16 @@ relationshipsRouter.post('/:characterId/interact', authMiddleware, async (req: A
       if (character.rows.length === 0) return { error: 'character_not_found' as const };
       const player = await client.query('SELECT 1 FROM player_states WHERE user_id = $1', [req.userId]);
       if (player.rows.length === 0) return { error: 'player_not_found' as const };
-      const { day: currentDay } = await lockRun(client, req.userId!);
-      // Before the relationship, like the decay worker and applyRelationshipDelta, or they could wait for each other.
-      await client.query('SELECT 1 FROM player_states WHERE user_id = $1 FOR UPDATE', [req.userId]);
-      const existing = await client.query<{ last_interaction_day: number | null }>(
-        `SELECT last_interaction_day FROM user_relationships
-          WHERE user_id = $1 AND character_id = $2 FOR UPDATE`,
-        [req.userId, characterIdOf(req)]
-      );
-      if (existing.rows[0]?.last_interaction_day === currentDay) {
-        return { error: 'interaction_paced' as const };
-      }
+      const { day } = await lockRun(client, req.userId!);
+      const existing = await getRelationship(client, req.userId!, characterIdOf(req));
+      if (existing?.lastInteractionDay === day) return { error: 'interaction_paced' as const };
       const spend = await PlayerStateRepository.spendTimeBlocks(client, req.userId!, 1);
       if (!spend.success) return { error: 'insufficient_time_blocks' as const };
       await applyRelationshipDelta(client, req.userId!, characterIdOf(req), {
         axes: { familiarity: 1, visibility: 1 },
         vibe: 5,
         bond: 1,
-      }, { currentDay, markInteraction: true });
+      });
       const snapshot = await getRelationship(client, req.userId!, characterIdOf(req));
       return { snapshot, timeBlocksSpent: 1 };
     });

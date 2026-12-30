@@ -55,14 +55,23 @@ VALUES (
 )
 ON CONFLICT (user_id) DO NOTHING;
 
--- Player 2 has some relationships established
-INSERT INTO user_relationships (user_id, character_id, friendship_level, romance_level)
-VALUES ('22222222-2222-2222-2222-222222222222', 'b2c3d4e5-f6a7-8901-bcde-f12345678901', 10, 0)
-ON CONFLICT (user_id, character_id) DO NOTHING;
-
-INSERT INTO user_relationships (user_id, character_id, friendship_level, romance_level)
-VALUES ('22222222-2222-2222-2222-222222222222', '550e8400-e29b-41d4-a716-446655440001', 5, 0)
-ON CONFLICT (user_id, character_id) DO NOTHING;
+-- Player 2's first run, with some relationships established
+WITH player AS (
+  INSERT INTO identity.players (handle)
+  SELECT 'u_' || left(md5(gen_random_uuid()::text), 10)
+   WHERE NOT EXISTS (SELECT 1 FROM identity.legacy_user_map WHERE user_id = '22222222-2222-2222-2222-222222222222')
+  RETURNING player_id
+), mapped AS (
+  INSERT INTO identity.legacy_user_map (user_id, player_id) SELECT '22222222-2222-2222-2222-222222222222', player_id FROM player RETURNING user_id, player_id
+), run AS (
+  INSERT INTO runtime.games (player_id, current_day, time_blocks, location_id, credits)
+  SELECT m.player_id, ps.current_day, 48 - ps.time_blocks, ps.current_location_id, ps.credits
+    FROM mapped m JOIN player_states ps ON ps.user_id = m.user_id
+  RETURNING game_id
+)
+INSERT INTO runtime.relationships (game_id, character_id, status, flags)
+SELECT run.game_id, COALESCE(c.slug, c.id::text), 'STRANGER', jsonb_build_object('meters', jsonb_build_object('friendship', met.friendship))
+  FROM run, (VALUES ('b2c3d4e5-f6a7-8901-bcde-f12345678901'::uuid, 10), ('550e8400-e29b-41d4-a716-446655440001'::uuid, 5)) met(id, friendship) JOIN characters c ON c.id = met.id;
 
 INSERT INTO user_entitlements (user_id, is_premium, is_nsfw_unlocked, patreon_tier)
 VALUES ('22222222-2222-2222-2222-222222222222', false, false, NULL)

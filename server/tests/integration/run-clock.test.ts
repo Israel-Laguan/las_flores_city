@@ -88,7 +88,7 @@ afterAll(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
   const users = [USER, OTHER];
   await removeRuns(...users);
-  for (const t of ['bank_transactions', 'player_sms_threads', 'user_relationships', 'user_gig_reputation', 'player_states']) {
+  for (const t of ['bank_transactions', 'user_gig_reputation', 'player_states']) {
     if ((await queryOLTP('SELECT to_regclass($1) AS t', [t])).rows[0].t) await queryOLTP(`DELETE FROM ${t} WHERE user_id = ANY($1)`, [users]);
   }
   await queryOLTP('DELETE FROM users WHERE id = ANY($1)', [users]);
@@ -233,26 +233,8 @@ describe('a finished run', () => {
     await expect(processChoiceInTransaction(USER, tree.id, 0, { id: 'c', text: 'c', next_node_id: 's' } as never, 's', tree.nodes as never)).rejects.toMatchObject(over);
     expect(await run(gameId)).toMatchObject({ current_day: 4, time_blocks: 18, status: 'abandoned' });
     expect([await credits(), await rents()]).toEqual([100, 0]);
-    expect((await queryOLTP('SELECT 1 FROM player_sms_threads WHERE user_id = $1', [USER])).rows).toHaveLength(0);
+    expect((await queryOLTP('SELECT 1 FROM runtime.message_threads WHERE game_id = $1', [gameId])).rows).toHaveLength(0);
   });
-});
-
-test('a check-in locks the player before the relationship, like the decay worker', async () => {
-  const checkIn = () => call('POST', `/relationships/${CHARACTER}/interact`, { interactionKey: 'check_in' });
-  await at(1, 20);
-  expect((await checkIn()).status).toBe(200); // now there is a row to lock
-  await at(2, 20);
-  const { pending } = await withOLTPTransaction(async (worker) => {
-    await worker.query('SELECT 1 FROM player_states WHERE user_id = $1 FOR UPDATE', [USER]);
-    const { pid } = (await worker.query('SELECT pg_backend_pid() AS pid')).rows[0];
-    const request = checkIn();
-    const waits = async () => (await queryOLTP('SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))', [pid])).rows.length > 0;
-    for (let i = 0; i < 100 && !(await waits()); i++) await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(await waits()).toBe(true);
-    await worker.query('SELECT 1 FROM user_relationships WHERE user_id = $1 FOR UPDATE NOWAIT', [USER]);
-    return { pending: request };
-  });
-  expect((await pending).status).toBe(200);
 });
 
 describe('day 30', () => {

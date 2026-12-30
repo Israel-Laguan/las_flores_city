@@ -9,7 +9,7 @@ Canonical contract, authoring rules, and reusable 5-act / 6-axis template for ch
 The relationship contract is the canonical content interface for character
 relationships. Dialogue uses `required_relationship`, `hidden_if_relationship`,
 and `effects.relationship_effect`; persisted relationship state lives in
-`user_relationships`.
+`runtime.relationships`, one row per run and character. A new run starts with strangers.
 
 ### Authoring Rules
 
@@ -26,14 +26,14 @@ and `effects.relationship_effect`; persisted relationship state lives in
 The converted arcs are covered by `server/tests/integration/arcBatchGates.test.ts`,
 with character-specific backfill migrations under
 `server/src/database/migrations/`. The rollout is complete; future changes should
-follow the authoring rules above and the structural beat/threshold checklist in Part 2 below (using `user_relationships` gates and effects rather than legacy `<slug>_*` stat keys).
+follow the authoring rules above and the structural beat/threshold checklist in Part 2 below (using `runtime.relationships` gates and effects rather than legacy `<slug>_*` stat keys).
 
 ### Future Work
 
 - Extend relationship-aware date and intimacy mechanics without bypassing the
   canonical contract.
 - Add new relationship arcs through the beat-sheet and threshold design checklist in
-  Part 2 below, wired to `user_relationships` (`required_relationship`, `hidden_if_relationship`, `effects.relationship_effect`).
+  Part 2 below, wired to `runtime.relationships` (`required_relationship`, `hidden_if_relationship`, `effects.relationship_effect`).
 - Re-run the audit when new dialogue content introduces relationship stats or gates.
 - Keep backfill migrations idempotent and scoped to the affected character.
 
@@ -43,7 +43,7 @@ follow the authoring rules above and the structural beat/threshold checklist in 
 
 Part 2 provides a reusable beat-sheet, dimension, and threshold template for designing new NPC relationships.
 
-> **Storage Note (Legacy vs. Canonical):** The `<slug>_trust` / `<slug>_act` naming convention below reflects the **legacy** dialogue-state store. For all new or updated arcs, persist relationship state in `user_relationships` via the canonical contract in Part 1 (`required_relationship`, `hidden_if_relationship`, `effects.relationship_effect`).
+> **Storage Note (Legacy vs. Canonical):** The `<slug>_trust` / `<slug>_act` naming convention below reflects the **legacy** dialogue-state store. For all new or updated arcs, persist relationship state in `runtime.relationships` via the canonical contract in Part 1 (`required_relationship`, `hidden_if_relationship`, `effects.relationship_effect`).
 
 ## Naming Convention
 
@@ -52,7 +52,7 @@ All relationship state for a character is namespaced with `<slug>_` prefix:
 - Flags: `<slug>_first_contact_made`, `<slug>_vulnerability_shared`, etc.
 - State: `<slug>_act`, `<slug>_ending`, `last_<slug>_encounter_at`
 
-This avoids collisions and makes decay/clamp workers character-agnostic.
+This avoids collisions and keeps clamping character-agnostic.
 
 ---
 
@@ -217,11 +217,12 @@ effects:
     last_adeyemi_encounter_at: NOW
 ```
 
-The decay worker (`RelationshipDecayWorker`) reads the encounter timestamp to compute elapsed days. After applying decay it advances `last_<slug>_decay_at` so repeated ticks do not re-apply the same interval. Per-dimension bounds:
+The timestamp is for scripts and gates. Decay does not read it: every `relationship_effect` records the in-game day they met, and each night the player sleeps takes one day of neglect from the relationship (`api/runtime/src/effects/decay.ts`), at most 30 for a long backlog. A relationship with status `ENDED` does not decay, and neither do the legacy `<slug>_*` stats. Per-dimension bounds:
 
 - Trust: -2 per day, floored at -100
 - Familiarity: -1 per day, floored at 0
 - Tension: +1 per day, ceiling at 100
+- Vibe: 10 per day toward 0, from either side
 
 The floor only limits how far decay can go — decay never raises a stat.
 
@@ -322,7 +323,7 @@ The following engine components support this template:
 1. **Three state channels**: flags, state, stats (see `shared/src/schemas/dialogue.ts`)
 2. **Gating**: `required_flags`, `required_state`, `required_stats` on choices and metadata
 3. **Numeric comparisons**: `gte:`, `lte:`, `gt:`, `lt:`, `eq:`, `ne:` grammar
-4. **Decay worker**: `RelationshipDecayWorker` (daily cron with re-entrancy guard + initial tick)
+4. **Decay**: part of sleep (`api/runtime/src/effects/tick.ts`)
 5. **Stat clamping**: `mergeStatsClamped` with per-dimension bounds and atomic SQL UPDATE
 6. **Timestamp support**: `NOW` marker in state_set values (resolved via `applyEffects` pipeline)
 
@@ -344,7 +345,7 @@ The following engine components support this template:
 
 ## M48: Canonical Relationship Gate Contract
 
-Relationship gating now reads the **canonical `user_relationships` store** (axes / bond /
+Relationship gating now reads the **canonical `runtime.relationships` store** (axes / bond /
 vibe / romance / friendship / status / flags / memory), not the legacy
 `player_states.stats` `<slug>_trust` keys. Valentina Quan (slug `valentina_quan`,
 character `670eea6f-3983-4d5a-8195-b08be6c81661`) is the reference conversion. Legacy

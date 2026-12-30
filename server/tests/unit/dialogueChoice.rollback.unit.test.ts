@@ -38,6 +38,7 @@ const defaultQueryImpl = async (sql: string, params: any[] = []) => {
       ? { rows: [{ id: VALID_ITEM_ID, title: 'Sealed Dossier' }] }
       : { rows: [] };
   }
+  if (sql.includes('AS slug')) return { rows: [{ game_id: 'g', current_day: 1, slug: 'speaker' }] };
   return { rows: [] };
 };
 
@@ -107,7 +108,7 @@ function vaultInserts() {
 }
 
 function relationshipChanges() {
-  return statements.filter((s) => s.sql.includes('upsert_user_relationship'));
+  return statements.filter((s) => s.sql.includes('INSERT INTO runtime.relationships'));
 }
 
 beforeEach(() => {
@@ -272,10 +273,9 @@ describe('processChoiceInTransaction — rejected choice rolls back partial muta
 
     expect(result.success).toBe(true);
     expect(relationshipChanges()).toHaveLength(1);
-    expect(relationshipChanges()[0]).toEqual({
-      sql: 'SELECT upsert_user_relationship($1, $2, $3, $4)',
-      params: ['user-1', 'speaker-1', 5, 0],
-    });
+    const { params } = relationshipChanges()[0];
+    expect(params.slice(0, 2)).toEqual(['g', 'speaker']);
+    expect(params).toContainEqual(JSON.stringify({ meters: { friendship: 5, bond: 5 } }));
     expect(tx.commitCalled).toBe(true);
     expect(tx.rollbackCalled).toBe(false);
   });
@@ -289,14 +289,10 @@ describe('processChoiceInTransaction — rejected choice rolls back partial muta
 
     // Make the subsequent database query fail (e.g. during player_dialogue_states insert)
     fakePgClient.query.mockImplementation(async (sql: string, params: any[] = []) => {
-      statements.push({ sql, params });
-      if (sql.includes('FROM vault_items')) {
-        return { rows: [] };
-      }
       if (sql.includes('player_dialogue_states')) {
         throw new Error('Database connection lost');
       }
-      return { rows: [] };
+      return defaultQueryImpl(sql, params);
     });
 
     await expect(
@@ -315,10 +311,9 @@ describe('processChoiceInTransaction — rejected choice rolls back partial muta
 
     // The relationship query was actually issued...
     expect(relationshipChanges()).toHaveLength(1);
-    expect(relationshipChanges()[0]).toEqual({
-      sql: 'SELECT upsert_user_relationship($1, $2, $3, $4)',
-      params: ['user-1', 'speaker-1', 5, 0],
-    });
+    const { params } = relationshipChanges()[0];
+    expect(params.slice(0, 2)).toEqual(['g', 'speaker']);
+    expect(params).toContainEqual(JSON.stringify({ meters: { friendship: 5, bond: 5 } }));
 
     // ...but the transaction rolled back!
     expect(tx.rollbackCalled).toBe(true);

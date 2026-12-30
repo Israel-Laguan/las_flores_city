@@ -24,4 +24,13 @@ describe('decayRelationship', () => {
     expect(decayRelationship(rel({ lastDecayDay: 4 }), 4)).toBeUndefined();
     expect(decayRelationship(rel({ lastEncounterDay: null }), 9)).toBeUndefined();
   });
+  test('the mood fades toward neutral from either side and stops there; other meters stay', () => {
+    const vibe = (from: number, day: number) => decayRelationship(rel({ flags: { met: true, meters: { vibe: from, romance: 7 } } }), day)!.flags;
+    expect(vibe(25, 3)).toEqual({ met: true, meters: { vibe: 5, romance: 7 } });
+    expect(vibe(-25, 3)).toEqual({ met: true, meters: { vibe: -5, romance: 7 } });
+    expect((vibe(-5, 9).meters as { vibe: number }).vibe + 0).toBe(0);
+  });
+  test('a relationship that is over does not decay', () => {
+    expect(decayRelationship(rel({ status: 'ENDED' }), 9)).toBeUndefined();
+  });
 });
