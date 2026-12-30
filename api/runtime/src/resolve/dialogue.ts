@@ -147,7 +147,7 @@ export interface DialogueRewardResult {
 }
 
 export interface DialogueEffectPorts {
-  runs: Pick<GameRepository, 'assertPlayable' | 'recordEnding'>;
+  runs: Pick<GameRepository, 'assertPlayable' | 'recordEnding' | 'runExclusive'>;
   flags: Pick<GameFlagRepository, 'getTrueFlags' | 'setFlag'>;
   progress: DialogueProgressRepository;
   world?: WorldPorts;
@@ -257,6 +257,11 @@ export async function applyDialogueChoice(
   ports: DialogueEffectPorts,
   input: ApplyDialogueChoiceInput,
 ): Promise<ApplyDialogueChoiceResult> {
+  const apply = () => applyLockedChoice(ports, input);
+  return ports.runs.runExclusive ? ports.runs.runExclusive(input.gameId, apply) : apply();
+}
+
+async function applyLockedChoice(ports: DialogueEffectPorts, input: ApplyDialogueChoiceInput): Promise<ApplyDialogueChoiceResult> {
   const { dialogue, playerId, gameId, revisionId, choiceId } = input;
   await ports.runs.assertPlayable(playerId, gameId);
   // Acquire the progress lock before reading flags so serialized concurrent choices see committed flags.

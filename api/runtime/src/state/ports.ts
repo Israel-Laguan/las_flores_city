@@ -72,6 +72,11 @@ export interface GameRepository {
    * run cannot finish underneath the write. Throws GameNotFoundError or RunConflictError.
    */
   assertPlayable(playerId: string, gameId: string): Promise<void>;
+  /**
+   * Only for adapters without transactions: runs `work` while no other gameplay write, completion or abandonment of the
+   * same run is in progress. Not reentrant. Postgres leaves it out; there the row lock of assertPlayable does this.
+   */
+  runExclusive?<T>(gameId: string, work: () => Promise<T>): Promise<T>;
   /** Stores the ending an active run reached. The first one stands. */
   recordEnding(playerId: string, gameId: string, ending: RunEnding): Promise<void>;
   /** Ends the run and settles canon in one step. Repeating it with the same choice returns the same run. */

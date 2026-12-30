@@ -22,7 +22,7 @@ export interface HangoutTxPorts {
 }
 
 export interface HangoutHandlerDeps {
-  games: Pick<GameRepository, 'getGame' | 'assertPlayable'>;
+  games: Pick<GameRepository, 'getGame' | 'assertPlayable' | 'runExclusive'>;
   clock?: Pick<WorldClockRepository, 'get'>;
   relationships?: HangoutRelationshipStore;
   /** Optional transaction wrapper (e.g. withOLTPTransaction + pgWorldPorts) to serialize concurrent requests. */
@@ -43,18 +43,6 @@ async function findRelationship(
 }
 
 export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) => {
-  const directQueues = new Map<string, Promise<unknown>>();
-  const runSerialized = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
-    const prev = directQueues.get(key) ?? Promise.resolve();
-    const next = prev.then(fn, fn);
-    const tail = next.then(() => undefined, () => undefined);
-    directQueues.set(key, tail);
-    void tail.then(() => {
-      if (directQueues.get(key) === tail) directQueues.delete(key);
-    });
-    return next;
-  };
-
   return async (req: HandlerRequest): Promise<HandlerResponse> => {
     const gameId = req.params?.gameId;
     if (!gameId || !isUuid(gameId)) return fail(400, 'invalid gameId');
@@ -127,6 +115,7 @@ export const createHangoutOutcomeHandler = (deps: HangoutHandlerDeps) => {
       return fail(500, 'hangout handler misconfigured');
     }
     const { clock, relationships } = deps;
-    return runSerialized(`${gameId}\u0000${intent.character_id}`, () => execute({ runs: deps.games, clock, relationships }));
+    const direct = () => execute({ runs: deps.games, clock, relationships });
+    return deps.games.runExclusive ? deps.games.runExclusive(gameId, direct) : direct();
   };
 };

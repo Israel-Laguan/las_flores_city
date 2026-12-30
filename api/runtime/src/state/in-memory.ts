@@ -61,12 +61,35 @@ export class InMemoryGameRepository implements GameRepository {
     if (run.ending) throw new RunConflictError('run_ending_reached', gameId);
   }
 
+  private readonly locks = new Map<string, Promise<void>>();
+
+  async runExclusive<T>(gameId: string, work: () => Promise<T>): Promise<T> {
+    // A loop, because several waiters wake together and only the first one gets the lock.
+    while (this.locks.has(gameId)) await this.locks.get(gameId);
+    let release = (): void => undefined;
+    this.locks.set(gameId, new Promise((resolve) => { release = resolve; }));
+    try {
+      return await work();
+    } finally {
+      this.locks.delete(gameId);
+      release();
+    }
+  }
+
   async recordEnding(playerId: string, gameId: string, ending: RunEnding): Promise<void> {
     const run = this.require(playerId, gameId);
     if (run.status === 'active') run.ending ??= { ...ending };
   }
 
   async completeRun(playerId: string, gameId: string, canon: boolean): Promise<Game> {
+    return this.runExclusive(gameId, async () => this.completeNow(playerId, gameId, canon));
+  }
+
+  async abandonRun(playerId: string, gameId: string): Promise<Game> {
+    return this.runExclusive(gameId, async () => this.abandonNow(playerId, gameId));
+  }
+
+  private completeNow(playerId: string, gameId: string, canon: boolean): Game {
     const run = this.require(playerId, gameId);
     if (run.status === 'completed' && run.canon === canon) return structuredClone(run);
     if (run.status !== 'active') throw new RunConflictError('run_ended', gameId);
@@ -80,7 +103,7 @@ export class InMemoryGameRepository implements GameRepository {
     return this.end(run, 'completed', canon);
   }
 
-  async abandonRun(playerId: string, gameId: string): Promise<Game> {
+  private abandonNow(playerId: string, gameId: string): Game {
     const run = this.require(playerId, gameId);
     if (run.status === 'completed') throw new RunConflictError('run_ended', gameId);
     return run.status === 'abandoned' ? structuredClone(run) : this.end(run, 'abandoned', false);
